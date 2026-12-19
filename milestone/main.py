@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg.types.json import Jsonb
 
-from . import auth, config, db, mailer, plan, schedule
+from . import auth, config, db, mailer, oauth, plan, schedule
 
 STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static")
 COOKIE = "ms_session"
@@ -380,6 +380,31 @@ def routes(app):
         except Exception as e:  # show the SMTP error to the admin
             raise HTTPException(400, f"Gagal kirim: {e}")
         return {"ok": True, "to": to}
+
+    @app.post("/api/settings/email/oauth/start", dependencies=[Depends(write_guard)])
+    async def oauth_start(request: Request, u=Depends(current_user)):
+        admin_only(u)
+        b = await request.json()
+        with db.pool.connection() as c:
+            try:
+                s = mailer.save(c, b)
+                return await asyncio.to_thread(oauth.device_start, s)
+            except Exception as e:  # show Microsoft's error to the admin
+                raise bad(e)
+
+    @app.post("/api/settings/email/oauth/poll", dependencies=[Depends(write_guard)])
+    async def oauth_poll(u=Depends(current_user)):
+        admin_only(u)
+        try:
+            return {"status": await asyncio.to_thread(oauth.device_poll)}
+        except Exception as e:
+            raise bad(e)
+
+    @app.post("/api/settings/email/oauth/disconnect", dependencies=[Depends(write_guard)])
+    async def oauth_disconnect(u=Depends(current_user)):
+        admin_only(u)
+        oauth.disconnect()
+        return {"ok": True}
 
     @app.post("/api/settings/email/run", dependencies=[Depends(write_guard)])
     async def email_run(u=Depends(current_user)):

@@ -207,7 +207,14 @@
     <label>Port <input id="m-port" type="number" min="1" max="65535"></label>
     <label>Keamanan <select id="m-sec"><option value="starttls">STARTTLS (587)</option><option value="ssl">SSL/TLS (465)</option><option value="none">Tanpa enkripsi</option></select></label>
     <label>Username SMTP <input id="m-user" autocomplete="off" placeholder="biasanya sama dengan alamat pengirim"></label>
-    <label class="full">Password SMTP <input id="m-pw" type="password" autocomplete="new-password" placeholder="kosongkan bila tidak diganti"></label>
+    <label class="full">Metode login <select id="m-auth"><option value="password">Password (SMTP AUTH)</option><option value="oauth">OAuth 2.0 Microsoft 365 (disarankan)</option></select></label>
+    <label class="full m-pwd">Password SMTP <input id="m-pw" type="password" autocomplete="new-password" placeholder="kosongkan bila tidak diganti"></label>
+    <label class="m-oa">Tenant ID <input id="m-tenant" autocomplete="off" placeholder="xxxxxxxx-xxxx-… atau domain"></label>
+    <label class="m-oa">Client ID (aplikasi) <input id="m-client" autocomplete="off" placeholder="xxxxxxxx-xxxx-…"></label>
+    <label class="full m-oa">Cara OAuth <select id="m-flow"><option value="device">Login sekali sebagai akun pengirim (delegated, SMTP.Send)</option><option value="app">Tanpa login, client secret (aplikasi, SMTP.SendAsApp)</option></select></label>
+    <label class="full m-oa m-app">Client secret <input id="m-secret" type="password" autocomplete="new-password" placeholder="kosongkan bila tidak diganti"></label>
+    <div class="full row m-oa m-dev"><span id="m-oastate" class="small muted"></span><span class="sp"></span><button type="button" class="ghost" id="m-connect">Hubungkan akun Microsoft</button><button type="button" class="ghost danger" id="m-disc">Putuskan</button></div>
+    <p class="small muted full m-oa">Perlu app registration di Microsoft Entra ID oleh IT. Rincian izin ada di README (bagian Email reminders).</p>
     <label>Jam kirim (0-23) <input id="m-hour" type="number" min="0" max="23"></label>
     <label>Jatuh tempo dalam (hari) <input id="m-days" type="number" min="0" max="60"></label>
     <label class="inline"><input type="checkbox" id="m-late"> Tugas terlambat</label>

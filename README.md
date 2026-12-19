@@ -23,6 +23,7 @@ Self-hosted, Python + PostgreSQL, Apache-2.0.
   due within N days; recipients come from the PIC field (username, name or email), otherwise the timeline owners.
   SMTP settings (Microsoft 365 / Outlook `smtp.office365.com:587` STARTTLS, or any SMTP server) and a test button in
   **Pengaturan email** (admins); everyone sets their own address under **Email saya**.
+  Sign-in by password or **OAuth 2.0 (Microsoft 365, XOAUTH2)**, see [Email with OAuth](#email-with-oauth-microsoft-365).
 - **History:** every change is logged (who, what, when); deleted tasks and archived timelines stay in the database.
 - **One-click desktop panel** (`Milestone Panel.app` / `.bat`): start / stop / restart the server, open Milestone, manage
   accounts, change the admin password, port, trust the certificate, view the log, Indonesian / English. A browser version
@@ -91,3 +92,17 @@ Code: `milestone/main.py` (API, realtime), `milestone/plan.py` (task logic), `mi
 
 ## License
 Apache License 2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE). Copyright 2026 Sandi Widigdo.
+
+## Email with OAuth (Microsoft 365)
+
+Microsoft is retiring SMTP with a plain password, so Milestone can sign in to `smtp.office365.com` with OAuth 2.0 instead.
+Your Microsoft 365 admin registers an app once in **Microsoft Entra ID → App registrations** and gives you the
+**Directory (tenant) ID** and **Application (client) ID**. In **Pengaturan email** choose *OAuth 2.0* and one of:
+
+| Way | Entra ID setup | In Milestone |
+|---|---|---|
+| **Sign in once as the sender** (delegated) | API permission *Office 365 Exchange Online → SMTP.Send* (delegated); *Authentication → Allow public client flows* = Yes; SMTP AUTH allowed for the sender mailbox | press **Hubungkan akun Microsoft**, open the link, sign in as the sender and type the code (works with MFA) |
+| **No sign-in, client secret** (application) | API permission *SMTP.SendAsApp* (application) with admin consent; a client secret; the app's service principal registered in Exchange and given *FullAccess* to the sender mailbox (`New-ServicePrincipal`, `Add-MailboxPermission`) | paste the client secret |
+
+The refresh token and client secret are kept in the data folder (mode 0600), never in the database, git or the browser.
+Milestone renews the access token itself; press **Putuskan** to disconnect. Standard library only, no extra package.

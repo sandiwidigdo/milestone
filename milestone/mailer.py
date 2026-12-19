@@ -14,11 +14,11 @@ import ssl
 from email.message import EmailMessage
 from email.utils import formataddr
 
-from . import config, plan
+from . import config, oauth, plan
 
 DEFAULTS = {"enabled": False, "host": "smtp.office365.com", "port": 587, "security": "starttls", "username": "",
             "sender": "", "sender_name": "Milestone", "hour": 7, "days_ahead": 7, "late": True, "soon": True,
-            "base_url": ""}
+            "base_url": "", "auth": "password", "tenant": "", "client_id": "", "oauth_flow": "device"}
 PW_FILE = os.path.join(config.DATA, "smtp_password")
 
 
@@ -26,6 +26,7 @@ def get(c):
     r = c.execute("select value from settings where key='email'").fetchone()
     s = {**DEFAULTS, **(r["value"] if r else {})}
     s["password_set"] = os.path.exists(PW_FILE)
+    s.update(oauth.status(s))
     return s
 
 
@@ -37,6 +38,8 @@ def save(c, b):
             s[k] = bool(v) if isinstance(d, bool) else int(v) if isinstance(d, int) else str(v).strip()[:200]
     if s["security"] not in ("starttls", "ssl", "none"):
         raise ValueError("Keamanan harus starttls, ssl atau none")
+    if s["auth"] not in ("password", "oauth") or s["oauth_flow"] not in ("device", "app"):
+        raise ValueError("Metode login harus password atau oauth (device / app)")
     if not (0 <= s["hour"] <= 23 and 0 <= s["days_ahead"] <= 60 and 1 <= s["port"] <= 65535):
         raise ValueError("Jam 0-23, hari 0-60, port 1-65535")
     c.execute("insert into settings(key, value) values ('email', %s) on conflict (key) do update set value=excluded.value",
@@ -46,6 +49,9 @@ def save(c, b):
         fd = os.open(PW_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w") as f:
             f.write(str(b["password"]))
+    if b.get("client_secret"):
+        oauth.save_secret(b["client_secret"])
+    oauth.forget_cache()
     return get(c)
 
 
@@ -63,7 +69,12 @@ def send(s, to, subject, text, body_html):
     with cls(s["host"], int(s["port"]), timeout=20, **kw) as smtp:
         if s["security"] == "starttls":
             smtp.starttls(context=ctx)
-        if s.get("username"):
+        if s.get("auth") == "oauth":
+            user = s.get("username") or s["sender"]
+            tok = oauth.token(s)
+            smtp.ehlo()
+            smtp.auth("XOAUTH2", lambda challenge=None: oauth.xoauth2(user, tok), initial_response_ok=True)
+        elif s.get("username"):
             smtp.login(s["username"], pw)
         smtp.send_message(m)
 

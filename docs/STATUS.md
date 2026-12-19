@@ -11,3 +11,5 @@
 - Login burst: 500 logins in one second take ~8 s (scrypt); fine for normal use.
 - Autostart with the dashboard (`app.launch` in LabtechDashboard) and the dashboard plugin card (separate PR there).
 - Excel import (Gantt Excel / project26 readers) and Excel/CSV export, dashboard-style summary page across timelines.
+
+- v0.3: email reminders (daily digest: late, due today, due within N days; PIC or owners), admin email settings with test and send-now buttons; SMTP password in the data folder. Owner: fill the sender and SMTP password, press Kirim email tes. Microsoft 365 needs SMTP AUTH allowed for the sender mailbox (IT).

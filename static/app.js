@@ -26,7 +26,7 @@ async function api(path, body, method) {
 }
 let toastT;
 function toast(msg, bad) { const t = $("#toast"); t.textContent = msg; t.className = "toast" + (bad ? " bad" : ""); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3500); }
-function show(v) { document.querySelectorAll(".view").forEach((x) => { x.hidden = x.id !== "v-" + v; }); for (const id of ["logout", "pw-btn"]) $("#" + id).hidden = v === "login"; $("#users-btn").hidden = !S.me?.is_admin || v === "login"; }
+function show(v) { document.querySelectorAll(".view").forEach((x) => { x.hidden = x.id !== "v-" + v; }); for (const id of ["logout", "pw-btn"]) $("#" + id).hidden = v === "login"; $("#users-btn").hidden = $("#mail-btn").hidden = !S.me?.is_admin || v === "login"; $("#me-mail").hidden = v === "login"; }
 const canEdit = () => S.tl && ["owner", "editor"].includes(S.tl.role);
 
 // ---- routing: #/ list, #/t/<id> timeline, #/users ------------------------------------------------------------------
@@ -334,7 +334,7 @@ async function openAudit() {
 async function openUsers() {
   show("users"); $("#crumb").textContent = "› Akun";
   const rs = await api(`/api/users?q=${encodeURIComponent($("#u-q").value)}`);
-  $("#u-table").innerHTML = "<tr><th>Username</th><th>Nama</th><th>Admin</th><th>Status</th><th></th></tr>" + rs.map((u) => `<tr><td>${esc(u.username)}</td><td>${esc(u.name)}</td><td>${u.is_admin ? "ya" : ""}</td><td>${u.active ? "aktif" : "nonaktif"}</td>`
+  $("#u-table").innerHTML = "<tr><th>Username</th><th>Nama</th><th>Email</th><th>Admin</th><th>Status</th><th></th></tr>" + rs.map((u) => `<tr><td>${esc(u.username)}</td><td>${esc(u.name)}</td><td>${esc(u.email || "")} <button type="button" class="link" data-mail="${u.id}" data-v="${esc(u.email || "")}">ubah</button></td><td>${u.is_admin ? "ya" : ""}</td><td>${u.active ? "aktif" : "nonaktif"}</td>`
     + `<td><button type="button" class="link" data-act="${u.id}" data-on="${u.active ? 0 : 1}">${u.active ? "Nonaktifkan" : "Aktifkan"}</button> <button type="button" class="link" data-pw="${u.id}">Reset password</button></td></tr>`).join("");
 }
 
@@ -354,13 +354,14 @@ $("#users-back").addEventListener("click", () => { location.hash = "#/"; });
 $("#u-q").addEventListener("input", openUsers);
 $("#u-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  try { await api("/api/users", {username: $("#u-name").value, name: $("#u-full").value, password: $("#u-pw").value, is_admin: $("#u-admin").checked}); e.target.reset(); $("#u-msg").textContent = ""; toast("Akun dibuat"); openUsers(); }
+  try { await api("/api/users", {username: $("#u-name").value, name: $("#u-full").value, email: $("#u-mail").value, password: $("#u-pw").value, is_admin: $("#u-admin").checked}); e.target.reset(); $("#u-msg").textContent = ""; toast("Akun dibuat"); openUsers(); }
   catch (err) { $("#u-msg").textContent = err.message; }
 });
 $("#u-table").addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return;
   try {
     if (b.dataset.act) await api(`/api/users/${b.dataset.act}`, {active: b.dataset.on === "1"}, "PATCH");
+    if (b.dataset.mail) { const v = prompt("Email untuk pengingat (kosongkan untuk menghapus)", b.dataset.v); if (v === null) return; await api(`/api/users/${b.dataset.mail}`, {email: v}, "PATCH"); toast("Email disimpan"); }
     if (b.dataset.pw) { const pw = prompt("Password baru (min 8)"); if (!pw) return; await api(`/api/users/${b.dataset.pw}`, {password: pw}, "PATCH"); toast("Password direset"); }
     openUsers();
   } catch (err) { toast(err.message, true); }
@@ -401,6 +402,39 @@ $("#g-cancel").addEventListener("click", () => $("#d-set").close());
 $("#g-archive").addEventListener("click", async () => { if (!confirm("Arsipkan timeline ini untuk semua anggota? Data tidak dihapus.")) return; try { await api(`/api/timelines/${S.tl.id}/archive`, {}); $("#d-set").close(); location.hash = "#/"; } catch (err) { $("#g-msg").textContent = err.message; } });
 $("#audit-btn").addEventListener("click", openAudit);
 $("#a-close").addEventListener("click", () => $("#d-audit").close());
+// ---- email reminders ------------------------------------------------------------------------------------------------
+$("#me-mail").addEventListener("click", async () => {
+  const v = prompt("Email Anda untuk pengingat tugas (kosongkan untuk berhenti)", S.me.email || ""); if (v === null) return;
+  try { await api("/api/me/email", {email: v}, "PUT"); S.me.email = v.trim(); toast("Email disimpan"); } catch (err) { toast(err.message, true); }
+});
+const MAILF = {enabled: "m-enabled", sender: "m-sender", sender_name: "m-sname", host: "m-host", port: "m-port", security: "m-sec", username: "m-user", hour: "m-hour", days_ahead: "m-days", late: "m-late", soon: "m-soon", base_url: "m-url"};
+function mailForm() {
+  const b = {}; for (const [k, id] of Object.entries(MAILF)) { const el = $("#" + id); b[k] = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value) : el.value; }
+  if ($("#m-pw").value) b.password = $("#m-pw").value; return b;
+}
+function mailMsg(t, bad) { $("#m-msg").textContent = t; $("#m-msg").className = "small full " + (bad ? "err" : "good"); }
+$("#mail-btn").addEventListener("click", async () => {
+  try {
+    const s = await api("/api/settings/email");
+    for (const [k, id] of Object.entries(MAILF)) { const el = $("#" + id); if (el.type === "checkbox") el.checked = !!s[k]; else el.value = s[k] ?? ""; }
+    $("#m-pw").value = ""; $("#m-pw").placeholder = s.password_set ? "tersimpan; kosongkan bila tidak diganti" : "belum diisi";
+    $("#m-to").value = S.me.email || ""; mailMsg(""); if (!s.base_url) $("#m-url").value = location.origin;
+    $("#d-mail").showModal();
+  } catch (err) { toast(err.message, true); }
+});
+$("#m-cancel").addEventListener("click", () => $("#d-mail").close());
+$("#m-save").addEventListener("click", async () => {
+  try { const s = await api("/api/settings/email", mailForm(), "PUT"); $("#m-pw").value = ""; $("#m-pw").placeholder = s.password_set ? "tersimpan; kosongkan bila tidak diganti" : "belum diisi"; mailMsg("Pengaturan disimpan."); } catch (err) { mailMsg(err.message, true); }
+});
+$("#m-test").addEventListener("click", async () => {
+  mailMsg("Mengirim…");
+  try { await api("/api/settings/email", mailForm(), "PUT"); $("#m-pw").value = ""; const r = await api("/api/settings/email/test", {to: $("#m-to").value}); mailMsg(`Email tes terkirim ke ${r.to}. Cek kotak masuk (dan folder spam).`); } catch (err) { mailMsg(err.message, true); }
+});
+$("#m-run").addEventListener("click", async () => {
+  if (!confirm("Kirim email pengingat ke semua orang yang punya tugas terlambat atau segera jatuh tempo sekarang?")) return;
+  mailMsg("Mengirim…");
+  try { await api("/api/settings/email", mailForm(), "PUT"); const r = await api("/api/settings/email/run", {}); mailMsg(`${r.sent} email pengingat terkirim.`); } catch (err) { mailMsg(err.message, true); }
+});
 window.addEventListener("hashchange", route);
 route();
 })();

@@ -14,6 +14,8 @@
   <span id="online" class="online"></span>
   <span id="live" class="live" title="Status koneksi real-time"></span>
   <button type="button" class="ghost" id="users-btn" hidden>Akun</button>
+  <button type="button" class="ghost" id="mail-btn" hidden>Pengaturan email</button>
+  <button type="button" class="ghost" id="me-mail" hidden>Email saya</button>
   <button type="button" class="ghost" id="pw-btn" hidden>Ganti password</button>
   <button type="button" class="ghost" id="logout" hidden>Keluar</button>
 </header>
@@ -111,6 +113,7 @@
     <form id="u-form" class="row">
       <input id="u-name" placeholder="username" required aria-label="Username">
       <input id="u-full" placeholder="Nama" aria-label="Nama">
+      <input id="u-mail" type="email" placeholder="Email (pengingat)" aria-label="Email">
       <input id="u-pw" type="password" placeholder="Password awal (min 8)" required aria-label="Password awal">
       <label class="inline"><input type="checkbox" id="u-admin"> admin</label>
       <button type="submit">Tambah akun</button>
@@ -190,6 +193,29 @@
     <label class="full">Tanggal libur (1 per baris, YYYY-MM-DD) <textarea id="g-hol" rows="4"></textarea></label>
     <p id="g-msg" class="err full" aria-live="polite"></p>
     <div class="full bar"><button type="button" class="ghost danger" id="g-archive">Arsipkan timeline</button><span class="sp"></span><button type="button" class="ghost" id="g-cancel">Batal</button><button type="button" id="g-save">Simpan</button></div>
+  </form>
+</dialog>
+
+<dialog id="d-mail" class="dlg" aria-labelledby="m-title">
+  <form method="dialog" class="form2">
+    <h3 id="m-title" class="full">Pengaturan email pengingat</h3>
+    <p class="small muted full">Setiap pagi, tiap orang menerima satu email berisi tugasnya yang <b>terlambat</b>, <b>jatuh tempo hari ini</b> atau <b>jatuh tempo dalam N hari</b> (seperti Microsoft Planner). Tugas dikirim ke orang yang namanya ada di kolom PIC (username, nama atau email); tanpa PIC ke owner timeline.</p>
+    <label class="inline full"><input type="checkbox" id="m-enabled"> Kirim pengingat otomatis</label>
+    <label>Alamat pengirim <input id="m-sender" type="email" placeholder="nama@perusahaan.com"></label>
+    <label>Nama pengirim <input id="m-sname" placeholder="Milestone"></label>
+    <label>Server SMTP <input id="m-host" placeholder="smtp.office365.com"></label>
+    <label>Port <input id="m-port" type="number" min="1" max="65535"></label>
+    <label>Keamanan <select id="m-sec"><option value="starttls">STARTTLS (587)</option><option value="ssl">SSL/TLS (465)</option><option value="none">Tanpa enkripsi</option></select></label>
+    <label>Username SMTP <input id="m-user" autocomplete="off" placeholder="biasanya sama dengan alamat pengirim"></label>
+    <label class="full">Password SMTP <input id="m-pw" type="password" autocomplete="new-password" placeholder="kosongkan bila tidak diganti"></label>
+    <label>Jam kirim (0-23) <input id="m-hour" type="number" min="0" max="23"></label>
+    <label>Jatuh tempo dalam (hari) <input id="m-days" type="number" min="0" max="60"></label>
+    <label class="inline"><input type="checkbox" id="m-late"> Tugas terlambat</label>
+    <label class="inline"><input type="checkbox" id="m-soon"> Mendekati jatuh tempo</label>
+    <label class="full">Alamat Milestone untuk tautan di email <input id="m-url" placeholder="https://server:8444"></label>
+    <div class="full row"><input id="m-to" type="email" placeholder="kirim tes ke alamat ini" aria-label="Alamat tes"><button type="button" class="ghost" id="m-test">Kirim email tes</button><button type="button" class="ghost" id="m-run">Kirim pengingat sekarang</button></div>
+    <p id="m-msg" class="small full" aria-live="polite"></p>
+    <div class="full bar"><span class="sp"></span><button type="button" class="ghost" id="m-cancel">Tutup</button><button type="button" id="m-save">Simpan</button></div>
   </form>
 </dialog>
 

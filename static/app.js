@@ -447,13 +447,47 @@ $("#m-disc").addEventListener("click", async () => {
   if (!confirm("Putuskan akun Microsoft? Pengingat tidak terkirim sampai dihubungkan lagi.")) return;
   try { await api("/api/settings/email/oauth/disconnect", {}); mailAuthUI(await api("/api/settings/email")); mailMsg("Akun Microsoft diputus."); } catch (err) { mailMsg(err.message, true); }
 });
+// SMTP presets: fill server, port, security and sign-in method; the hint says what the provider needs
+const SMTP_PRESETS = {
+  m365: {host: "smtp.office365.com", port: 587, security: "starttls", auth: "oauth", user: "sender", hint: "Disarankan OAuth 2.0 (Tenant ID dan Client ID dari IT). Metode password butuh SMTP AUTH diizinkan untuk mailbox ini."},
+  outlook: {host: "smtp-mail.outlook.com", port: 587, security: "starttls", auth: "password", user: "sender", hint: "Akun pribadi Microsoft. Login password bisa ditolak karena Microsoft menghentikan basic auth; pakai Gmail bila gagal."},
+  gmail: {host: "smtp.gmail.com", port: 587, security: "starttls", auth: "password", user: "sender", hint: "Aktifkan Verifikasi 2 Langkah, lalu buat App password di myaccount.google.com → Keamanan, dan isi di kolom password."},
+  gws: {host: "smtp.gmail.com", port: 587, security: "starttls", auth: "password", user: "sender", hint: "Akun Google Workspace: pakai App password (Verifikasi 2 Langkah aktif), atau SMTP relay smtp-relay.gmail.com yang disiapkan admin."},
+  yahoo: {host: "smtp.mail.yahoo.com", port: 465, security: "ssl", auth: "password", user: "sender", hint: "Buat App password di pengaturan Keamanan akun Yahoo, lalu isi di kolom password."},
+  icloud: {host: "smtp.mail.me.com", port: 587, security: "starttls", auth: "password", user: "sender", hint: "Buat app-specific password di account.apple.com. Alamat pengirim harus alamat @icloud.com milik akun itu."},
+  zoho: {host: "smtp.zoho.com", port: 465, security: "ssl", auth: "password", user: "sender", hint: "Akun di pusat data lain memakai server lain (mis. smtp.zoho.eu). Dengan 2FA aktif, pakai App password."},
+  brevo: {host: "smtp-relay.brevo.com", port: 587, security: "starttls", auth: "password", user: "", hint: "Username dan password: SMTP login dan SMTP key dari Brevo → SMTP & API. Alamat pengirim harus diverifikasi di Brevo."},
+  sendgrid: {host: "smtp.sendgrid.net", port: 587, security: "starttls", auth: "password", user: "apikey", hint: "Username selalu apikey; password berisi API key SendGrid. Alamat pengirim harus diverifikasi (Sender Identity)."},
+  mailgun: {host: "smtp.mailgun.org", port: 587, security: "starttls", auth: "password", user: "", hint: "Username dan password SMTP dari domain Anda di Mailgun. Akun region EU memakai smtp.eu.mailgun.org."},
+  ses: {host: "email-smtp.ap-southeast-1.amazonaws.com", port: 587, security: "starttls", auth: "password", user: "", hint: "Ganti ap-southeast-1 dengan region SES Anda. Username dan password: SMTP credentials dari konsol SES (bukan access key biasa)."},
+  postmark: {host: "smtp.postmarkapp.com", port: 587, security: "starttls", auth: "password", user: "", hint: "Username dan password sama-sama Server API Token dari Postmark. Alamat pengirim harus diverifikasi."},
+  other: {hint: "Isi server, port dan keamanan sesuai petunjuk penyedia email Anda."},
+};
+function presetOf(s) {
+  for (const [k, p] of Object.entries(SMTP_PRESETS)) if (p.host && p.host === s.host && p.port === Number(s.port)) return k === "gws" ? "gmail" : k;
+  return s.host ? "other" : "";
+}
+$("#m-preset").addEventListener("change", () => {
+  const p = SMTP_PRESETS[$("#m-preset").value];
+  $("#m-hint").hidden = !p; if (!p) return;
+  $("#m-hint").textContent = p.hint;
+  if (p.host) {
+    $("#m-host").value = p.host; $("#m-port").value = p.port; $("#m-sec").value = p.security; $("#m-auth").value = p.auth;
+    $("#m-user").value = p.user === "sender" ? $("#m-sender").value : p.user;
+    mailAuthUI();
+  }
+});
+$("#m-sender").addEventListener("change", () => {
+  const p = SMTP_PRESETS[$("#m-preset").value];
+  if (p && p.user === "sender") $("#m-user").value = $("#m-sender").value;
+});
 function mailMsg(t, bad) { $("#m-msg").textContent = t; $("#m-msg").className = "small full " + (bad ? "err" : "good"); }
 $("#mail-btn").addEventListener("click", async () => {
   try {
     const s = await api("/api/settings/email");
     for (const [k, id] of Object.entries(MAILF)) { const el = $("#" + id); if (el.type === "checkbox") el.checked = !!s[k]; else el.value = s[k] ?? ""; }
     $("#m-pw").value = ""; $("#m-pw").placeholder = s.password_set ? "tersimpan; kosongkan bila tidak diganti" : "belum diisi";
-    mailAuthUI(s); $("#m-to").value = S.me.email || ""; mailMsg(""); if (!s.base_url) $("#m-url").value = location.origin;
+    mailAuthUI(s); $("#m-preset").value = presetOf(s); $("#m-hint").hidden = true; $("#m-to").value = S.me.email || ""; mailMsg(""); if (!s.base_url) $("#m-url").value = location.origin;
     $("#d-mail").showModal();
   } catch (err) { toast(err.message, true); }
 });

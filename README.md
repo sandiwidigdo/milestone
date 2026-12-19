@@ -23,6 +23,8 @@ Self-hosted, Python + PostgreSQL, Apache-2.0.
   due within N days; recipients come from the PIC field (username, name or email), otherwise the timeline owners.
   SMTP settings (Microsoft 365 / Outlook `smtp.office365.com:587` STARTTLS, or any SMTP server) and a test button in
   **Pengaturan email** (admins); everyone sets their own address under **Email saya**.
+  A provider list (Microsoft 365, Outlook.com, Gmail, Google Workspace, Yahoo, iCloud, Zoho, Brevo, SendGrid, Mailgun,
+  Amazon SES, Postmark) fills server, port and security and says what each needs (app password, API key, …).
   Sign-in by password or **OAuth 2.0 (Microsoft 365, XOAUTH2)**, see [Email with OAuth](#email-with-oauth-microsoft-365).
 - **History:** every change is logged (who, what, when); deleted tasks and archived timelines stay in the database.
 - **One-click desktop panel** (`Milestone Panel.app` / `.bat`): start / stop / restart the server, open Milestone, manage

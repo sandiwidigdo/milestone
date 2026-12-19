@@ -13,4 +13,5 @@
 - Excel import (Gantt Excel / project26 readers) and Excel/CSV export, dashboard-style summary page across timelines.
 
 - v0.3: email reminders (daily digest: late, due today, due within N days; PIC or owners), admin email settings with test and send-now buttons; SMTP password in the data folder. Owner: fill the sender and SMTP password, press Kirim email tes. Microsoft 365 needs SMTP AUTH allowed for the sender mailbox (IT).
+- v0.3.2: SMTP provider presets in Pengaturan email (fill host, port, security, sign-in method and username, with a hint per provider).
 - v0.3.1: OAuth 2.0 sign-in for Microsoft 365 SMTP (XOAUTH2): device-code sign-in as the sender (refresh token renewed and rotated) or client credentials (client secret); tokens and secret in the data folder (0600). Owner: IT registers the app in Entra ID (README, Email with OAuth).

@@ -203,6 +203,8 @@
     <label class="inline full"><input type="checkbox" id="m-enabled"> Kirim pengingat otomatis</label>
     <label>Alamat pengirim <input id="m-sender" type="email" placeholder="nama@perusahaan.com"></label>
     <label>Nama pengirim <input id="m-sname" placeholder="Milestone"></label>
+    <label class="full">Penyedia email <select id="m-preset"><option value="">— pilih untuk mengisi otomatis —</option><option value="m365">Microsoft 365 (email kantor)</option><option value="outlook">Outlook.com / Hotmail</option><option value="gmail">Gmail</option><option value="gws">Google Workspace</option><option value="yahoo">Yahoo Mail</option><option value="icloud">iCloud Mail</option><option value="zoho">Zoho Mail</option><option value="brevo">Brevo</option><option value="sendgrid">SendGrid</option><option value="mailgun">Mailgun</option><option value="ses">Amazon SES</option><option value="postmark">Postmark</option><option value="other">Lainnya (isi manual)</option></select></label>
+    <p id="m-hint" class="small muted full" hidden></p>
     <label>Server SMTP <input id="m-host" placeholder="smtp.office365.com"></label>
     <label>Port <input id="m-port" type="number" min="1" max="65535"></label>
     <label>Keamanan <select id="m-sec"><option value="starttls">STARTTLS (587)</option><option value="ssl">SSL/TLS (465)</option><option value="none">Tanpa enkripsi</option></select></label>

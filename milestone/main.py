@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg.types.json import Jsonb
 
-from . import auth, config, db, plan, schedule
+from . import auth, config, db, mailer, plan, schedule
 
 STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static")
 COOKIE = "ms_session"
@@ -86,12 +86,24 @@ def notify(c, tid, msg):
     c.execute("select pg_notify('milestone', %s)", (f"{tid}|{json.dumps(msg)}",))
 
 
+async def mail_loop():
+    """Every 10 minutes: send today's reminder digests when it is past the set hour (once per person per day)."""
+    while True:
+        await asyncio.sleep(600)
+        try:
+            await asyncio.to_thread(mailer.run, db.pool)
+        except Exception as e:  # SMTP down or wrong settings: try again later
+            print("reminder email:", e, flush=True)
+
+
 @asynccontextmanager
 async def lifespan(app):
     db.open_pool(app.state.db_url)
     task = asyncio.create_task(listen(app.state.db_url))
+    mail = asyncio.create_task(mail_loop())
     yield
     task.cancel()
+    mail.cancel()
     db.close_pool()
 
 
@@ -126,7 +138,7 @@ def current_user(request: Request):
     if not got:
         raise HTTPException(401, "Silakan login")
     with db.pool.connection() as c:
-        u = c.execute("select id, username, name, is_admin, active, pw from users where id=%s", (got[0],)).fetchone()
+        u = c.execute("select id, username, name, email, is_admin, active, pw from users where id=%s", (got[0],)).fetchone()
     if not u or not u["active"] or auth.stamp_of(u["pw"]) != got[1]:
         raise HTTPException(401, "Silakan login")
     u.pop("pw")
@@ -205,6 +217,18 @@ def find(ts, task_id):
     raise HTTPException(404, "Tugas tidak ditemukan (mungkin sudah dihapus orang lain)")
 
 
+def admin_only(u):
+    if not u["is_admin"]:
+        raise HTTPException(403, "Hanya admin")
+
+
+def clean_email(v):
+    v = str(v or "").strip()[:200]
+    if v and ("@" not in v or " " in v or "." not in v.split("@")[-1]):
+        raise HTTPException(400, "Alamat email tidak valid")
+    return v
+
+
 def bad(e):
     return HTTPException(400, str(e))
 
@@ -275,7 +299,7 @@ def routes(app):
     def users(q: str = "", u=Depends(current_user)):
         """Search accounts to share a timeline with (username and name only)."""
         with db.pool.connection() as c:
-            rs = c.execute("select id, username, name, is_admin, active from users where (username ilike %s or name ilike %s)"
+            rs = c.execute("select id, username, name, email, is_admin, active from users where (username ilike %s or name ilike %s)"
                            + ("" if u["is_admin"] else " and active") + " order by username limit 50", (f"%{q}%", f"%{q}%")).fetchall()
         return rs if u["is_admin"] else [{"id": r["id"], "username": r["username"], "name": r["name"]} for r in rs]
 
@@ -293,8 +317,8 @@ def routes(app):
             raise bad(e)
         with db.pool.connection() as c:
             try:
-                r = c.execute("insert into users(username, name, pw, is_admin) values (%s,%s,%s,%s) returning id",
-                              (name, str(b.get("name", "")).strip()[:120], h, bool(b.get("is_admin")))).fetchone()
+                r = c.execute("insert into users(username, name, pw, is_admin, email) values (%s,%s,%s,%s,%s) returning id",
+                              (name, str(b.get("name", "")).strip()[:120], h, bool(b.get("is_admin")), clean_email(b.get("email")))).fetchone()
             except psycopg.errors.UniqueViolation:
                 raise HTTPException(400, "Username sudah dipakai")
         return {"ok": True, "id": r["id"]}
@@ -316,7 +340,55 @@ def routes(app):
                     raise bad(e)
             if "name" in b:
                 c.execute("update users set name=%s where id=%s", (str(b["name"]).strip()[:120], uid))
+            if "email" in b:
+                c.execute("update users set email=%s where id=%s", (clean_email(b["email"]), uid))
         return {"ok": True}
+
+    @app.put("/api/me/email", dependencies=[Depends(write_guard)])
+    async def my_email(request: Request, u=Depends(current_user)):
+        b = await request.json()
+        with db.pool.connection() as c:
+            c.execute("update users set email=%s where id=%s", (clean_email(b.get("email")), u["id"]))
+        return {"ok": True}
+
+    # email reminders (admin)
+    @app.get("/api/settings/email")
+    def email_settings(u=Depends(current_user)):
+        admin_only(u)
+        with db.pool.connection() as c:
+            return mailer.get(c)
+
+    @app.put("/api/settings/email", dependencies=[Depends(write_guard)])
+    async def save_email_settings(request: Request, u=Depends(current_user)):
+        admin_only(u)
+        b = await request.json()
+        with db.pool.connection() as c:
+            try:
+                return mailer.save(c, b)
+            except (ValueError, TypeError) as e:
+                raise bad(e)
+
+    @app.post("/api/settings/email/test", dependencies=[Depends(write_guard)])
+    async def email_test(request: Request, u=Depends(current_user)):
+        admin_only(u)
+        to = clean_email((await request.json()).get("to")) or u.get("email")
+        if not to:
+            raise HTTPException(400, "Isi alamat tujuan tes")
+        try:
+            with db.pool.connection() as c:
+                await asyncio.to_thread(mailer.test, c, to)
+        except Exception as e:  # show the SMTP error to the admin
+            raise HTTPException(400, f"Gagal kirim: {e}")
+        return {"ok": True, "to": to}
+
+    @app.post("/api/settings/email/run", dependencies=[Depends(write_guard)])
+    async def email_run(u=Depends(current_user)):
+        admin_only(u)
+        try:
+            n = await asyncio.to_thread(mailer.run, db.pool, None, True)
+        except Exception as e:  # show the SMTP error to the admin
+            raise HTTPException(400, f"Gagal kirim: {e}")
+        return {"ok": True, "sent": n}
 
     # timelines
     @app.get("/api/timelines")

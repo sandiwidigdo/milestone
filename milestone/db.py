@@ -32,6 +32,9 @@ create table if not exists audit(
   id bigserial primary key, timeline_id int, task_id int, user_id int, action text not null,
   detail jsonb, at timestamptz not null default now());
 create index if not exists audit_tl on audit(timeline_id, at desc);
+alter table users add column if not exists email text not null default '';
+create table if not exists settings(key text primary key, value jsonb not null);
+create table if not exists mail_log(user_id int not null references users(id), day date not null, primary key(user_id, day));
 """
 
 pool = None

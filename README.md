@@ -19,6 +19,10 @@ Self-hosted, Python + PostgreSQL, Apache-2.0.
   today line; late bars outlined; dependency arrows; fold phases; search and status filter.
 - **Task form** with predecessor picker, costs (baseline, estimate, actual) and notes; done tick per row; move and
   indent buttons. KPIs: total, done, progress, time left, estimated and actual cost.
+- **Email reminders** (like Microsoft Planner): one email a day per person with their tasks that are late, due today or
+  due within N days; recipients come from the PIC field (username, name or email), otherwise the timeline owners.
+  SMTP settings (Microsoft 365 / Outlook `smtp.office365.com:587` STARTTLS, or any SMTP server) and a test button in
+  **Pengaturan email** (admins); everyone sets their own address under **Email saya**.
 - **History:** every change is logged (who, what, when); deleted tasks and archived timelines stay in the database.
 - **One-click desktop panel** (`Milestone Panel.app` / `.bat`): start / stop / restart the server, open Milestone, manage
   accounts, change the admin password, port, trust the certificate, view the log, Indonesian / English. A browser version

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Milestone</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <strong class="brand">Milestone</strong>
+  <span id="crumb" class="muted"></span>
+  <span class="sp"></span>
+  <span id="online" class="online"></span>
+  <span id="live" class="live" title="Status koneksi real-time"></span>
+  <button type="button" class="ghost" id="users-btn" hidden>Akun</button>
+  <button type="button" class="ghost" id="pw-btn" hidden>Ganti password</button>
+  <button type="button" class="ghost" id="logout" hidden>Keluar</button>
+</header>
+
+<main>
+  <section id="v-login" class="view card narrow" hidden>
+    <h1>Masuk ke Milestone</h1>
+    <form id="login-form">
+      <label>Username <input id="l-user" autocomplete="username" required></label>
+      <label>Password <input id="l-pw" type="password" autocomplete="current-password" required></label>
+      <button type="submit">Masuk</button>
+      <p id="l-msg" class="err" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <section id="v-list" class="view" hidden>
+    <div class="bar">
+      <h1>Timeline saya</h1>
+      <span class="sp"></span>
+      <label class="btn ghost">Impor backup dashboard<input type="file" id="import" accept=".json" hidden></label>
+      <button type="button" id="new-tl">+ Timeline baru</button>
+    </div>
+    <div class="grid" id="tl-cards"></div>
+  </section>
+
+  <section id="v-tl" class="view" hidden>
+    <div class="bar wrap">
+      <button type="button" class="ghost" id="back">← Semua timeline</button>
+      <h1 id="tl-name"></h1>
+      <span id="tl-role" class="chip"></span>
+      <span class="sp"></span>
+      <button type="button" class="ghost" id="share-btn">Bagikan</button>
+      <button type="button" class="ghost" id="set-btn">Pengaturan</button>
+      <button type="button" class="ghost" id="audit-btn">Riwayat</button>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="card">
+      <div class="bar wrap">
+        <span id="edit-tools">
+          <button type="button" id="add">+ Tugas</button>
+          <button type="button" class="ms-btn" id="addm">◆ Milestone</button>
+        </span>
+        <button type="button" class="ghost" id="expand">Perluas</button>
+        <button type="button" class="ghost" id="collapse">Ciutkan</button>
+        <button type="button" class="ghost" id="today">Ke hari ini</button>
+        <span class="sp"></span>
+        <input id="q" type="search" placeholder="Cari tugas / PIC" aria-label="Cari tugas / PIC">
+        <select id="state" aria-label="Filter status"><option value="">Semua status</option><option value="planned">Belum mulai</option><option value="progress">Berjalan</option><option value="done">Selesai</option><option value="late">Terlambat</option></select>
+        <select id="scale" aria-label="Skala waktu"><option value="day">Harian</option><option value="week" selected>Mingguan</option><option value="month">Bulanan</option><option value="quarter">Kuartalan</option><option value="year">Tahunan</option></select>
+        <select id="label" aria-label="Teks bar"><option value="inside">Label: di dalam bar</option><option value="outside">Label: di luar bar</option><option value="off">Label: tanpa teks</option></select>
+      </div>
+      <p class="legend muted small"><span class="lg"><i class="k plan"></i>PLAN</span><span class="lg"><i class="k act"></i>ACTUAL</span><span class="lg"><i class="k par"></i>Tugas induk</span><span class="lg"><i class="k ms"></i>Milestone</span><span class="lg"><i class="k now"></i>Hari ini</span><span class="lg"><i class="k late"></i>Terlambat</span><span class="lg"><i class="k busy"></i>Sedang dibuka orang lain</span></p>
+      <div class="gwrap" id="gantt"></div>
+      <p class="muted small">Kolom tugas dan header tanggal tetap terlihat saat digulir. Perubahan orang lain muncul langsung.</p>
+    </div>
+  </section>
+
+  <section id="v-users" class="view card" hidden>
+    <div class="bar"><h1>Akun</h1><span class="sp"></span><button type="button" class="ghost" id="users-back">← Kembali</button></div>
+    <form id="u-form" class="row">
+      <input id="u-name" placeholder="username" required aria-label="Username">
+      <input id="u-full" placeholder="Nama" aria-label="Nama">
+      <input id="u-pw" type="password" placeholder="Password awal (min 8)" required aria-label="Password awal">
+      <label class="inline"><input type="checkbox" id="u-admin"> admin</label>
+      <button type="submit">Tambah akun</button>
+    </form>
+    <p id="u-msg" class="err" aria-live="polite"></p>
+    <input id="u-q" type="search" placeholder="Cari akun" aria-label="Cari akun">
+    <div class="scroll"><table id="u-table"></table></div>
+  </section>
+</main>
+
+<dialog id="d-task" class="dlg" aria-labelledby="t-title">
+  <form method="dialog" class="form2">
+    <h3 id="t-title" class="full">Tugas</h3>
+    <p id="t-busy" class="warn full" hidden></p>
+    <label class="full">Nama tugas / milestone <input id="t-name" required></label>
+    <label>Tipe <select id="t-type"><option value="T">Task</option><option value="M">Milestone (◆)</option></select></label>
+    <label>PIC / resource <input id="t-resource"></label>
+    <label>Prioritas <select id="t-priority"></select></label>
+    <label>Status <select id="t-status"></select></label>
+    <label>% selesai (0 - 100) <input id="t-pct" type="number" min="0" max="100" step="1"></label>
+    <label>Durasi (hari kerja) <input id="t-dur" type="number" min="1" step="1"></label>
+    <h4 class="full plan-h">Jadwal PLAN</h4>
+    <label>PLAN start <input id="t-start" type="date"></label>
+    <label>PLAN end <input id="t-finish" type="date"></label>
+    <h4 class="full act-h">Jadwal ACTUAL (opsional)</h4>
+    <label>ACTUAL start <input id="t-astart" type="date"></label>
+    <label>ACTUAL end <input id="t-afinish" type="date"></label>
+    <label>Baseline start <input id="t-bstart" type="date"></label>
+    <label>Baseline end <input id="t-bfinish" type="date"></label>
+    <h4 class="full">Dependency</h4>
+    <div class="full dep">
+      <select id="t-dep-task" aria-label="Pilih predecessor"></select>
+      <select id="t-dep-type" aria-label="Jenis"><option>FS</option><option>SS</option><option>FF</option><option>SF</option></select>
+      <input id="t-dep-lag" type="number" step="1" value="0" aria-label="Jeda (hari kerja)">
+      <button type="button" class="ghost" id="t-dep-add">+ Tambah</button>
+    </div>
+    <ul id="t-preds" class="full preds"></ul>
+    <label>Constraint <select id="t-cons"><option value="">Secepatnya</option><option value="SNET">Mulai paling cepat</option><option value="MSO">Harus mulai</option></select></label>
+    <label>Tanggal constraint <input id="t-cdate" type="date"></label>
+    <h4 class="full">Biaya dan catatan</h4>
+    <label>Biaya baseline <input id="t-bcost" type="number" min="0" step="1000"></label>
+    <label>Estimasi biaya <input id="t-fcost" type="number" min="0" step="1000"></label>
+    <label>Aktual biaya <input id="t-acost" type="number" min="0" step="1000"></label>
+    <label class="full">Catatan <textarea id="t-notes" rows="3"></textarea></label>
+    <p id="t-msg" class="err full" aria-live="polite"></p>
+    <div class="full bar">
+      <button type="button" class="ghost" id="t-dup">Duplikasi</button>
+      <button type="button" class="ghost danger" id="t-del">Hapus</button>
+      <span class="sp"></span>
+      <button type="button" class="ghost" id="t-cancel">Batal</button>
+      <button type="button" id="t-save">Simpan</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="d-share" class="dlg" aria-labelledby="s-title">
+  <form method="dialog">
+    <h3 id="s-title">Bagikan timeline</h3>
+    <div class="row">
+      <input id="s-user" list="s-users" placeholder="username" aria-label="Username">
+      <datalist id="s-users"></datalist>
+      <select id="s-role" aria-label="Peran"><option value="editor">Editor (boleh edit)</option><option value="viewer">Viewer (lihat saja)</option><option value="owner">Owner (atur anggota)</option></select>
+      <button type="button" id="s-add">Tambah</button>
+    </div>
+    <p id="s-msg" class="err" aria-live="polite"></p>
+    <table id="s-table"></table>
+    <div class="bar"><span class="sp"></span><button type="button" class="ghost" id="s-close">Tutup</button></div>
+  </form>
+</dialog>
+
+<dialog id="d-set" class="dlg" aria-labelledby="g-title">
+  <form method="dialog" class="form2">
+    <h3 id="g-title" class="full">Pengaturan timeline</h3>
+    <label class="full">Nama timeline <input id="g-name" maxlength="120"></label>
+    <label class="full">Simbol mata uang <input id="g-cur" maxlength="8"></label>
+    <div class="full"><span class="small">Hari kerja aktif</span><div id="g-days" class="days"></div></div>
+    <label class="full">Tanggal libur (1 per baris, YYYY-MM-DD) <textarea id="g-hol" rows="4"></textarea></label>
+    <p id="g-msg" class="err full" aria-live="polite"></p>
+    <div class="full bar"><button type="button" class="ghost danger" id="g-archive">Arsipkan timeline</button><span class="sp"></span><button type="button" class="ghost" id="g-cancel">Batal</button><button type="button" id="g-save">Simpan</button></div>
+  </form>
+</dialog>
+
+<dialog id="d-audit" class="dlg" aria-labelledby="a-title">
+  <form method="dialog"><h3 id="a-title">Riwayat perubahan</h3><div class="scroll tall"><table id="a-table"></table></div>
+    <div class="bar"><span class="sp"></span><button type="button" class="ghost" id="a-close">Tutup</button></div></form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

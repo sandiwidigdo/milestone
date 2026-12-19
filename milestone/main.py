@@ -1,0 +1,630 @@
+"""Milestone: shared project timelines that many accounts edit together.
+
+Every change is one small request on one task (or one move), checked against the task's version, applied under a
+short per-timeline database lock, rescheduled, and announced to every open browser through PostgreSQL NOTIFY and
+WebSockets. Browsers then fetch only the rows changed since their last revision.
+Roles per timeline: owner (members, settings), editor (tasks), viewer (read). Admins manage accounts.
+"""
+import asyncio
+import datetime as dt
+import decimal
+import json
+import os
+import threading
+import time
+from contextlib import asynccontextmanager
+
+import psycopg
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from psycopg.types.json import Jsonb
+
+from . import auth, config, db, plan, schedule
+
+STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static")
+COOKIE = "ms_session"
+COLS = ("pos", "level", "name", "start", "finish", "pct", "status", "priority", "resource", "notes", "milestone", "bstart",
+        "bfinish", "astart", "afinish", "preds", "cons", "cdate", "bcost", "fcost", "acost", "wbs", "parent", "duration")
+ROLES = ("owner", "editor", "viewer")
+limiter = auth.RateLimit()
+
+
+class Conflict(Exception):
+    def __init__(self, task):
+        self.task = task
+
+
+# ---- realtime hub: browsers per timeline in this worker; NOTIFY reaches every worker ------------------------------
+class Hub:
+    def __init__(self):
+        self.rooms, self.lock = {}, threading.Lock()
+
+    def join(self, tid, ws):
+        with self.lock:
+            self.rooms.setdefault(tid, {})[ws] = asyncio.get_running_loop()
+
+    def leave(self, tid, ws):
+        with self.lock:
+            self.rooms.get(tid, {}).pop(ws, None)
+
+    async def send(self, tid, msg):
+        """Each socket is written on its own event loop (one loop in production; tests may run several)."""
+        with self.lock:
+            targets = list(self.rooms.get(tid, {}).items())
+        here = asyncio.get_running_loop()
+        for ws, loop in targets:
+            try:
+                if loop is here:
+                    await ws.send_text(msg)
+                else:
+                    asyncio.run_coroutine_threadsafe(ws.send_text(msg), loop)
+            except Exception:  # a closed socket is cleaned up by its own handler
+                pass
+
+
+hub = Hub()
+
+
+async def listen(url):
+    """LISTEN milestone; payload "tid|json" is relayed to the browsers of that timeline."""
+    while True:
+        try:
+            conn = await psycopg.AsyncConnection.connect(url, autocommit=True)
+            async with conn:
+                await conn.execute("LISTEN milestone")
+                async for n in conn.notifies():
+                    tid, _, body = n.payload.partition("|")
+                    await hub.send(int(tid), body)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            await asyncio.sleep(2)
+
+
+def notify(c, tid, msg):
+    c.execute("select pg_notify('milestone', %s)", (f"{tid}|{json.dumps(msg)}",))
+
+
+@asynccontextmanager
+async def lifespan(app):
+    db.open_pool(app.state.db_url)
+    task = asyncio.create_task(listen(app.state.db_url))
+    yield
+    task.cancel()
+    db.close_pool()
+
+
+def create_app(db_url=None):
+    app = FastAPI(title="Milestone", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.db_url = db_url or config.DATABASE_URL
+    app.state.key = config.secret_key()
+    routes(app)
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    return app
+
+
+# ---- helpers ------------------------------------------------------------------------------------------------------
+def jsonable(v):
+    if isinstance(v, (dt.date, dt.datetime)):
+        return v.isoformat()
+    if isinstance(v, decimal.Decimal):
+        return float(v)
+    return v
+
+
+def row(r):
+    return {k: jsonable(v) for k, v in r.items()} if r else None
+
+
+def today():
+    return dt.date.today().isoformat()
+
+
+def current_user(request: Request):
+    got = auth.verify(request.cookies.get(COOKIE, ""), request.app.state.key)
+    if not got:
+        raise HTTPException(401, "Silakan login")
+    with db.pool.connection() as c:
+        u = c.execute("select id, username, name, is_admin, active, pw from users where id=%s", (got[0],)).fetchone()
+    if not u or not u["active"] or auth.stamp_of(u["pw"]) != got[1]:
+        raise HTTPException(401, "Silakan login")
+    u.pop("pw")
+    return u
+
+
+def write_guard(request: Request):
+    """Mutating requests must carry the X-Milestone header (a cross-site form cannot set it)."""
+    if request.headers.get("x-milestone") != "1":
+        raise HTTPException(403, "Permintaan ditolak")
+
+
+def role_of(c, tid, u):
+    if u["is_admin"]:
+        return "owner"
+    r = c.execute("select role from members where timeline_id=%s and user_id=%s", (tid, u["id"])).fetchone()
+    return r["role"] if r else None
+
+
+def need(c, tid, u, level):
+    r = role_of(c, tid, u)
+    if not r or ROLES.index(r) > ROLES.index(level):
+        raise HTTPException(404 if not r else 403, "Timeline tidak ditemukan" if not r else "Tidak punya hak untuk ini")
+    return r
+
+
+def load_tasks(c, tid):
+    return [row(r) for r in c.execute("select * from tasks where timeline_id=%s and not deleted order by pos, id", (tid,))]
+
+
+def snap(t):
+    return tuple(json.dumps(t.get(k), sort_keys=True, default=str) for k in COLS)
+
+
+def mutate(c, tid, u, fn, action, detail=None):
+    """Run fn(tasks, timeline) under the timeline lock, reschedule, write changed rows, announce; returns fn's result."""
+    c.execute("select pg_advisory_xact_lock(%s)", (tid,))
+    tl = row(c.execute("select * from timelines where id=%s", (tid,)).fetchone())
+    if not tl or tl["archived"]:
+        raise HTTPException(404, "Timeline tidak ditemukan")
+    ts = load_tasks(c, tid)
+    before = {t["id"]: snap(t) for t in ts}
+    result = fn(ts, tl)
+    try:
+        plan.derive(ts, tl["calendar"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    rev = tl["rev"] + 1
+    now_ids = {t["id"] for t in ts}
+    changed = 0
+    for t in ts:
+        if snap(t) != before.get(t["id"]):
+            vals = [Jsonb(t[k]) if k == "preds" else t.get(k) for k in COLS]
+            c.execute(f"update tasks set {', '.join(k + '=%s' for k in COLS)}, version=version+1, rev=%s, updated_by=%s, updated_at=now() where id=%s",
+                      (*vals, rev, u["id"], t["id"]))
+            changed += 1
+    gone = [i for i in before if i not in now_ids]
+    if gone:
+        c.execute("update tasks set deleted=true, version=version+1, rev=%s, updated_by=%s, updated_at=now() where id = any(%s)", (rev, u["id"], gone))
+    if changed or gone or action in ("settings",):
+        c.execute("update timelines set rev=%s where id=%s", (rev, tid))
+        c.execute("insert into audit(timeline_id, task_id, user_id, action, detail) values (%s,%s,%s,%s,%s)",
+                  (tid, (detail or {}).get("task"), u["id"], action, Jsonb(detail or {})))
+        msg = {"type": "rev", "rev": rev, "prev": tl["rev"], "by": u["name"] or u["username"], "action": action}
+        rows = [row(r) for r in c.execute("select * from tasks where timeline_id=%s and rev=%s", (tid, rev))]
+        if len(json.dumps(rows)) < 6500:  # NOTIFY payloads are limited to 8000 bytes; bigger changes are fetched
+            msg["tasks"] = rows
+        notify(c, tid, msg)
+    return result
+
+
+def find(ts, task_id):
+    for i, t in enumerate(ts):
+        if t["id"] == task_id:
+            return i
+    raise HTTPException(404, "Tugas tidak ditemukan (mungkin sudah dihapus orang lain)")
+
+
+def bad(e):
+    return HTTPException(400, str(e))
+
+
+# ---- routes -------------------------------------------------------------------------------------------------------
+def routes(app):
+    @app.exception_handler(Conflict)
+    async def conflict(_request, e):
+        return JSONResponse({"error": "Tugas ini baru saja diubah orang lain. Isi terbaru ditampilkan.", "task": e.task}, 409)
+
+    @app.exception_handler(HTTPException)
+    async def http_error(_request, e):
+        return JSONResponse({"error": e.detail}, e.status_code)
+
+    @app.middleware("http")
+    async def headers(request, call_next):
+        resp = await call_next(request)
+        resp.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'"
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["Referrer-Policy"] = "same-origin"
+        resp.headers["Cache-Control"] = "no-store" if request.url.path.startswith("/api") else "no-cache"
+        return resp
+
+    @app.get("/")
+    def index():
+        return FileResponse(os.path.join(STATIC, "index.html"))
+
+    # accounts
+    @app.post("/api/login", dependencies=[Depends(write_guard)])
+    async def login(request: Request, response: Response):
+        b = await request.json()
+        key = (request.client.host if request.client else "?") + "|" + str(b.get("username", "")).lower()
+        if limiter.blocked(key):
+            raise HTTPException(429, "Terlalu banyak percobaan. Coba lagi beberapa menit lagi.")
+        with db.pool.connection() as c:
+            u = c.execute("select * from users where lower(username)=lower(%s) and active", (str(b.get("username", "")),)).fetchone()
+        if not u or not auth.check_pw(str(b.get("password", "")), u["pw"]):
+            limiter.fail(key)
+            raise HTTPException(401, "Username atau password salah")
+        limiter.clear(key)
+        response.set_cookie(COOKIE, auth.sign(u["id"], request.app.state.key, config.SESSION_HOURS, auth.stamp_of(u["pw"])),
+                            httponly=True, samesite="strict", secure=config.SECURE_COOKIE, max_age=config.SESSION_HOURS * 3600)
+        return {"ok": True}
+
+    @app.post("/api/logout", dependencies=[Depends(write_guard)])
+    def logout(response: Response):
+        response.delete_cookie(COOKIE)
+        return {"ok": True}
+
+    @app.get("/api/me")
+    def me(u=Depends(current_user)):
+        return u
+
+    @app.post("/api/me/password", dependencies=[Depends(write_guard)])
+    async def my_password(request: Request, u=Depends(current_user)):
+        b = await request.json()
+        with db.pool.connection() as c:
+            cur = c.execute("select pw from users where id=%s", (u["id"],)).fetchone()
+            if not auth.check_pw(str(b.get("old", "")), cur["pw"]):
+                raise HTTPException(400, "Password lama salah")
+            try:
+                c.execute("update users set pw=%s where id=%s", (auth.hash_pw(str(b.get("new", ""))), u["id"]))
+            except ValueError as e:
+                raise bad(e)
+        return {"ok": True, "note": "Login ulang dengan password baru"}
+
+    @app.get("/api/users")
+    def users(q: str = "", u=Depends(current_user)):
+        """Search accounts to share a timeline with (username and name only)."""
+        with db.pool.connection() as c:
+            rs = c.execute("select id, username, name, is_admin, active from users where (username ilike %s or name ilike %s)"
+                           + ("" if u["is_admin"] else " and active") + " order by username limit 50", (f"%{q}%", f"%{q}%")).fetchall()
+        return rs if u["is_admin"] else [{"id": r["id"], "username": r["username"], "name": r["name"]} for r in rs]
+
+    @app.post("/api/users", dependencies=[Depends(write_guard)])
+    async def add_user(request: Request, u=Depends(current_user)):
+        if not u["is_admin"]:
+            raise HTTPException(403, "Hanya admin")
+        b = await request.json()
+        name = str(b.get("username", "")).strip().lower()
+        if not name or not name.replace(".", "").replace("_", "").replace("-", "").isalnum() or len(name) > 60:
+            raise HTTPException(400, "Username hanya huruf, angka, titik, - dan _")
+        try:
+            h = auth.hash_pw(str(b.get("password", "")))
+        except ValueError as e:
+            raise bad(e)
+        with db.pool.connection() as c:
+            try:
+                r = c.execute("insert into users(username, name, pw, is_admin) values (%s,%s,%s,%s) returning id",
+                              (name, str(b.get("name", "")).strip()[:120], h, bool(b.get("is_admin")))).fetchone()
+            except psycopg.errors.UniqueViolation:
+                raise HTTPException(400, "Username sudah dipakai")
+        return {"ok": True, "id": r["id"]}
+
+    @app.patch("/api/users/{uid}", dependencies=[Depends(write_guard)])
+    async def edit_user(uid: int, request: Request, u=Depends(current_user)):
+        if not u["is_admin"]:
+            raise HTTPException(403, "Hanya admin")
+        b = await request.json()
+        with db.pool.connection() as c:
+            if "active" in b:
+                if uid == u["id"] and not b["active"]:
+                    raise HTTPException(400, "Tidak bisa menonaktifkan akun sendiri")
+                c.execute("update users set active=%s where id=%s", (bool(b["active"]), uid))
+            if b.get("password"):
+                try:
+                    c.execute("update users set pw=%s where id=%s", (auth.hash_pw(str(b["password"])), uid))
+                except ValueError as e:
+                    raise bad(e)
+            if "name" in b:
+                c.execute("update users set name=%s where id=%s", (str(b["name"]).strip()[:120], uid))
+        return {"ok": True}
+
+    # timelines
+    @app.get("/api/timelines")
+    def timelines(u=Depends(current_user)):
+        with db.pool.connection() as c:
+            q = ("select t.*, 'owner' as role from timelines t where not archived order by name" if u["is_admin"] else
+                 "select t.*, m.role from timelines t join members m on m.timeline_id=t.id and m.user_id=%s where not archived order by name")
+            tls = [row(r) for r in c.execute(q, () if u["is_admin"] else (u["id"],))]
+            for t in tls:
+                t["summary"] = plan.summary(load_tasks(c, t["id"]), today())
+                t["members"] = c.execute("select count(*) n from members where timeline_id=%s", (t["id"],)).fetchone()["n"]
+        return {"timelines": tls, "today": today()}
+
+    @app.post("/api/timelines", dependencies=[Depends(write_guard)])
+    async def new_timeline(request: Request, u=Depends(current_user)):
+        b = await request.json()
+        name = str(b.get("name", "")).strip()[:120]
+        if not name:
+            raise HTTPException(400, "Nama timeline wajib diisi")
+        with db.pool.connection() as c:
+            tid = c.execute("insert into timelines(name, created_by) values (%s,%s) returning id", (name, u["id"])).fetchone()["id"]
+            c.execute("insert into members values (%s,%s,'owner')", (tid, u["id"]))
+            c.execute("insert into audit(timeline_id, user_id, action, detail) values (%s,%s,'new',%s)", (tid, u["id"], Jsonb({"name": name})))
+        return {"ok": True, "id": tid}
+
+    @app.get("/api/timelines/{tid}")
+    def timeline(tid: int, u=Depends(current_user)):
+        with db.pool.connection() as c:
+            role = need(c, tid, u, "viewer")
+            tl = row(c.execute("select * from timelines where id=%s and not archived", (tid,)).fetchone())
+            if not tl:
+                raise HTTPException(404, "Timeline tidak ditemukan")
+            members = c.execute("select u.id, u.username, u.name, m.role from members m join users u on u.id=m.user_id where m.timeline_id=%s order by m.role, u.username", (tid,)).fetchall()
+            return {**tl, "role": role, "tasks": load_tasks(c, tid), "members": members, "today": today(),
+                    "statuses": plan.STATUSES, "priorities": plan.PRIORITIES}
+
+    @app.get("/api/timelines/{tid}/changes")
+    def changes(tid: int, since: int, u=Depends(current_user)):
+        with db.pool.connection() as c:
+            need(c, tid, u, "viewer")
+            tl = row(c.execute("select * from timelines where id=%s", (tid,)).fetchone())
+            rows = [row(r) for r in c.execute("select * from tasks where timeline_id=%s and rev>%s", (tid, since))]
+            return {"rev": tl["rev"], "timeline": tl, "tasks": rows}
+
+    @app.patch("/api/timelines/{tid}", dependencies=[Depends(write_guard)])
+    async def edit_timeline(tid: int, request: Request, u=Depends(current_user)):
+        b = await request.json()
+        with db.pool.connection() as c:
+            need(c, tid, u, "owner")
+            if "name" in b:
+                n = str(b["name"]).strip()[:120]
+                if not n:
+                    raise HTTPException(400, "Nama timeline wajib diisi")
+                c.execute("update timelines set name=%s where id=%s", (n, tid))
+            if "currency" in b:
+                c.execute("update timelines set currency=%s where id=%s", (str(b["currency"]).strip()[:8] or "Rp", tid))
+            if "calendar" in b:
+                try:
+                    c.execute("update timelines set calendar=%s where id=%s", (Jsonb(schedule.clean_calendar(b["calendar"])), tid))
+                except ValueError as e:
+                    raise bad(e)
+            mutate(c, tid, u, lambda ts, tl: None, "settings", {k: b[k] for k in ("name", "currency", "calendar") if k in b})
+        return {"ok": True}
+
+    @app.post("/api/timelines/{tid}/archive", dependencies=[Depends(write_guard)])
+    def archive(tid: int, u=Depends(current_user)):
+        with db.pool.connection() as c:
+            need(c, tid, u, "owner")
+            c.execute("update timelines set archived=true where id=%s", (tid,))
+            c.execute("insert into audit(timeline_id, user_id, action) values (%s,%s,'archive')", (tid, u["id"]))
+            notify(c, tid, {"type": "archived"})
+        return {"ok": True}
+
+    # members
+    @app.put("/api/timelines/{tid}/members", dependencies=[Depends(write_guard)])
+    async def share(tid: int, request: Request, u=Depends(current_user)):
+        b = await request.json()
+        role = b.get("role")
+        if role not in ROLES:
+            raise HTTPException(400, "Peran harus owner, editor atau viewer")
+        with db.pool.connection() as c:
+            need(c, tid, u, "owner")
+            m = c.execute("select id from users where lower(username)=lower(%s) and active", (str(b.get("username", "")),)).fetchone()
+            if not m:
+                raise HTTPException(400, "Akun tidak ditemukan")
+            c.execute("insert into members values (%s,%s,%s) on conflict (timeline_id, user_id) do update set role=excluded.role", (tid, m["id"], role))
+            _keep_owner(c, tid)
+            c.execute("insert into audit(timeline_id, user_id, action, detail) values (%s,%s,'share',%s)", (tid, u["id"], Jsonb({"user": m["id"], "role": role})))
+            notify(c, tid, {"type": "members"})
+        return {"ok": True}
+
+    @app.delete("/api/timelines/{tid}/members/{uid}", dependencies=[Depends(write_guard)])
+    def unshare(tid: int, uid: int, u=Depends(current_user)):
+        with db.pool.connection() as c:
+            if uid != u["id"]:
+                need(c, tid, u, "owner")
+            c.execute("delete from members where timeline_id=%s and user_id=%s", (tid, uid))
+            _keep_owner(c, tid)
+            c.execute("insert into audit(timeline_id, user_id, action, detail) values (%s,%s,'unshare',%s)", (tid, u["id"], Jsonb({"user": uid})))
+            notify(c, tid, {"type": "members"})
+        return {"ok": True}
+
+    # tasks
+    @app.post("/api/timelines/{tid}/tasks", dependencies=[Depends(write_guard)])
+    async def add_task(tid: int, request: Request, u=Depends(current_user)):
+        b = await request.json()
+        try:
+            fields = plan.clean_patch(b.get("fields") or {})
+        except (ValueError, TypeError, KeyError) as e:
+            raise bad(e)
+        with db.pool.connection() as c:
+            need(c, tid, u, "editor")
+
+            def fn(ts, tl):
+                after = b.get("after")
+                i = find(ts, int(after)) if after is not None else None
+                near = ts[i] if i is not None else (ts[-1] if ts else None)
+                t = plan.blank(near, bool(fields.get("milestone")), today())
+                if near is not None and i is None:
+                    t["level"] = 0 if not ts else ts[-1]["level"]
+                t["id"] = c.execute("insert into tasks(timeline_id, pos, name, rev) values (%s, 1e9, '', 0) returning id", (tid,)).fetchone()["id"]
+                t["version"] = 1
+                try:
+                    plan.apply_patch(t, dict(fields), tl["calendar"])
+                except ValueError as e:
+                    raise bad(e)
+                at = plan.block_end(ts, i) if i is not None else len(ts)
+                ts.insert(at, t)
+                plan.clamp_levels(ts)
+                return t["id"]
+            new_id = mutate(c, tid, u, fn, "add", {"name": fields.get("name")})
+            return {"ok": True, "id": new_id, "task": row(c.execute("select * from tasks where id=%s", (new_id,)).fetchone())}
+
+    @app.patch("/api/timelines/{tid}/tasks/{task_id}", dependencies=[Depends(write_guard)])
+    async def edit_task(tid: int, task_id: int, request: Request, u=Depends(current_user)):
+        b = await request.json()
+        try:
+            fields = plan.clean_patch(b.get("fields") or {})
+        except (ValueError, TypeError, KeyError) as e:
+            raise bad(e)
+        with db.pool.connection() as c:
+            need(c, tid, u, "editor")
+
+            def fn(ts, tl):
+                t = ts[find(ts, task_id)]
+                if b.get("version") is not None and int(b["version"]) != t["version"]:
+                    raise Conflict(t)
+                if t["parent"]:  # dates and % of a parent come from its subtasks
+                    for k in ("start", "finish", "pct", "duration", "milestone"):
+                        fields.pop(k, None)
+                try:
+                    plan.apply_patch(t, dict(fields), tl["calendar"])
+                except ValueError as e:
+                    raise bad(e)
+            try:
+                mutate(c, tid, u, fn, "edit", {"task": task_id, "fields": sorted(fields)})
+            except Conflict as e:
+                c.rollback()
+                raise e
+            return {"ok": True, "task": row(c.execute("select * from tasks where id=%s", (task_id,)).fetchone())}
+
+    @app.post("/api/timelines/{tid}/tasks/{task_id}/move", dependencies=[Depends(write_guard)])
+    async def move_task(tid: int, task_id: int, request: Request, u=Depends(current_user)):
+        kind = (await request.json()).get("op")
+        with db.pool.connection() as c:
+            need(c, tid, u, "editor")
+
+            def fn(ts, tl):
+                try:
+                    return plan.move(ts, find(ts, task_id), kind)
+                except ValueError as e:
+                    raise bad(e)
+            return {"ok": mutate(c, tid, u, fn, "move", {"task": task_id, "op": kind})}
+
+    @app.post("/api/timelines/{tid}/tasks/{task_id}/duplicate", dependencies=[Depends(write_guard)])
+    def duplicate(tid: int, task_id: int, u=Depends(current_user)):
+        with db.pool.connection() as c:
+            need(c, tid, u, "editor")
+
+            def fn(ts, tl):
+                i = find(ts, task_id)
+                end = plan.block_end(ts, i)
+                copies = []
+                for k, t in enumerate(ts[i:end]):
+                    n = {key: (list(v) if isinstance(v, list) else v) for key, v in t.items()}
+                    n["id"] = c.execute("insert into tasks(timeline_id, pos, name, rev) values (%s, 1e9, '', 0) returning id", (tid,)).fetchone()["id"]
+                    n["preds"] = []
+                    n["name"] = t["name"] + (" (salinan)" if k == 0 else "")
+                    copies.append(n)
+                ts[end:end] = copies
+                return copies[0]["id"]
+            return {"ok": True, "id": mutate(c, tid, u, fn, "duplicate", {"task": task_id})}
+
+    @app.delete("/api/timelines/{tid}/tasks/{task_id}", dependencies=[Depends(write_guard)])
+    def delete_task(tid: int, task_id: int, u=Depends(current_user)):
+        """Marks the task and its subtasks deleted (kept in the database, listed in the audit)."""
+        with db.pool.connection() as c:
+            need(c, tid, u, "editor")
+
+            def fn(ts, tl):
+                i = find(ts, task_id)
+                n = plan.block_end(ts, i) - i
+                del ts[i:i + n]
+                plan.clamp_levels(ts)
+                return n
+            return {"ok": True, "deleted": mutate(c, tid, u, fn, "delete", {"task": task_id})}
+
+    @app.get("/api/timelines/{tid}/audit")
+    def audit(tid: int, u=Depends(current_user)):
+        with db.pool.connection() as c:
+            need(c, tid, u, "viewer")
+            return [row(r) for r in c.execute("select a.at, a.action, a.task_id, a.detail, coalesce(nullif(u.name,''), u.username) as who from audit a "
+                                              "left join users u on u.id=a.user_id where a.timeline_id=%s order by a.at desc limit 200", (tid,))]
+
+    @app.post("/api/import", dependencies=[Depends(write_guard)])
+    async def import_backup(request: Request, u=Depends(current_user)):
+        """Import a LabtechDashboard Project Monitoring backup (kind labtech-project-backup); each project becomes a timeline."""
+        doc = await request.json()
+        if not isinstance(doc, dict) or doc.get("kind") != "labtech-project-backup" or not isinstance(doc.get("projects"), list):
+            raise HTTPException(400, "Bukan file backup Project Monitoring")
+        made = []
+        with db.pool.connection() as c:
+            for p in doc["projects"]:
+                name = str(p.get("name") or p.get("id") or "Timeline")[:120]
+                try:
+                    cal = schedule.clean_calendar(p.get("calendar")) if p.get("calendar") else dict(schedule.DEFAULT_CAL)
+                except ValueError as e:
+                    raise bad(e)
+                tid = c.execute("insert into timelines(name, created_by, calendar, currency) values (%s,%s,%s,%s) returning id",
+                                (name, u["id"], Jsonb(cal), str(p.get("currency") or "Rp")[:8])).fetchone()["id"]
+                c.execute("insert into members values (%s,%s,'owner')", (tid, u["id"]))
+
+                def fn(ts, tl, src=p.get("tasks") or []):
+                    ids = {}
+                    for s in src:
+                        ids[s.get("uid")] = c.execute("insert into tasks(timeline_id, pos, name, rev) values (%s, 1e9, '', 0) returning id", (tid,)).fetchone()["id"]
+                    for s in src:
+                        t = plan.blank(None, bool(s.get("milestone")), today())
+                        f = {k: s.get(k) for k in plan.TEXT + plan.DATES + plan.MONEY + ("pct", "milestone") if k in s or (k == "cons" and "constraint" in s)}
+                        f["cons"] = s.get("constraint") or ""
+                        f["preds"] = [{"id": ids[q["uid"]], "type": q.get("type") or "FS", "lag": q.get("lag") or 0} for q in s.get("preds") or [] if q.get("uid") in ids]
+                        try:
+                            f = plan.clean_patch({k: v for k, v in f.items() if not (k == "name" and not v)})
+                            plan.apply_patch(t, f, tl["calendar"])
+                        except (ValueError, TypeError) as e:
+                            raise bad(f"{name}: {e}")
+                        t.update(id=ids[s.get("uid")], level=int(s.get("level") or 0), version=1)
+                        ts.append(t)
+                    plan.clamp_levels(ts)
+                mutate(c, tid, u, fn, "import", {"from": "labtech-project-backup"})
+                made.append(tid)
+        return {"ok": True, "timelines": made}
+
+    # plugin for LabtechDashboard: read-only summary with a bearer token
+    @app.get("/api/plugin/summary")
+    def plugin_summary(request: Request):
+        tok = config.read_token()
+        if not tok or request.headers.get("authorization") != f"Bearer {tok}":
+            raise HTTPException(401, "Token plugin tidak valid")
+        with db.pool.connection() as c:
+            out = []
+            for t in c.execute("select id, name, currency, rev from timelines where not archived order by name").fetchall():
+                out.append({**t, "summary": plan.summary(load_tasks(c, t["id"]), today())})
+        return {"timelines": out, "today": today()}
+
+    # realtime
+    @app.websocket("/ws/{tid}")
+    async def ws(websocket: WebSocket, tid: int):
+        got = auth.verify(websocket.cookies.get(COOKIE, ""), app.state.key)
+        if not got:
+            await websocket.close(code=4401)
+            return
+        with db.pool.connection() as c:
+            u = c.execute("select id, username, name, is_admin, active from users where id=%s", (got[0],)).fetchone()
+            if not u or not u["active"] or not role_of(c, tid, u):
+                await websocket.close(code=4403)
+                return
+        await websocket.accept()
+        hub.join(tid, websocket)
+        cid = f"{u['id']}-{id(websocket)}"
+        try:
+            while True:
+                msg = json.loads(await websocket.receive_text())
+                if "focus" in msg:  # presence: who has this timeline open and which task they are editing
+                    body = {"type": "presence", "cid": cid, "user": u["name"] or u["username"], "focus": msg.get("focus"), "at": time.time()}
+                    with db.pool.connection() as c:
+                        notify(c, tid, body)
+        except (WebSocketDisconnect, ValueError, RuntimeError):
+            pass
+        finally:
+            hub.leave(tid, websocket)
+            try:
+                with db.pool.connection() as c:
+                    notify(c, tid, {"type": "presence", "cid": cid, "gone": True})
+            except Exception:
+                pass
+
+
+def _keep_owner(c, tid):
+    if not c.execute("select 1 from members where timeline_id=%s and role='owner'", (tid,)).fetchone():
+        raise HTTPException(400, "Timeline harus punya minimal satu owner")
+
+
+app = None
+
+
+def get_app():
+    global app
+    if app is None:
+        app = create_app()
+    return app

@@ -1,0 +1,215 @@
+"""Pure task-list logic, no database: validation, structural operations, WBS, roll-ups and scheduling.
+
+A timeline is an ordered list of task dicts (by `pos`) with an outline `level`; a task with deeper tasks right
+under it is a parent. Parents always span their children and carry the duration-weighted % of their leaves.
+Dependencies: preds = [{"id": task id, "type": FS|SS|FF|SF, "lag": working days}].
+"""
+import datetime as dt
+
+from . import schedule
+
+STATUSES = ("", "Planned", "In Progress", "Completed", "On Hold", "Cancelled")
+PRIORITIES = ("", "LOW", "NORMAL", "HIGH", "CRITICAL")
+DATES = ("start", "finish", "bstart", "bfinish", "astart", "afinish", "cdate")
+MONEY = ("bcost", "fcost", "acost")
+TEXT = ("name", "status", "priority", "resource", "notes", "cons")
+EDITABLE = TEXT + DATES + MONEY + ("pct", "milestone", "preds", "duration")
+
+
+def _date(v, field):
+    if v in (None, ""):
+        return None
+    try:
+        return dt.date.fromisoformat(str(v)[:10]).isoformat()
+    except ValueError:
+        raise ValueError(f"Tanggal tidak valid di {field}: {v}")
+
+
+def clean_patch(patch):
+    """Validate the editable fields of one task; returns a cleaned dict (unknown keys raise)."""
+    out = {}
+    for k, v in patch.items():
+        if k not in EDITABLE:
+            raise ValueError(f"Kolom tidak dikenal: {k}")
+        if k in DATES:
+            out[k] = _date(v, k)
+        elif k in MONEY:
+            if v in (None, ""):
+                out[k] = None
+            else:
+                n = float(v)
+                if n < 0:
+                    raise ValueError("Biaya tidak boleh negatif")
+                out[k] = n
+        elif k == "pct":
+            if v in (None, ""):
+                out[k] = None
+            else:
+                n = float(v)
+                if not 0 <= n <= 100:
+                    raise ValueError("% selesai harus 0 - 100")
+                out[k] = n
+        elif k == "duration":
+            out[k] = None if v in (None, "") else int(v)
+            if out[k] is not None and not 1 <= out[k] <= 3650:
+                raise ValueError("Durasi 1 - 3650 hari kerja")
+        elif k == "milestone":
+            out[k] = bool(v)
+        elif k == "preds":
+            preds = []
+            for p in v or []:
+                ty = str(p.get("type") or "FS").upper()
+                if ty not in schedule.TYPES:
+                    raise ValueError(f"Jenis dependency tidak dikenal: {ty}")
+                preds.append({"id": int(p["id"]), "type": ty, "lag": int(p.get("lag") or 0)})
+            out[k] = preds
+        else:
+            s = str(v or "").strip()
+            if k == "name" and not s:
+                raise ValueError("Nama tugas wajib diisi")
+            if k == "status" and s not in STATUSES:
+                raise ValueError(f"Status tidak dikenal: {s}")
+            if k == "priority" and s not in PRIORITIES:
+                raise ValueError(f"Prioritas tidak dikenal: {s}")
+            if k == "cons" and s not in schedule.CONSTRAINTS:
+                raise ValueError(f"Constraint tidak dikenal: {s}")
+            out[k] = s[:2000]
+    return out
+
+
+def apply_patch(t, patch, cal):
+    """Apply a cleaned patch to task t; a duration sets the finish from the start in working days."""
+    dur = patch.pop("duration", None)
+    t.update(patch)
+    if t.get("milestone"):
+        t["finish"] = t["start"]
+    elif dur and t.get("start"):
+        c = schedule.Cal(cal)
+        s = c.on_or_after(dt.date.fromisoformat(t["start"]))
+        t["start"], t["finish"] = s.isoformat(), c.shift(s, dur - 1).isoformat()
+    if t.get("start") and t.get("finish") and t["finish"] < t["start"]:
+        raise ValueError(f"Tanggal selesai sebelum tanggal mulai: {t['name']}")
+    if t.get("status") == "Completed" and (t.get("pct") or 0) < 100:
+        t["pct"] = 100.0
+
+
+def block_end(ts, i):
+    j = i + 1
+    while j < len(ts) and ts[j]["level"] > ts[i]["level"]:
+        j += 1
+    return j
+
+
+def clamp_levels(ts):
+    for i, t in enumerate(ts):
+        t["level"] = max(0, min(t["level"], ts[i - 1]["level"] + 1 if i else 0))
+
+
+def move(ts, i, kind):
+    """Indent / outdent / up / down task i with its subtasks; returns False when not possible."""
+    here = ts[i]
+    if kind in ("in", "out"):
+        d = 1 if kind == "in" else -1
+        if (d > 0 and (i == 0 or ts[i - 1]["level"] < here["level"])) or (d < 0 and here["level"] == 0):
+            return False
+        for k in range(i, block_end(ts, i)):
+            ts[k]["level"] += d
+    elif kind == "up":
+        j = i - 1
+        while j >= 0 and ts[j]["level"] > here["level"]:
+            j -= 1
+        if j < 0 or ts[j]["level"] != here["level"]:
+            return False
+        b = ts[i:block_end(ts, i)]
+        del ts[i:block_end(ts, i)]
+        ts[j:j] = b
+    elif kind == "down":
+        end = block_end(ts, i)
+        if end >= len(ts) or ts[end]["level"] != here["level"]:
+            return False
+        nb = block_end(ts, end) - end
+        b = ts[i:end]
+        del ts[i:end]
+        ts[i + nb:i + nb] = b
+    else:
+        raise ValueError(f"Operasi tidak dikenal: {kind}")
+    clamp_levels(ts)
+    return True
+
+
+def wbs(ts):
+    c, out = [], []
+    for t in ts:
+        del c[t["level"] + 1:]
+        while len(c) <= t["level"]:
+            c.append(0)
+        c[t["level"]] += 1
+        out.append(".".join(str(x or 1) for x in c))
+    return out
+
+
+def derive(ts, cal):
+    """Renumber, schedule, roll up parents; sets wbs, parent, duration (working days) on every task."""
+    for i, (t, w) in enumerate(zip(ts, wbs(ts))):
+        t["pos"], t["wbs"] = float(i), w
+        t["parent"] = i + 1 < len(ts) and ts[i + 1]["level"] > t["level"]
+    ids = {t["id"] for t in ts}
+    for t in ts:  # dependencies on deleted tasks are dropped
+        t["preds"] = [p for p in (t.get("preds") or []) if p["id"] in ids]
+    sched = [dict(t, uid=t["id"], constraint=t.get("cons") or "",
+                  preds=[{"uid": p["id"], "type": p["type"], "lag": p["lag"]} for p in t["preds"]]) for t in ts]
+    schedule.schedule(sched, cal)
+    for t, s in zip(ts, sched):
+        t["start"], t["finish"] = s["start"], s["finish"]
+    c = schedule.Cal(cal)
+    for i in range(len(ts) - 1, -1, -1):  # bottom-up roll-up of % (weighted by calendar days)
+        t = ts[i]
+        if not t["parent"]:
+            continue
+        kids = [ts[k] for k in range(i + 1, block_end(ts, i)) if ts[k]["level"] == t["level"] + 1]
+        w = [(max(1, _days(k)), k.get("pct") or 0) for k in kids if k.get("start")]
+        t["pct"] = round(sum(a * b for a, b in w) / sum(a for a, _ in w), 1) if w else None
+        t["milestone"] = False
+    for t in ts:
+        t["duration"] = (0 if t.get("milestone") else c.workdays(dt.date.fromisoformat(t["start"]), dt.date.fromisoformat(t["finish"]))) \
+            if t.get("start") and t.get("finish") else None
+    return ts
+
+
+def _days(t):
+    if not t.get("start") or not t.get("finish"):
+        return 0
+    return (dt.date.fromisoformat(t["finish"]) - dt.date.fromisoformat(t["start"])).days + 1
+
+
+def blank(near, milestone, today):
+    d = (near or {}).get("start") or today
+    return {"name": "Milestone baru" if milestone else "Tugas baru", "level": (near or {}).get("level", 0), "start": d,
+            "finish": d if milestone else ((near or {}).get("finish") or d), "pct": 0.0, "status": "", "priority": "",
+            "resource": "", "notes": "", "milestone": milestone, "bstart": None, "bfinish": None, "astart": None,
+            "afinish": None, "preds": [], "cons": "", "cdate": None, "bcost": None, "fcost": None, "acost": None}
+
+
+def summary(ts, today):
+    """Counts and % of a timeline for lists and the dashboard plugin."""
+    leaves = [t for t in ts if not t.get("parent")]
+    state = {"done": 0, "late": 0, "progress": 0, "planned": 0}
+    for t in leaves:
+        state[task_state(t, today)] += 1
+    tops = [t for t in ts if t["level"] == 0 and t.get("start")]
+    w = [(max(1, _days(t)), t.get("pct") or 0) for t in tops]
+    starts = [t["start"] for t in ts if t.get("start")]
+    ends = [t["finish"] for t in ts if t.get("finish")]
+    return {"tasks": len(leaves), **state, "pct": round(sum(a * b for a, b in w) / sum(a for a, _ in w), 1) if w else None,
+            "start": min(starts) if starts else None, "finish": max(ends) if ends else None,
+            "ecost": sum(float(t.get("fcost") or 0) for t in leaves), "acost": sum(float(t.get("acost") or 0) for t in leaves)}
+
+
+def task_state(t, today):
+    if (t.get("pct") or 0) >= 100 or t.get("status") == "Completed":
+        return "done"
+    if t.get("finish") and t["finish"] < today:
+        return "late"
+    if (t.get("pct") or 0) > 0 or (t.get("start") and t["start"] <= today):
+        return "progress"
+    return "planned"

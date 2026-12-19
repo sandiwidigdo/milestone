@@ -1,0 +1,141 @@
+"""API tests against the milestone_test database (dropped and rebuilt per test module)."""
+import concurrent.futures as cf
+import os
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+
+os.environ.setdefault("MILESTONE_SECRET", "test-secret")
+os.environ["MILESTONE_INSECURE"] = "1"
+os.environ["MILESTONE_READ_TOKEN"] = "plugin-test"
+URL = os.environ.get("MILESTONE_TEST_DB", "postgresql:///milestone_test")
+
+from milestone import auth, main  # noqa: E402
+
+H = {"x-milestone": "1"}
+
+
+@pytest.fixture(scope="module")
+def app():
+    with psycopg.connect(URL, autocommit=True) as c:
+        c.execute("drop schema public cascade; create schema public")
+    a = main.create_app(URL)
+    with TestClient(a) as admin:
+        with main.db.pool.connection() as c:
+            c.execute("insert into users(username, name, pw, is_admin) values ('admin','Admin',%s,true)", (auth.hash_pw("admin-pass-1"),))
+        assert admin.post("/api/login", json={"username": "admin", "password": "admin-pass-1"}, headers=H).status_code == 200
+        for n in ("ana", "budi", "citra"):
+            assert admin.post("/api/users", json={"username": n, "name": n.title(), "password": n + "-pass-1"}, headers=H).status_code == 200
+        yield a
+
+
+def client(app, name):
+    c = TestClient(app)
+    r = c.post("/api/login", json={"username": name, "password": name + "-pass-1" if name != "admin" else "admin-pass-1"}, headers=H)
+    assert r.status_code == 200, r.text
+    return c
+
+
+def test_login_guard_and_rate(app):
+    c = TestClient(app)
+    assert c.get("/api/me").status_code == 401
+    assert c.post("/api/login", json={"username": "ana", "password": "x"}).status_code == 403  # no X-Milestone header
+    assert c.post("/api/login", json={"username": "ana", "password": "wrong"}, headers=H).status_code == 401
+
+
+def test_share_roles_and_edit_together(app):
+    ana, budi, citra = client(app, "ana"), client(app, "budi"), client(app, "citra")
+    tid = ana.post("/api/timelines", json={"name": "Proyek Bersama"}, headers=H).json()["id"]
+    assert budi.get(f"/api/timelines/{tid}").status_code == 404  # not shared yet
+    assert ana.put(f"/api/timelines/{tid}/members", json={"username": "budi", "role": "editor"}, headers=H).status_code == 200
+    assert ana.put(f"/api/timelines/{tid}/members", json={"username": "citra", "role": "viewer"}, headers=H).status_code == 200
+    a = ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "Tahap 1", "start": "2026-01-05", "duration": 5}}, headers=H).json()
+    assert a["task"]["finish"] == "2026-01-09"  # 5 working days Mon-Fri
+    b = budi.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "Tahap 2", "start": "2026-01-05", "duration": 3,
+                                                                   "preds": [{"id": a["id"], "type": "FS", "lag": 1}]}}, headers=H).json()
+    assert b["task"]["start"] == "2026-01-13"  # FS+1 after Fri 9 Jan -> Tue 13 Jan
+    assert citra.patch(f"/api/timelines/{tid}/tasks/{a['id']}", json={"fields": {"pct": 50}}, headers=H).status_code == 403
+    # optimistic version: two editors change the same task from the same version
+    v = a["task"]["version"]
+    r1 = ana.patch(f"/api/timelines/{tid}/tasks/{a['id']}", json={"version": v, "fields": {"pct": 40}}, headers=H)
+    r2 = budi.patch(f"/api/timelines/{tid}/tasks/{a['id']}", json={"version": v, "fields": {"pct": 60}}, headers=H)
+    assert r1.status_code == 200 and r2.status_code == 409 and r2.json()["task"]["pct"] == 40
+    # moving the predecessor reschedules the successor
+    ana.patch(f"/api/timelines/{tid}/tasks/{a['id']}", json={"fields": {"duration": 7}}, headers=H)
+    tasks = {t["name"]: t for t in citra.get(f"/api/timelines/{tid}").json()["tasks"]}
+    assert tasks["Tahap 2"]["start"] == "2026-01-15"
+    # changes since a revision
+    rev = citra.get(f"/api/timelines/{tid}").json()["rev"]
+    budi.patch(f"/api/timelines/{tid}/tasks/{b['id']}", json={"fields": {"notes": "ok"}}, headers=H)
+    ch = citra.get(f"/api/timelines/{tid}/changes?since={rev}").json()
+    assert [t["name"] for t in ch["tasks"]] == ["Tahap 2"] and ch["rev"] == rev + 1
+
+
+def test_structure_parent_rollup_delete(app):
+    ana = client(app, "ana")
+    tid = ana.post("/api/timelines", json={"name": "Struktur"}, headers=H).json()["id"]
+    p = ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "Induk", "start": "2026-02-02", "duration": 2}}, headers=H).json()["id"]
+    k1 = ana.post(f"/api/timelines/{tid}/tasks", json={"after": p, "fields": {"name": "A", "start": "2026-02-02", "duration": 2, "pct": 100}}, headers=H).json()["id"]
+    k2 = ana.post(f"/api/timelines/{tid}/tasks", json={"after": k1, "fields": {"name": "B", "start": "2026-02-09", "duration": 2}}, headers=H).json()["id"]
+    for k in (k1, k2):
+        assert ana.post(f"/api/timelines/{tid}/tasks/{k}/move", json={"op": "in"}, headers=H).json()["ok"]
+    ts = ana.get(f"/api/timelines/{tid}").json()["tasks"]
+    assert [t["wbs"] for t in ts] == ["1", "1.1", "1.2"]
+    assert ts[0]["parent"] and ts[0]["start"] == "2026-02-02" and ts[0]["finish"] == "2026-02-10" and ts[0]["pct"] == 50
+    ana.post(f"/api/timelines/{tid}/tasks/{p}/duplicate", headers=H)
+    assert len(ana.get(f"/api/timelines/{tid}").json()["tasks"]) == 6
+    assert ana.delete(f"/api/timelines/{tid}/tasks/{p}", headers=H).json()["deleted"] == 3
+    assert len(ana.get(f"/api/timelines/{tid}").json()["tasks"]) == 3
+    # a cycle is refused and nothing changes
+    ts = ana.get(f"/api/timelines/{tid}").json()["tasks"]
+    r = ana.patch(f"/api/timelines/{tid}/tasks/{ts[1]['id']}", json={"fields": {"preds": [{"id": ts[2]["id"]}]}}, headers=H)
+    assert r.status_code == 200
+    r = ana.patch(f"/api/timelines/{tid}/tasks/{ts[2]['id']}", json={"fields": {"preds": [{"id": ts[1]["id"]}]}}, headers=H)
+    assert r.status_code == 400 and "melingkar" in r.json()["error"]
+
+
+def test_many_editors_at_once(app):
+    """20 editors add tasks to one timeline at the same time: every add lands, WBS stays 1..20."""
+    owner = client(app, "admin")
+    tid = owner.post("/api/timelines", json={"name": "Beban"}, headers=H).json()["id"]
+    users = [client(app, n) for n in ("ana", "budi", "citra")]
+    for n in ("ana", "budi", "citra"):
+        owner.put(f"/api/timelines/{tid}/members", json={"username": n, "role": "editor"}, headers=H)
+
+    def add(i):
+        return users[i % 3].post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": f"T{i}", "start": "2026-03-02"}}, headers=H).status_code
+
+    with cf.ThreadPoolExecutor(10) as ex:
+        codes = list(ex.map(add, range(20)))
+    assert codes == [200] * 20
+    ts = owner.get(f"/api/timelines/{tid}").json()["tasks"]
+    assert sorted(int(t["wbs"]) for t in ts) == list(range(1, 21))
+
+
+def test_import_plugin_and_settings(app):
+    ana = client(app, "ana")
+    doc = {"kind": "labtech-project-backup", "projects": [{"id": "x", "name": "Dari Dashboard", "currency": "IDR",
+           "calendar": {"days": [0, 1, 2, 3, 4], "holidays": ["2026-01-06"]},
+           "tasks": [{"uid": 1, "level": 0, "name": "Fase", "start": "2026-01-05", "finish": "2026-01-07"},
+                     {"uid": 2, "level": 1, "name": "Kerja", "start": "2026-01-05", "finish": "2026-01-07", "pct": 100},
+                     {"uid": 3, "level": 1, "name": "Uji", "start": "2026-01-05", "finish": "2026-01-05", "preds": [{"uid": 2, "type": "FS", "lag": 0}]}]}]}
+    tid = ana.post("/api/import", json=doc, headers=H).json()["timelines"][0]
+    t = ana.get(f"/api/timelines/{tid}").json()
+    assert t["currency"] == "IDR" and [x["wbs"] for x in t["tasks"]] == ["1", "1.1", "1.2"]
+    assert t["tasks"][2]["start"] == "2026-01-08"  # after 7 Jan, holiday 6 Jan does not matter here
+    assert ana.patch(f"/api/timelines/{tid}", json={"calendar": {"days": [0, 1, 2, 3, 4, 5]}}, headers=H).status_code == 200
+    s = TestClient(app).get("/api/plugin/summary", headers={"authorization": "Bearer plugin-test"})
+    assert s.status_code == 200 and any(x["name"] == "Dari Dashboard" for x in s.json()["timelines"])
+    assert TestClient(app).get("/api/plugin/summary").status_code == 401
+
+
+def test_websocket_receives_changes(app):
+    ana = client(app, "ana")
+    tid = ana.post("/api/timelines", json={"name": "Live"}, headers=H).json()["id"]
+    with ana.websocket_connect(f"/ws/{tid}") as ws:
+        ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "Baru"}}, headers=H)
+        msg = ws.receive_json()
+        assert msg["type"] == "rev" and msg["action"] == "add"
+        ws.send_json({"focus": 1})
+        assert ws.receive_json()["type"] == "presence"

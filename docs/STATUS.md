@@ -1,0 +1,13 @@
+# Status — Milestone (19 Dec 2026, v0.2)
+- v0.1 built: accounts, sharing with roles, per-task versioned edits, scheduling engine, real-time WebSocket via
+  PostgreSQL NOTIFY, presence, audit, import of the LabtechDashboard backup, plugin summary API, browser UI
+  (timeline list, Gantt with frozen task columns and date header, PLAN/ACTUAL rows, task form, share, settings, history, accounts).
+- Runs natively: `.venv` + Homebrew PostgreSQL 16 on the owner's Mac (installed 19 Dec 2026 with the owner's yes).
+- Tests: 6 API tests incl. 20 concurrent adds on one timeline and WebSocket.
+- v0.2: colours of the Gantt Studio captures (navy header, sky-blue PLAN, emerald ACTUAL, beige parents, amber milestones); changed rows travel inside the WebSocket message; load test 500 accounts (README); desktop panel `Milestone Panel.app` / `.bat` (tkinter, like LabtechDashboard Panel) plus browser panel `panel-web`; Apache-2.0, public repository, README with images.
+
+## Open
+- Owner: create the admin (`python -m milestone create-admin <name>`), open `Milestone Panel.app`, start the server, browser check, create accounts.
+- Login burst: 500 logins in one second take ~8 s (scrypt); fine for normal use.
+- Autostart with the dashboard (`app.launch` in LabtechDashboard) and the dashboard plugin card (separate PR there).
+- Excel import (Gantt Excel / project26 readers) and Excel/CSV export, dashboard-style summary page across timelines.

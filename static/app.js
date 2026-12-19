@@ -407,24 +407,59 @@ $("#me-mail").addEventListener("click", async () => {
   const v = prompt("Email Anda untuk pengingat tugas (kosongkan untuk berhenti)", S.me.email || ""); if (v === null) return;
   try { await api("/api/me/email", {email: v}, "PUT"); S.me.email = v.trim(); toast("Email disimpan"); } catch (err) { toast(err.message, true); }
 });
-const MAILF = {enabled: "m-enabled", sender: "m-sender", sender_name: "m-sname", host: "m-host", port: "m-port", security: "m-sec", username: "m-user", hour: "m-hour", days_ahead: "m-days", late: "m-late", soon: "m-soon", base_url: "m-url"};
+const MAILF = {enabled: "m-enabled", sender: "m-sender", sender_name: "m-sname", host: "m-host", port: "m-port", security: "m-sec", username: "m-user", hour: "m-hour", days_ahead: "m-days", late: "m-late", soon: "m-soon", base_url: "m-url", auth: "m-auth", tenant: "m-tenant", client_id: "m-client", oauth_flow: "m-flow"};
 function mailForm() {
   const b = {}; for (const [k, id] of Object.entries(MAILF)) { const el = $("#" + id); b[k] = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value) : el.value; }
-  if ($("#m-pw").value) b.password = $("#m-pw").value; return b;
+  if ($("#m-pw").value) b.password = $("#m-pw").value;
+  if ($("#m-secret").value) b.client_secret = $("#m-secret").value; return b;
 }
+function mailAuthUI(s) {
+  const oa = $("#m-auth").value === "oauth", app = $("#m-flow").value === "app";
+  document.querySelectorAll("#d-mail .m-oa").forEach(el => { el.hidden = !oa; });
+  document.querySelectorAll("#d-mail .m-pwd").forEach(el => { el.hidden = oa; });
+  $("#d-mail .m-app").hidden = !oa || !app; $("#d-mail .m-dev").hidden = !oa || app;
+  if (s) {
+    $("#m-secret").value = ""; $("#m-secret").placeholder = s.secret_set ? "tersimpan; kosongkan bila tidak diganti" : "belum diisi";
+    $("#m-oastate").textContent = s.refresh_set ? "Akun Microsoft terhubung." : "Akun Microsoft belum terhubung.";
+    $("#m-disc").hidden = !s.refresh_set;
+  }
+}
+$("#m-auth").addEventListener("change", () => mailAuthUI());
+$("#m-flow").addEventListener("change", () => mailAuthUI());
+let oaTimer = null;
+$("#m-connect").addEventListener("click", async () => {
+  clearTimeout(oaTimer);
+  try {
+    const d = await api("/api/settings/email/oauth/start", mailForm());
+    mailMsg(`Buka ${d.verification_uri}, masuk sebagai akun pengirim, lalu ketik kode ${d.user_code}. Menunggu…`);
+    window.open(d.verification_uri, "_blank", "noopener");
+    const poll = async () => {
+      try {
+        const r = await api("/api/settings/email/oauth/poll", {});
+        if (r.status === "ok") { mailMsg("Akun Microsoft terhubung. Tekan Kirim email tes."); mailAuthUI(await api("/api/settings/email")); return; }
+        oaTimer = setTimeout(poll, d.interval * 1000);
+      } catch (err) { mailMsg(err.message, true); }
+    };
+    oaTimer = setTimeout(poll, d.interval * 1000);
+  } catch (err) { mailMsg(err.message, true); }
+});
+$("#m-disc").addEventListener("click", async () => {
+  if (!confirm("Putuskan akun Microsoft? Pengingat tidak terkirim sampai dihubungkan lagi.")) return;
+  try { await api("/api/settings/email/oauth/disconnect", {}); mailAuthUI(await api("/api/settings/email")); mailMsg("Akun Microsoft diputus."); } catch (err) { mailMsg(err.message, true); }
+});
 function mailMsg(t, bad) { $("#m-msg").textContent = t; $("#m-msg").className = "small full " + (bad ? "err" : "good"); }
 $("#mail-btn").addEventListener("click", async () => {
   try {
     const s = await api("/api/settings/email");
     for (const [k, id] of Object.entries(MAILF)) { const el = $("#" + id); if (el.type === "checkbox") el.checked = !!s[k]; else el.value = s[k] ?? ""; }
     $("#m-pw").value = ""; $("#m-pw").placeholder = s.password_set ? "tersimpan; kosongkan bila tidak diganti" : "belum diisi";
-    $("#m-to").value = S.me.email || ""; mailMsg(""); if (!s.base_url) $("#m-url").value = location.origin;
+    mailAuthUI(s); $("#m-to").value = S.me.email || ""; mailMsg(""); if (!s.base_url) $("#m-url").value = location.origin;
     $("#d-mail").showModal();
   } catch (err) { toast(err.message, true); }
 });
-$("#m-cancel").addEventListener("click", () => $("#d-mail").close());
+$("#m-cancel").addEventListener("click", () => { clearTimeout(oaTimer); $("#d-mail").close(); });
 $("#m-save").addEventListener("click", async () => {
-  try { const s = await api("/api/settings/email", mailForm(), "PUT"); $("#m-pw").value = ""; $("#m-pw").placeholder = s.password_set ? "tersimpan; kosongkan bila tidak diganti" : "belum diisi"; mailMsg("Pengaturan disimpan."); } catch (err) { mailMsg(err.message, true); }
+  try { const s = await api("/api/settings/email", mailForm(), "PUT"); $("#m-pw").value = ""; $("#m-pw").placeholder = s.password_set ? "tersimpan; kosongkan bila tidak diganti" : "belum diisi"; mailAuthUI(s); mailMsg("Pengaturan disimpan."); } catch (err) { mailMsg(err.message, true); }
 });
 $("#m-test").addEventListener("click", async () => {
   mailMsg("Mengirim…");

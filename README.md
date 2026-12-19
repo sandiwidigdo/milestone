@@ -30,6 +30,8 @@ Self-hosted, Python + PostgreSQL, Apache-2.0.
 | ![Timelines](docs/img/timelines.jpg) | ![Task form](docs/img/task-form.jpg) |
 | **Sharing** | **Browser panel (backup)** |
 | ![Sharing](docs/img/share.jpg) | ![Control panel](docs/img/panel.jpg) |
+| **Sign-in** | |
+| ![Sign-in](docs/img/login.jpg) | |
 
 ## Install (macOS, native — no Docker)
 ```bash

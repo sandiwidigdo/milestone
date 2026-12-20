@@ -652,11 +652,12 @@ const labelHue = (l) => [...l].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360
 function card(t) {
   const st = stateOf(t), w = warnOf(t), ps = people(t), b = bucketOf(t), cl = checklist(t), cld = cl.filter((k) => (k.pct || 0) >= 100).length;
   return `<article class="bcard st-${st}" draggable="${canEdit() && ["state", "priority"].includes(V.bgroup || "bucket")}" data-id="${t.id}" tabindex="0">
-    <div class="bc-top"><span class="bc-chk st-${st}" title="${esc(tr(ST_EN[st]))}" aria-label="${esc(tr(ST_EN[st]))}">${st === "done" ? "✓" : ""}</span>
-      <button type="button" class="link open bc-name" data-id="${t.id}">${t.milestone ? "◆ " : ""}${esc(t.name)}</button></div>
+    <div class="bc-top"><button type="button" class="bc-chk st-${st}" data-done="${t.id}" title="${esc(tr(st === "done" ? "Tandai belum selesai" : "Tandai selesai"))}" aria-label="${esc(tr(st === "done" ? "Tandai belum selesai" : "Tandai selesai"))}" aria-pressed="${st === "done"}" ${canEdit() && !t.parent ? "" : "disabled"}>${st === "done" ? "✓" : ""}</button>
+      <button type="button" class="link open bc-name" data-id="${t.id}" data-rename="${t.id}">${t.milestone ? "◆ " : ""}${esc(t.name)}</button></div>
     ${b && (V.bgroup || "bucket") !== "bucket" ? `<div class="small muted bc-sub">${esc(b.name)}</div>` : ""}
+    ${t.notes && t.custom?._shownotes !== "0" ? `<div class="small muted bc-notes">${esc(t.notes.slice(0, 160))}${t.notes.length > 160 ? "…" : ""}</div>` : ""}
     ${labels(t).length ? `<div class="bc-labels">${labels(t).map((l) => `<span class="tlabel" data-hue="${labelHue(l)}">${esc(l)}</span>`).join("")}</div>` : ""}
-    ${cl.length ? `<ul class="bc-cl">${cl.slice(0, 3).map((k) => `<li class="${(k.pct || 0) >= 100 ? "ok" : ""}"><span aria-hidden="true">${(k.pct || 0) >= 100 ? "✓" : "○"}</span> ${esc(k.name)}</li>`).join("")}</ul>` : ""}
+    ${cl.length ? `<ul class="bc-cl">${cl.slice(0, 3).map((k) => `<li class="${(k.pct || 0) >= 100 ? "ok" : ""}"><button type="button" class="link bc-tick" data-done="${k.id}" aria-pressed="${(k.pct || 0) >= 100}" aria-label="${esc(tr("Centang"))} ${esc(k.name)}" ${canEdit() ? "" : "disabled"}>${(k.pct || 0) >= 100 ? "✓" : "○"}</button> ${esc(k.name)}</li>`).join("")}</ul>` : ""}
     <div class="bc-meta">${t.priority && t.priority !== "NORMAL" ? `<span class="bc-prio p-${t.priority.toLowerCase()}" title="${esc(tr("Prioritas"))} ${esc(t.priority)}">${t.priority === "CRITICAL" ? "‼" : t.priority === "HIGH" ? "!" : "↓"}</span>` : ""}
       <span class="bc-pct"><i data-wpx="${Math.round((t.pct || 0) * 0.6)}"></i></span><span class="small">${Math.round(t.pct || 0)}%</span>
       ${w.length ? `<span class="warn" title="${esc(w.join("; "))}">⚠</span>` : ""}${t.notes ? `<span class="small muted" title="${esc(tr("Catatan"))}">✎</span>` : ""}${t.custom?._repeat ? `<span class="small" title="${esc(tr("Berulang"))}">🔁</span>` : ""}${cl.length ? `<span class="small" title="${esc(tr("Checklist"))}">☑ ${cld} / ${cl.length}</span>` : ""}</div>
@@ -674,10 +675,11 @@ function board() {
   const addB = key === "bucket" && canEdit() ? `<div class="bcol bcol-add"><button type="button" class="primary" data-addbucket="1">${tr("Tambah bucket baru")}</button></div>` : "";
   if (!order.length && !addB) return `<p class="muted pad">${tr("Tidak ada tugas yang cocok dengan filter.")}</p>`;
   return `<div class="board">${order.map(([, c]) => { const open = c.items.filter((t) => stateOf(t) !== "done"), done = c.items.filter((t) => stateOf(t) === "done");
-    return `<section class="bcol" data-val="${esc(String(c.val))}"><h3>${esc(c.label)} <span class="muted">(${c.items.length})</span></h3>
+    const bk = key === "bucket" && c.val && canEdit();
+    return `<section class="bcol" data-val="${esc(String(c.val))}" role="group" aria-label="${esc(c.label)}, ${c.items.length} ${tr("tugas")}"><h3>${bk ? `<button type="button" class="link bname" data-rename="${c.val}" title="${esc(tr("Ganti nama"))}">${esc(c.label)}</button>` : esc(c.label)} <span class="muted">(${c.items.length})</span>${bk ? `<button type="button" class="link bmenu" data-bmenu="${c.val}" aria-label="${esc(tr("Opsi lainnya"))}" aria-haspopup="menu">⋯</button>` : ""}</h3>
       ${key === "bucket" && canEdit() ? `<button type="button" class="link addtask" data-addtask="${esc(String(c.val))}">＋ ${tr("Tambah tugas")}</button>` : ""}
-      <div class="bcol-list">${(key === "state" ? c.items : open).map(card).join("")}</div>
-      ${key !== "state" && done.length ? `<details class="bdone"><summary>${tr("Tugas selesai")} <span class="muted">${done.length}</span></summary>${done.map(card).join("")}</details>` : ""}</section>`; }).join("")}${addB}</div>`;
+      <div class="bcol-scroll"><div class="bcol-list">${(key === "state" ? c.items : open).map(card).join("")}</div>
+      ${key !== "state" && done.length ? `<details class="bdone"><summary>${tr("Tugas selesai")} <span class="muted">${done.length}</span></summary>${done.map(card).join("")}</details>` : ""}</div></section>`; }).join("")}${addB}</div>`;
 }
 function calendar() {
   const ym = S.calMonth || (S.tl.today || "").slice(0, 7), [y, m] = ym.split("-").map(Number), first = new Date(Date.UTC(y, m - 1, 1));
@@ -992,9 +994,59 @@ $("#gantt").addEventListener("click", (e) => {
     const body = ab ? {after, level: 0, fields: {name: name.trim(), custom: {_bucket: "1"}}} : {after, level: after ? 1 : 0, fields: {name: name.trim(), start: S.tl.today, finish: S.tl.today}};
     api(`/api/timelines/${S.tl.id}/tasks`, body).then(refresh, (err) => toast(err.message, true)); return;
   }
+  const dn = e.target.closest("[data-done]");
+  if (dn && canEdit()) { const t = S.tasks.find((x) => x.id === +dn.dataset.done); if (t) { const done = stateOf(t) === "done";
+    api(`/api/timelines/${S.tl.id}/tasks/${t.id}`, {version: t.version, fields: done ? {pct: 0, status: "", afinish: null} : {pct: 100, astart: t.astart || t.start, afinish: t.afinish || S.tl.today}}, "PATCH").then(refresh, (err) => toast(err.message, true)); } return; }
+  const rn = e.target.closest(".bcard [data-rename], .bname");
+  if (rn && canEdit()) { boardRename(rn, +rn.dataset.rename); return; }
+  const bm = e.target.closest("[data-bmenu]"); if (bm) { bucketMenu(bm, +bm.dataset.bmenu); return; }
   const card = e.target.closest(".bcard"); if (card && !e.target.closest("button")) openTask(+card.dataset.id);
 });
-$("#gantt").addEventListener("keydown", (e) => { const card = e.target.closest?.(".bcard"); if (card && e.key === "Enter") { e.stopPropagation(); openTask(+card.dataset.id); } });
+// Planner: the card title and the bucket title are edited in place (Enter saves, Esc cancels)
+function boardRename(el, id) {
+  const t = S.tasks.find((x) => x.id === id); if (!t) return;
+  const inp = document.createElement("input"); inp.className = "b-ren"; inp.value = t.name; inp.setAttribute("aria-label", tr("Ganti nama"));
+  el.replaceWith(inp); S.cell = {id, c: "name"}; inp.focus(); inp.select();
+  let done = false; const end = async (save) => { if (done) return; done = true; S.cell = null; const v = inp.value.trim();
+    if (save && v && v !== t.name) { try { await api(`/api/timelines/${S.tl.id}/tasks/${id}`, {version: t.version, fields: {name: v}}, "PATCH"); } catch (err) { toast(err.message, true); } }
+    await refresh(); };
+  inp.addEventListener("keydown", (ev) => { ev.stopPropagation(); if (ev.key === "Enter") end(true); else if (ev.key === "Escape") end(false); });
+  inp.addEventListener("blur", () => end(true));
+}
+// Planner bucket menu: Rename, Delete, Move left, Move right
+function bucketMenu(btn, id) {
+  document.querySelector(".bmenu-pop")?.remove();
+  const keys = [...document.querySelectorAll(".bcol[data-val]")].map((c) => c.dataset.val), i = keys.indexOf(String(id));
+  const m = document.createElement("div"); m.className = "bmenu-pop"; m.setAttribute("role", "menu");
+  m.innerHTML = [["ren", "Ganti nama"], ["del", "Hapus"], i > 0 && +keys[i - 1] ? ["up", "Pindah ke kiri"] : null, i < keys.length - 1 && +keys[i + 1] ? ["down", "Pindah ke kanan"] : null]
+    .filter(Boolean).map(([k, l]) => `<button type="button" role="menuitem" data-bm="${k}">${tr(l)}</button>`).join("");
+  btn.after(m); m.querySelector("button")?.focus();
+  const close = () => { m.remove(); document.removeEventListener("click", out, true); };
+  const out = (ev) => { if (!m.contains(ev.target)) close(); }; setTimeout(() => document.addEventListener("click", out, true));
+  m.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { close(); btn.focus(); } });
+  m.addEventListener("click", async (ev) => { const k = ev.target.closest("[data-bm]")?.dataset.bm; if (!k) return; ev.stopPropagation(); close();
+    if (k === "ren") return boardRename(document.querySelector(`.bname[data-rename="${id}"]`), id);
+    try {
+      if (k === "del") { if (!confirm(tr("Hapus bucket ini beserta semua tugasnya? (tercatat di riwayat)"))) return; await api(`/api/timelines/${S.tl.id}/tasks/${id}`, undefined, "DELETE"); }
+      else await api(`/api/timelines/${S.tl.id}/tasks/${id}/move`, {op: k});
+      await refresh();
+    } catch (err) { toast(err.message, true); } });
+}
+// Board keyboard (Planner): Up/Down between cards, Left/Right between columns, Enter/Space opens, Ctrl+Up/Down moves the task
+$("#gantt").addEventListener("keydown", async (e) => {
+  const card = e.target.closest?.(".bcard"); if (!card || e.target !== card) return;
+  const col = card.closest(".bcol"), list = [...col.querySelectorAll(".bcard")], i = list.indexOf(card);
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); return openTask(+card.dataset.id); }
+  if ((e.ctrlKey || e.metaKey) && ["ArrowUp", "ArrowDown"].includes(e.key) && canEdit()) {
+    e.preventDefault(); const id = +card.dataset.id;
+    try { await api(`/api/timelines/${S.tl.id}/tasks/${id}/move`, {op: e.key === "ArrowUp" ? "up" : "down"}); await refresh(); document.querySelector(`.bcard[data-id="${id}"]`)?.focus(); } catch (err) { toast(err.message, true); }
+    return;
+  }
+  let to = null;
+  if (e.key === "ArrowDown") to = list[i + 1]; else if (e.key === "ArrowUp") to = list[i - 1];
+  else if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const cols = [...document.querySelectorAll(".bcol")], c2 = cols[cols.indexOf(col) + (e.key === "ArrowRight" ? 1 : -1)]; to = c2?.querySelectorAll(".bcard")[Math.min(i, c2.querySelectorAll(".bcard").length - 1)]; }
+  if (to) { e.preventDefault(); to.focus(); to.scrollIntoView({block: "nearest", inline: "nearest"}); }
+});
 // Board drag and drop: move a card to another status or priority column (as in Planner)
 $("#gantt").addEventListener("dragstart", (e) => { const c = e.target.closest?.(".bcard"); if (c) { e.dataTransfer.setData("text/plain", c.dataset.id); c.classList.add("dragging"); } });
 $("#gantt").addEventListener("dragend", (e) => e.target.closest?.(".bcard")?.classList.remove("dragging"));

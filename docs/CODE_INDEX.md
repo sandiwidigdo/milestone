@@ -429,7 +429,7 @@ milestone/schedule.py:232  def     slack — Total slack (working days) and crit
 
 ## 2. Web front-end
 
-### `static/app.js` — 1369 lines
+### `static/app.js` — 1421 lines
 
 Milestone browser app: timelines shared by many accounts, edited together.
 
@@ -528,57 +528,61 @@ static/app.js:642   fn      people
 static/app.js:650   fn      labels
 static/app.js:651   fn      labelHue
 static/app.js:652   fn      card
-static/app.js:666   fn      board
-static/app.js:682   fn      calendar
-static/app.js:685   fn      iso
-static/app.js:703   fn      stacked
-static/app.js:711   fn      charts
-static/app.js:713   fn      by
-static/app.js:723   fn      toToday
-static/app.js:727   fn      openTask
-static/app.js:756   fn      predList
-static/app.js:763   fn      smSync
-static/app.js:769   fn      linksOf
-static/app.js:770   fn      linkList
-static/app.js:776   fn      chatLoad
-static/app.js:779   fn      mention
-static/app.js:783   fn      tiTab
-static/app.js:788   fn      formFields
-static/app.js:806   fn      saveTask
-static/app.js:819   fn      closeTask
-static/app.js:820   fn      taskAction
-static/app.js:829   fn      gridClick
-static/app.js:847   fn      gridChange
-static/app.js:856   fn      shareTable
-static/app.js:859   fn      share
-static/app.js:863   fn      setTab
-static/app.js:868   fn      openSettings
-static/app.js:881   fn      saveSettings
-static/app.js:892   fn      colsTable
-static/app.js:900   fn      colsSave
-static/app.js:904   fn      projTable
-static/app.js:909   fn      openAudit
-static/app.js:915   fn      openUsers
-static/app.js:956   fn      picList
-static/app.js:1052  fn      isoOf
-static/app.js:1053  fn      zoneOf
-static/app.js:1075  fn      nameEdit
-static/app.js:1148  fn      download
-static/app.js:1151  fn      fileName
-static/app.js:1152  fn      backup
-static/app.js:1155  fn      exportCsv
-static/app.js:1165  fn      importFile
-static/app.js:1177  fn      plState
-static/app.js:1183  fn      plRun
-static/app.js:1194  fn      poll
-static/app.js:1217  fn      viewForm
-static/app.js:1225  fn      viewSave
-static/app.js:1242  fn      menuSet
-static/app.js:1269  fn      mailForm
-static/app.js:1274  fn      mailAuthUI
-static/app.js:1294  fn      poll
-static/app.js:1324  fn      presetOf
-static/app.js:1342  fn      mailMsg
+static/app.js:667   fn      board
+static/app.js:684   fn      calendar
+static/app.js:687   fn      iso
+static/app.js:705   fn      stacked
+static/app.js:713   fn      charts
+static/app.js:715   fn      by
+static/app.js:725   fn      toToday
+static/app.js:729   fn      openTask
+static/app.js:758   fn      predList
+static/app.js:765   fn      smSync
+static/app.js:771   fn      linksOf
+static/app.js:772   fn      linkList
+static/app.js:778   fn      chatLoad
+static/app.js:781   fn      mention
+static/app.js:785   fn      tiTab
+static/app.js:790   fn      formFields
+static/app.js:808   fn      saveTask
+static/app.js:821   fn      closeTask
+static/app.js:822   fn      taskAction
+static/app.js:831   fn      gridClick
+static/app.js:849   fn      gridChange
+static/app.js:858   fn      shareTable
+static/app.js:861   fn      share
+static/app.js:865   fn      setTab
+static/app.js:870   fn      openSettings
+static/app.js:883   fn      saveSettings
+static/app.js:894   fn      colsTable
+static/app.js:902   fn      colsSave
+static/app.js:906   fn      projTable
+static/app.js:911   fn      openAudit
+static/app.js:917   fn      openUsers
+static/app.js:958   fn      picList
+static/app.js:1006  fn      boardRename
+static/app.js:1017  fn      bucketMenu
+static/app.js:1024  fn      close
+static/app.js:1025  fn      out
+static/app.js:1104  fn      isoOf
+static/app.js:1105  fn      zoneOf
+static/app.js:1127  fn      nameEdit
+static/app.js:1200  fn      download
+static/app.js:1203  fn      fileName
+static/app.js:1204  fn      backup
+static/app.js:1207  fn      exportCsv
+static/app.js:1217  fn      importFile
+static/app.js:1229  fn      plState
+static/app.js:1235  fn      plRun
+static/app.js:1246  fn      poll
+static/app.js:1269  fn      viewForm
+static/app.js:1277  fn      viewSave
+static/app.js:1294  fn      menuSet
+static/app.js:1321  fn      mailForm
+static/app.js:1326  fn      mailAuthUI
+static/app.js:1346  fn      poll
+static/app.js:1376  fn      presetOf
+static/app.js:1394  fn      mailMsg
 ```
 
 ### `static/i18n.js` — 141 lines

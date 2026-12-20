@@ -232,3 +232,14 @@ dialog.ti form{max-height:88vh;overflow:auto}
 .t-chat li { padding: 6px 0; border-bottom: 1px solid var(--line, #e5e7eb); }
 .chat-b { white-space: pre-wrap; }
 .mention { color: var(--accent, #2563eb); }
+
+/* Board (Planner, U411): each column scrolls on its own; in-place rename; bucket menu */
+.bcol{display:flex;flex-direction:column;max-height:calc(100vh - 230px);position:relative}
+.bcol-scroll{overflow-y:auto;flex:1;min-height:0;padding:2px}
+.bcol h3{display:flex;align-items:center;gap:4px}.bcol h3 .bname{font:inherit;color:inherit!important;text-align:left;padding:0}.bcol h3 .bmenu{margin-left:auto;font-size:18px;padding:0 6px}
+.bmenu-pop{position:absolute;right:8px;top:36px;z-index:20;background:var(--c-row);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 16px rgb(0 0 0 / .15);display:flex;flex-direction:column;min-width:160px;padding:4px}
+.bmenu-pop button{text-align:left;background:none;border:0;padding:6px 10px;border-radius:6px;color:var(--c-text)}.bmenu-pop button:hover,.bmenu-pop button:focus{background:color-mix(in srgb,var(--c-accent) 12%,transparent)}
+.b-ren{width:100%;font:inherit}
+button.bc-chk{cursor:pointer;padding:0;font:inherit;font-size:11px}button.bc-chk:not(.st-done):not(.st-progress){background:none}button.bc-chk:disabled{cursor:default}
+.bc-tick{padding:0 2px;color:inherit!important}.bc-notes{white-space:pre-line;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.bcard:focus-visible{outline:2px solid var(--c-accent);outline-offset:2px}

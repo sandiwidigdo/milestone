@@ -323,7 +323,7 @@ milestone/schedule.py:184  def     clean_calendar
 
 ## 2. Web front-end
 
-### `static/app.js` — 779 lines
+### `static/app.js` — 811 lines
 
 Milestone browser app: timelines shared by many accounts, edited together.
 
@@ -401,22 +401,24 @@ static/app.js:507  fn      colsSave
 static/app.js:511  fn      projTable
 static/app.js:516  fn      openAudit
 static/app.js:522  fn      openUsers
-static/app.js:598  fn      download
-static/app.js:601  fn      fileName
-static/app.js:602  fn      backup
-static/app.js:605  fn      exportCsv
-static/app.js:615  fn      importFile
-static/app.js:629  fn      viewForm
-static/app.js:637  fn      viewSave
-static/app.js:654  fn      menuSet
-static/app.js:681  fn      mailForm
-static/app.js:686  fn      mailAuthUI
-static/app.js:706  fn      poll
-static/app.js:736  fn      presetOf
-static/app.js:754  fn      mailMsg
+static/app.js:573  fn      isoOf
+static/app.js:574  fn      zoneOf
+static/app.js:630  fn      download
+static/app.js:633  fn      fileName
+static/app.js:634  fn      backup
+static/app.js:637  fn      exportCsv
+static/app.js:647  fn      importFile
+static/app.js:661  fn      viewForm
+static/app.js:669  fn      viewSave
+static/app.js:686  fn      menuSet
+static/app.js:713  fn      mailForm
+static/app.js:718  fn      mailAuthUI
+static/app.js:738  fn      poll
+static/app.js:768  fn      presetOf
+static/app.js:786  fn      mailMsg
 ```
 
-### `static/index.html` — 363 lines
+### `static/index.html` — 364 lines
 
 Milestone
 

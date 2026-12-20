@@ -23,3 +23,14 @@ add a row here when a new term is introduced. Indonesian UI text may add a short
 | Est. biaya / Biaya baseline / Aktual biaya | Cost / Baseline Cost / Actual Cost | Estimated, baseline and actual cost. |
 | Resource, tarif per jam | Resource, Standard Rate | Person or team and its hourly rate. |
 | Kalender, hari kerja, tanggal libur | Project Calendar, working time, exceptions | Working days and holidays used for durations. |
+
+## Dragging bars (same as Microsoft Project)
+
+| Where you drag | Cursor | Result |
+|---|---|---|
+| Middle of a task bar or a milestone | move | Moves the task: new Start, same Duration (snaps to working days). A task with predecessors gets a **Start No Earlier Than** (SNET) constraint on the new date, as MS Project does. |
+| Right edge of a task bar | resize (↔) | Changes Finish, so Duration changes. |
+| Left edge of a task bar | pointer | Drag to the right to set **% Complete** (steps of 5%). |
+| Double-click a bar | — | Opens the task form (MS Project: Task Information). |
+
+Summary (parent) bars are not dragged: their dates roll up from subtasks. Linking tasks by dragging bar to bar is not built yet; use Predecessor in the task form.

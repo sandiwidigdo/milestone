@@ -125,3 +125,13 @@ def test_planner_routes(app):  # noqa: F811
     d = ana.get(f"/api/timelines/{new}").json()
     assert d["name"] == "PL" and [(t["name"], t["start"], t["finish"]) for t in d["tasks"]] == [("A", "2026-03-02", "2026-03-04")]
     assert ana.post("/api/import/planner", content=b"x", headers=H).status_code == 400
+
+
+def test_add_task_with_level(app):  # noqa: F811
+    """Board: Add a new bucket (level 0, marked) and Add task inside it (level 1)."""
+    ana = client(app, "ana")
+    tid = ana.post("/api/timelines", json={"name": "LV"}, headers=H).json()["id"]
+    b = ana.post(f"/api/timelines/{tid}/tasks", json={"level": 0, "fields": {"name": "Bucket", "custom": {"_bucket": "1"}}}, headers=H).json()["id"]
+    ana.post(f"/api/timelines/{tid}/tasks", json={"after": b, "level": 1, "fields": {"name": "Isi", "start": "2026-03-02", "finish": "2026-03-02"}}, headers=H)
+    d = ana.get(f"/api/timelines/{tid}").json()
+    assert [(t["name"], t["level"], t["custom"]) for t in d["tasks"]] == [("Bucket", 0, {"_bucket": "1"}), ("Isi", 1, {})]

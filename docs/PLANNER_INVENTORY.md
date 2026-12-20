@@ -140,3 +140,45 @@ bucket menu `ev_f88be19e…`. Clicks on Grid column headers timed out (`ev_61b4b
 | Calendar: view options dialog with "Show future recurring tasks"; Today, previous/next month, month picker; Week/Month; Unscheduled tasks column "No date" with Add task; "+n more" | 🟡 month, +n more |
 | Grid: column headers are buttons (sort, inferred) | unknown |
 | Charts: Bucket chart pages ("Show next page") | ✅ |
+
+## Gap status after U411 (21 Dec 2026)
+
+Closed, each in its own PR (tests + check in the demo browser):
+
+| Gap | Where it lives |
+|---|---|
+| Board: column scrolls on its own, in-place rename of card and bucket, bucket menu (Rename, Delete, Move left/right), tick complete and checklist on the card, notes preview, keyboard (arrows, Enter/Space, Ctrl+Up/Down) | `board()`, `card()`, `boardRename`, `bucketMenu` in `static/app.js` |
+| Calendar: Month / Week, "No date" panel with Add task, "Show future recurring tasks" | `calendar()`, `occurrences()` in `static/app.js` |
+| Repeat > Custom (every N days/weeks/months/years), with no date drift | `plan.parse_repeat`, `plan.step_date`, `plan.occurrences` |
+| My day: Add / Remove to My day (that day only), greeting, keyword filter; also in My tasks | table `myday`, `/api/myday/{task}`, `openMy()` |
+| Move a task (with subtasks) to another plan | `POST /tasks/{id}/moveto` |
+| Group by due date, Clear all filters | `BGROUP.due`, `#fclear` |
+| Planner import keeps labels as Labels; parent % without dated checklist items | `planner.from_xlsx`, `plan.derive` |
+| Grid header sort | already there (`.sorth`) |
+
+MS Project gaps closed together with these (same code paths, no second engine):
+
+| Gap | Where it lives |
+|---|---|
+| Recurring Task (summary + N occurrences, SNET) | `POST /tasks/{id}/recur`, the same `plan.occurrences` as Planner Repeat |
+| Resource calendars (working weekdays, days off) and task calendar "24 Hours" | `schedule.merge_cal`, `plan.task_sched_extra` |
+| Level Resource / Clear Leveling, overallocation warning | `plan.level`, `plan.clear_leveling`, `plan.overallocated`, `/level`, `/overallocated` |
+| Split Task | `plan.split_parts`, `plan.split_gaps`, `POST /tasks/{id}/split` |
+| Network Diagram | `network()` view mode |
+
+Still open (not built):
+- Planner: private tasks, Board view inside My day / My tasks, Goals, Portfolios, plan templates, plan backgrounds,
+  notification settings, reactions on chat messages, @mention notifications by mail, rich-text notes, file upload
+  (links are used instead), "created by" line, Help / About pane.
+- MS Project: the "Night Shift" task calendar is stored but schedules like the project calendar; leveling works per
+  whole day and treats every assignment as 100 % (units are not used yet).
+
+## Planner plans compared with their Milestone import (U411)
+
+The 12 basic plans in "My plans" were exported with Planner's own "Export as Excel" (read only) and imported with the
+Milestone Planner importer into private timelines of the admin. Three Premium plans have no Excel export and were skipped;
+one plan had no tasks. For the 11 others, task count, bucket count and label count match the Excel file exactly.
+"Completed" counts match for plans with buckets; in plans with tasks outside a bucket, checklist items land on the same
+outline level and are counted with the tasks. The Excel export has no recurrence, no goals and no finish date filled,
+so those could not be compared. The first import showed two importer gaps (labels went into notes; parent % lost
+without dated checklist items); both were fixed and the plans re-imported (the first imports are archived, not deleted).

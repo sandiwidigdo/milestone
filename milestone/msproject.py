@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 
 NS = "http://schemas.microsoft.com/project"
 CONS = {"": 0, "ALAP": 1, "MSO": 2, "MFO": 3, "SNET": 4, "SNLT": 5, "FNET": 6, "FNLT": 7}
-CONS_BACK = {v: k for k, v in CONS.items() if k != "ALAP"}
+CONS_BACK = {v: k for k, v in CONS.items()}
 LINK = {"FF": 0, "FS": 1, "SF": 2, "SS": 3}
 LINK_BACK = {v: k for k, v in LINK.items()}
 PRIO = {"LOW": 300, "NORMAL": 500, "HIGH": 700, "CRITICAL": 900}

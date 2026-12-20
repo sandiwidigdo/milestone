@@ -457,7 +457,7 @@ def routes(app):
         with db.pool.connection() as c:
             need(c, tid, u, "viewer")
             tl = row(c.execute("select calendar from timelines where id=%s", (tid,)).fetchone())
-            ts = [dict(t, uid=t["id"], preds=[{"uid": p["id"], "type": p["type"], "lag": p["lag"]} for p in t.get("preds") or []]) for t in load_tasks(c, tid)]
+            ts = [dict(t, uid=t["id"], inactive=bool((t.get("custom") or {}).get("_inactive")), preds=[{"uid": p["id"], "type": p["type"], "lag": p["lag"]} for p in t.get("preds") or []]) for t in load_tasks(c, tid)]
             return {str(k): {"slack": v[0], "critical": v[1]} for k, v in schedule.slack(ts, tl["calendar"]).items()}
 
     @app.post("/api/timelines/{tid}/baseline", dependencies=[Depends(write_guard)])

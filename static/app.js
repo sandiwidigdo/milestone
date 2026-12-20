@@ -276,7 +276,7 @@ function visible() {
 }
 
 function kpis() {
-  const leaves = S.tasks.filter((t) => !t.parent), c = {done: 0, late: 0, progress: 0, planned: 0};
+  const leaves = S.tasks.filter((t) => !t.parent && !t.custom?._inactive), c = {done: 0, late: 0, progress: 0, planned: 0};
   leaves.forEach((t) => { c[stateOf(t)]++; });
   const tops = S.tasks.filter((t) => !t.level && t.start), dd = (t) => (ms(t.finish) - ms(t.start)) / DAY + 1;
   const w = tops.reduce((a, t) => a + dd(t), 0), pct = w ? tops.reduce((a, t) => a + dd(t) * (t.pct || 0), 0) / w : null;

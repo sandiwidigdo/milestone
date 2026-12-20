@@ -142,12 +142,17 @@ def _forward(tasks, cal=None):
             if s:
                 tasks[p]["start"], tasks[p]["finish"] = min(s), max(f)
         for i, t in enumerate(tasks):
-            if kids[i] or not (t.get("preds") or t.get("constraint")) or not t["start"]:
+            if kids[i] or not (t.get("preds") or t.get("constraint") or t.get("lvl") or t.get("cal")) or not t["start"]:
                 continue
-            n = 1 if t.get("milestone") else max(1, c.workdays(_d(t["start"]), _d(t["finish"] or t["start"])))
-            start = _start(t, tasks, idx, c, n)
-            start = c.on_or_after(start)
-            s, f = start.isoformat(), (start if t.get("milestone") else c.shift(start, n - 1)).isoformat()
+            ct = Cal(t["cal"]) if t.get("cal") else c  # task / resource calendar (MS Project)
+            if "_n" not in t:  # duration in working days, fixed once so moving the task keeps its length
+                t["_n"] = 1 if t.get("milestone") else max(1, c.workdays(_d(t["start"]), _d(t["finish"] or t["start"])))
+            n = t["_n"]
+            start = _start(t, tasks, idx, ct, n)
+            start = ct.on_or_after(start)
+            if t.get("lvl"):  # MS Project leveling delay, in working days after the early start
+                start = ct.shift(start, int(t["lvl"]))
+            s, f = start.isoformat(), (start if t.get("milestone") else ct.shift(start, n - 1)).isoformat()
             if (s, f) != (t["start"], t["finish"]):
                 t["start"], t["finish"] = s, f
                 changed.add(i)
@@ -179,7 +184,9 @@ def _start(t, tasks, idx, c, n):
         cands.append(_d(t["cdate"]))
     if t.get("constraint") == "FNET" and t.get("cdate"):
         cands.append(c.shift(c._on_or_before(_d(t["cdate"])), -(n - 1)))
-    start = max(cands) if cands else _d(t["start"])
+    if t.get("lvl") and t.get("lvlbase") and not t.get("preds"):
+        cands.append(_d(t["lvlbase"]))
+    start = max(cands) if cands else _d(t.get("lvlbase") or t["start"])
     return c.shift(c.on_or_after(start), t["_shift"]) if t.get("_shift") else start
 
 
@@ -212,6 +219,18 @@ def _check_cycles(tasks, idx, kids, anc):
     for i in range(len(tasks)):
         if not state.get(i):
             visit(i)
+
+
+def merge_cal(cal, others=(), all_days=False):
+    """Working time of a task: the project calendar, or every day (MS Project '24 Hours'), narrowed by each assigned
+    resource's calendar (working weekdays and days off). Falls back to the project calendar when nothing is left."""
+    base = {"days": list(range(7)), "holidays": []} if all_days else (cal or DEFAULT_CAL)
+    days, hol = set(base.get("days") or DEFAULT_CAL["days"]), set(base.get("holidays") or [])
+    for r in others:
+        if r.get("days"):
+            days &= set(r["days"])
+        hol |= set(r.get("off") or [])
+    return {"days": sorted(days), "holidays": sorted(hol)} if days else None
 
 
 def clean_calendar(cal):

@@ -184,7 +184,7 @@ def mutate(c, tid, u, fn, action, detail=None):
     before = {t["id"]: snap(t) for t in ts}
     result = fn(ts, tl)
     try:
-        plan.derive(ts, tl["calendar"], tl.get("opts"))
+        plan.derive(ts, tl["calendar"], tl.get("opts"), tl.get("resources"))
     except ValueError as e:
         raise HTTPException(400, str(e))
     rev = tl["rev"] + 1
@@ -658,6 +658,66 @@ def routes(app):
                 except ValueError as e:
                     raise bad(e)
             return {"ok": mutate(c, tid, u, fn, "move", {"task": task_id, "op": kind})}
+
+    @app.post("/api/timelines/{tid}/tasks/{task_id}/split", dependencies=[Depends(write_guard)])
+    async def split_task(tid: int, task_id: int, request: Request, u=Depends(current_user)):
+        """MS Project Split Task: pause the task for `days` working days after `after` working days of work
+        (the finish moves out by the pause); days 0 removes every split."""
+        b = await request.json()
+        try:
+            after, days = int(b.get("after") or 0), int(b.get("days") or 0)
+        except (TypeError, ValueError):
+            raise bad(ValueError("Angka split tidak valid"))
+        with db.pool.connection() as c:
+            need(c, tid, u, "editor")
+
+            def fn(ts, tl):
+                t = ts[find(ts, task_id)]
+                if t["parent"] or t.get("milestone") or not t.get("start") or not t.get("finish"):
+                    raise bad(ValueError("Hanya tugas bertanggal tanpa sub-tugas yang bisa di-split"))
+                cal = schedule.Cal(tl["calendar"])
+                parts = plan.split_parts(t)
+                had = sum(g for _, g in parts)
+                work = cal.workdays(dt.date.fromisoformat(t["start"]), dt.date.fromisoformat(t["finish"])) - had
+                if days <= 0:
+                    parts, delta = [], -had
+                else:
+                    if not 1 <= after < work or days > 250:
+                        raise bad(ValueError(f"Split harus setelah hari kerja ke-1 sampai ke-{work - 1}, jeda maksimal 250"))
+                    parts, delta = sorted(parts + [(after, days)]), days
+                t["custom"] = {**{k: v for k, v in (t.get("custom") or {}).items() if k not in ("_split", "_gaps")},
+                               **({"_split": ",".join(f"{k}:{g}" for k, g in parts)} if parts else {})}
+                if delta:
+                    t["finish"] = cal.shift(dt.date.fromisoformat(t["finish"]), delta).isoformat()
+            mutate(c, tid, u, fn, "split", {"task": task_id, "after": after, "days": days})
+            return {"ok": True}
+
+    @app.post("/api/timelines/{tid}/level", dependencies=[Depends(write_guard)])
+    async def level_resources(tid: int, request: Request, u=Depends(current_user)):
+        """MS Project Level Resource (op 'level') / Clear Leveling (op 'clear')."""
+        op = (await request.json()).get("op")
+        if op not in ("level", "clear"):
+            raise bad(ValueError("op harus level atau clear"))
+        with db.pool.connection() as c:
+            need(c, tid, u, "editor")
+
+            def fn(ts, tl):
+                if op == "clear":
+                    return plan.clear_leveling(ts, tl["calendar"])
+                return plan.level(ts, tl["calendar"], tl.get("opts"), tl.get("resources"))
+            n = mutate(c, tid, u, fn, "level", {"op": op})
+            return {"ok": True, "tasks": n}
+
+    @app.get("/api/timelines/{tid}/overallocated")
+    def overallocated(tid: int, u=Depends(current_user)):
+        """{task id: [resource names]} of leaf tasks whose resources are booked twice on a working day."""
+        with db.pool.connection() as c:
+            need(c, tid, u, "viewer")
+            tl = row(c.execute("select calendar, resources from timelines where id=%s", (tid,)).fetchone())
+            ts = load_tasks(c, tid)
+            for i, t in enumerate(ts):
+                t["parent"] = i + 1 < len(ts) and ts[i + 1]["level"] > t["level"]
+            return {str(k): v for k, v in plan.overallocated(ts, tl["calendar"], tl.get("resources")).items()}
 
     @app.post("/api/timelines/{tid}/tasks/{task_id}/recur", dependencies=[Depends(write_guard)])
     async def recur_task(tid: int, task_id: int, request: Request, u=Depends(current_user)):

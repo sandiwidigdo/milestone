@@ -277,6 +277,7 @@ function stateOf(t) {
 }
 
 // critical path (MS Project: Critical / Total Slack), fetched from the server whenever the timeline revision changes
+const RDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];  // resource calendar: Monday = 0 (as on the server)
 const SD = () => S.tl.status_date || S.tl.today;  // MS Project Status Date (empty = today)
 // warnings like MS Project's indicators: missed deadline, SNLT / FNLT constraint not met
 function warnOf(t) {
@@ -284,10 +285,12 @@ function warnOf(t) {
   if (t.deadline && t.finish && t.finish > t.deadline) w.push(`Finish ${tgl(t.finish)} melewati deadline ${tgl(t.deadline)}`);
   if (t.cons === "SNLT" && t.cdate && t.start > t.cdate) w.push(`Start No Later Than ${tgl(t.cdate)} tidak terpenuhi`);
   if (t.cons === "FNLT" && t.cdate && t.finish > t.cdate) w.push(`Finish No Later Than ${tgl(t.cdate)} tidak terpenuhi`);
+  const ov = (S.over || {})[t.id]; if (ov) w.push(`${tr("Resource kelebihan beban")}: ${ov.join(", ")}`);
+  if (t.custom?._lvl) w.push(`${tr("Leveling delay")} ${t.custom._lvl.split("|")[1]} ${tr("hari kerja")}`);
   return w;
 }
 const critOf = (t) => !!(S.crit || {})[t.id]?.critical, slackOf = (t) => (S.crit || {})[t.id]?.slack;
-async function loadCrit() { const rev = S.tl.rev; try { S.crit = await api(`/api/timelines/${S.tl.id}/critical`); S.critRev = rev; render(); } catch { /* shown without it */ } }
+async function loadCrit() { const rev = S.tl.rev; try { [S.crit, S.over] = await Promise.all([api(`/api/timelines/${S.tl.id}/critical`), api(`/api/timelines/${S.tl.id}/overallocated`)]); S.critRev = rev; render(); } catch { /* shown without it */ } }
 const wdiff = (a, b) => (a && b ? Math.round((ms(a) - ms(b)) / 864e5) : null), vtxt = (v) => (v == null ? "" : (v > 0 ? "+" : "") + v + " hr");
 // Sort (MS Project: View > Sort, "keep outline structure") and Group by (View > Group by); view only, saved per browser
 const PRANK = {CRITICAL: 0, HIGH: 1, NORMAL: 2, LOW: 3};
@@ -406,6 +409,8 @@ function body(tasks, lo, hi, x, scale, W) {
       else {
         g += `<rect x="${x0}" y="${y + 3}" width="${w}" height="${bh}" rx="2" data-id="${t.id}" class="plan${t.parent ? " par" : " drag"}${V.crit && critOf(t) ? " crit" : ""}${late ? " late" : ""}"><title>${tip}</title></rect>`;
         if (pct && V.prog) g += `<rect x="${x0}" y="${y + 3}" width="${w * pct / 100}" height="${bh}" rx="2" class="prog"/>`;
+        for (const gp of (t.custom?._gaps || "").split(";").filter(Boolean)) { const [a, b] = gp.split("|"), gx = x(a), gw = x(b, 1) - gx;  // MS Project split: dotted pause
+          g += `<rect x="${gx}" y="${y + 2}" width="${gw}" height="${bh + 2}" class="splitgap"><title>${tr("Jeda (split)")} ${tgl(a)} – ${tgl(b)}</title></rect><line x1="${gx}" y1="${y + 3 + bh / 2}" x2="${gx + gw}" y2="${y + 3 + bh / 2}" class="splitline"/>`; }
         if (label === "inside") {
           const P = `${Math.round(pct)}%`, txt = {name: t.name, pct: P, pic: t.resource || "", wbs: `${t.wbs} ${t.name}`}[V.text] ?? `${P}${w > 60 ? " — " + t.name : ""}`, fit = Math.min(+V.tchars || 50, Math.floor((w - 8) / ((+V.tsize || 10) * 0.62)));
           if (fit >= 3 && txt) g += `<text x="${x0 + 4}" y="${ty}" class="in">${esc(txt.length > fit ? txt.slice(0, fit - 1) + "…" : txt)}</text>`;
@@ -747,7 +752,31 @@ function charts() {
   return `<div class="charts"><section class="chart"><h3>${tr("Status")}</h3><svg viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="${tr("Status")}">${ring}<text x="100" y="98" text-anchor="middle" class="cbig">${left}</text><text x="100" y="120" text-anchor="middle" class="ct">${tr("tugas tersisa")}</text></svg>${legend}</section>
     ${stacked(tr("Prioritas"), prio)}${stacked(tr("Tugas induk (bucket)"), bucket)}${stacked(tr("PIC / anggota"), pic)}</div>`;
 }
-const MODES = {gantt: null, board, calendar, charts};
+// MS Project Network Diagram: one box per task (ID, name, start, finish, duration, resource), columns by dependency depth,
+// arrows for the dependencies, critical tasks in red; summary tasks left out (as the default MS Project filter)
+function network() {
+  const ts = leaves().filter((t) => t.start), byId = new Map(ts.map((t) => [t.id, t])), col = new Map();
+  const depth = (t, seen = new Set()) => { if (col.has(t.id)) return col.get(t.id); if (seen.has(t.id)) return 0; seen.add(t.id);
+    const d = Math.max(-1, ...(t.preds || []).map((p) => byId.get(p.id)).filter(Boolean).map((q) => depth(q, seen))) + 1; col.set(t.id, d); return d; };
+  ts.forEach((t) => depth(t));
+  if (!ts.length) return `<p class="muted pad">${tr("Belum ada tugas bertanggal.")}</p>`;
+  const cols = [], BW = 260, BH = 92, GX = 60, GY = 24, pos = new Map();
+  ts.forEach((t) => { (cols[col.get(t.id)] ||= []).push(t); });
+  cols.forEach((list, c) => list.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : a.pos - b.pos)).forEach((t, r) => pos.set(t.id, [20 + c * (BW + GX), 20 + r * (BH + GY)])));
+  const W = 40 + cols.length * (BW + GX), H = 40 + Math.max(...cols.map((l) => l.length)) * (BH + GY);
+  let g = `<defs><marker id="nd-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="nd-arh"/></marker></defs>`;
+  for (const t of ts) for (const p of t.preds || []) { const a = pos.get(p.id), b = pos.get(t.id); if (!a || !b) continue;
+    const x1 = a[0] + BW, y1 = a[1] + BH / 2, x2 = b[0], y2 = b[1] + BH / 2, mx = x1 + GX / 2;
+    g += `<path d="M${x1} ${y1}H${mx}V${y2}H${x2 - 2}" class="nd-link${V.crit !== false && critOf(t) && critOf(byId.get(p.id)) ? " crit" : ""}" marker-end="url(#nd-ar)"><title>${esc(byId.get(p.id).name)} → ${esc(t.name)} (${p.type}${p.lag ? (p.lag > 0 ? "+" : "") + p.lag : ""})</title></path>`; }
+  for (const t of ts) { const [x0, y0] = pos.get(t.id), cr = critOf(t), st = stateOf(t);
+    g += `<g class="nd-box${cr ? " crit" : ""}${t.milestone ? " ms" : ""} st-${st}" data-id="${t.id}" tabindex="0" role="button" aria-label="${esc(t.name)}"><rect x="${x0}" y="${y0}" width="${BW}" height="${BH}" rx="${t.milestone ? 14 : 4}"/>
+      <text x="${x0 + 8}" y="${y0 + 18}" class="nd-name">${esc(t.name.length > 34 ? t.name.slice(0, 33) + "…" : t.name)}</text>
+      <text x="${x0 + 8}" y="${y0 + 38}" class="small">${tr("Mulai")}: ${tgl(t.start)}</text><text x="${x0 + BW - 8}" y="${y0 + 38}" class="small" text-anchor="end">ID: ${esc(t.wbs)}</text>
+      <text x="${x0 + 8}" y="${y0 + 56}" class="small">${tr("Akhir")}: ${tgl(t.finish)}</text><text x="${x0 + BW - 8}" y="${y0 + 56}" class="small" text-anchor="end">${tr("Dur")}: ${t.duration ?? 0} ${tr("hr")}</text>
+      <text x="${x0 + 8}" y="${y0 + 76}" class="small muted">${esc((t.resource || "").slice(0, 32))}</text><text x="${x0 + BW - 8}" y="${y0 + 76}" class="small" text-anchor="end">${Math.round(t.pct || 0)}%</text><title>${esc(t.name)}</title></g>`; }
+  return `<div class="nd"><svg width="${W}" height="${H}" role="img" aria-label="${esc(tr("Diagram jaringan"))} ${esc(S.tl.name)}">${g}</svg></div>`;
+}
+const MODES = {gantt: null, board, calendar, charts, network};
 function toToday() { const g = $("#gantt"); g.scrollLeft = Math.max(0, (S.todayX || 0) - (g.clientWidth - (S.leftW || 660)) / 3); }
 
 // ---- task form ------------------------------------------------------------------------------------------------------
@@ -764,7 +793,7 @@ function openTask(id, milestone, after) {
   const parent = !!t?.parent, ro = !canEdit();
   for (const k of ["start", "finish", "pct", "dur", "type"]) $("#t-" + k).disabled = parent || ro;
   document.querySelectorAll("#d-task input, #d-task select, #d-task textarea").forEach((el) => { if (ro) el.disabled = true; else if (!["t-start", "t-finish", "t-pct", "t-dur", "t-type"].includes(el.id)) el.disabled = false; });
-  $("#t-save").hidden = $("#t-del").hidden = $("#t-dup").hidden = $("#t-recur").hidden = ro; if (!t) $("#t-del").hidden = $("#t-dup").hidden = $("#t-recur").hidden = true;
+  $("#t-save").hidden = $("#t-del").hidden = $("#t-dup").hidden = $("#t-recur").hidden = $("#t-split").hidden = ro; if (!t) $("#t-del").hidden = $("#t-dup").hidden = $("#t-recur").hidden = $("#t-split").hidden = true;
   $("#t-dep-task").innerHTML = `<option value="">-- Pilih predecessor --</option>` + S.tasks.filter((x) => x.id !== t?.id).map((x) => `<option value="${x.id}">${esc(x.wbs)} - ${esc(x.name)}</option>`).join("");
   const cx = t?.custom || {};
   for (const [id, k] of TI_FLAGS) $("#t-" + id).checked = !!cx[k];
@@ -900,7 +929,7 @@ function openSettings(tab) {
   $("#g-days").innerHTML = [6, 0, 1, 2, 3, 4, 5].map((i) => `<label class="inline"><input type="checkbox" value="${i}"${cal.days.includes(i) ? " checked" : ""}> ${["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"][i]}</label>`).join("");
   $("#g-hol").value = cal.holidays.join("\n"); $("#g-msg").textContent = "";
   $("#g-lead").value = S.tl.lead || ""; $("#g-budget").value = S.tl.budget ?? ""; $("#g-sd").value = S.tl.status_date || ""; $("#g-lang").value = LANG(); $("#g-ws").value = S.tl.workhours?.start || "09:00"; $("#g-we").value = S.tl.workhours?.end || "18:00";
-  $("#g-res").value = (S.tl.resources || []).map((r) => [r.name, r.rate, r.dept].join(" ; ")).join("\n"); $("#g-cols").value = (S.tl.custom_cols || []).join("\n");
+  $("#g-res").value = (S.tl.resources || []).map((r) => [r.name, r.rate, r.dept, (r.days || []).map((d) => RDAYS[d]).join(","), (r.off || []).join(" ")].join(" ; ").replace(/( ; )+$/, "")).join("\n"); $("#g-cols").value = (S.tl.custom_cols || []).join("\n");
   $("#g-costs").checked = o.costs !== false; $("#g-autocost").checked = o.auto_cost !== false;
   document.querySelectorAll('[name="g-pct"]').forEach((r) => { r.checked = r.value === (o.pct_mode || "weighted"); });
   document.querySelectorAll('[name="g-pdur"]').forEach((r) => { r.checked = r.value === (o.parent_dur || "span"); });
@@ -913,7 +942,8 @@ async function saveSettings() {
     await api(`/api/timelines/${S.tl.id}`, {name: $("#g-name").value, currency: $("#g-cur").value,
       calendar: {days: [...document.querySelectorAll("#g-days input:checked")].map((x) => +x.value), holidays: $("#g-hol").value.split(/[\s,;]+/).filter(Boolean)},
       lead: $("#g-lead").value, budget: $("#g-budget").value === "" ? null : +$("#g-budget").value, workhours: {start: $("#g-ws").value, end: $("#g-we").value}, status_date: $("#g-sd").value || "",
-      resources: $("#g-res").value.split("\n").map((l) => l.split(";").map((x) => x.trim())).filter((a) => a[0]).map(([name, rate, dept]) => ({name, rate: +String(rate || 0).replace(/[^\d.]/g, "") || 0, dept: dept || ""})),
+      resources: $("#g-res").value.split("\n").map((l) => l.split(";").map((x) => x.trim())).filter((a) => a[0]).map(([name, rate, dept, days, off]) => ({name, rate: +String(rate || 0).replace(/[^\d.]/g, "") || 0, dept: dept || "",
+        days: (days || "").split(/[,\s]+/).map((d) => RDAYS.findIndex((x) => x.toLowerCase() === d.slice(0, 3).toLowerCase())).filter((i) => i >= 0), off: (off || "").split(/[,\s]+/).filter(Boolean)})),
       custom_cols: $("#g-cols").value.split("\n").map((x) => x.trim()).filter(Boolean),
       opts: {costs: $("#g-costs").checked, auto_cost: $("#g-autocost").checked, pct_mode: document.querySelector('[name="g-pct"]:checked')?.value, parent_dur: document.querySelector('[name="g-pdur"]:checked')?.value}}, "PATCH");
     await refresh(); $("#g-msg").textContent = ""; toast("Pengaturan disimpan");
@@ -1032,6 +1062,7 @@ $("#gantt").addEventListener("click", (e) => {
   if (rn && canEdit()) { boardRename(rn, +rn.dataset.rename); return; }
   const bm = e.target.closest("[data-bmenu]"); if (bm) { bucketMenu(bm, +bm.dataset.bmenu); return; }
   const card = e.target.closest(".bcard"); if (card && !e.target.closest("button")) openTask(+card.dataset.id);
+  const nb = e.target.closest(".nd-box"); if (nb) openTask(+nb.dataset.id);
 });
 // Planner: the card title and the bucket title are edited in place (Enter saves, Esc cancels)
 function boardRename(el, id) {
@@ -1065,6 +1096,7 @@ function bucketMenu(btn, id) {
 }
 // Board keyboard (Planner): Up/Down between cards, Left/Right between columns, Enter/Space opens, Ctrl+Up/Down moves the task
 $("#gantt").addEventListener("keydown", async (e) => {
+  const nb = e.target.closest?.(".nd-box"); if (nb && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); return openTask(+nb.dataset.id); }
   const card = e.target.closest?.(".bcard"); if (!card || e.target !== card) return;
   const col = card.closest(".bcol"), list = [...col.querySelectorAll(".bcard")], i = list.indexOf(card);
   if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); return openTask(+card.dataset.id); }
@@ -1211,6 +1243,18 @@ $("#t-recur").addEventListener("click", async () => {
   if (!u) return toast(tr("Pilih pola di Ulangi dulu"), true);
   const cnt = +prompt(tr("Jumlah kejadian (2–500)"), "4"); if (!cnt) return;
   try { await api(`/api/timelines/${S.tl.id}/tasks/${S.edit.id}/recur`, {rule: n > 1 ? `${u}:${n}` : u, count: cnt}); closeTask(); await refresh(); } catch (err) { toast(err.message, true); }
+});
+// MS Project Resource > Level Resource / Clear Leveling
+for (const [id, op] of [["#level-btn", "level"], ["#unlevel-btn", "clear"]]) $(id).addEventListener("click", async () => {
+  try { const r = await api(`/api/timelines/${S.tl.id}/level`, {op}); toast(op === "level" ? `${tr("Diratakan")}: ${r.tasks} ${tr("tugas diberi leveling delay")}` : `${tr("Perataan dihapus")}: ${r.tasks}`); await refresh(); } catch (err) { toast(err.message, true); }
+});
+// MS Project Split Task (Task > Split Task): pause after N working days
+$("#t-split").addEventListener("click", async () => {
+  const t = S.tasks.find((x) => x.id === S.edit.id); if (!t) return;
+  const has = !!t.custom?._split;
+  const after = prompt(tr("Jeda setelah hari kerja ke- (kosongkan untuk menghapus semua split)"), has ? "" : "1"); if (after === null) return;
+  const days = after.trim() ? prompt(tr("Lama jeda (hari kerja)"), "1") : "0"; if (days === null) return;
+  try { await api(`/api/timelines/${S.tl.id}/tasks/${t.id}/split`, {after: +after || 0, days: +days || 0}); closeTask(); await refresh(); } catch (err) { toast(err.message, true); }
 });
 $("#t-dup").addEventListener("click", () => taskAction("dup"));
 $("#t-dep-add").addEventListener("click", () => { const id = +$("#t-dep-task").value; if (!id) return; S.edit.preds = S.edit.preds.filter((p) => p.id !== id).concat({id, type: $("#t-dep-type").value, lag: +$("#t-dep-lag").value || 0}); predList(); });

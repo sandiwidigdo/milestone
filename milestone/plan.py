@@ -5,6 +5,7 @@ under it is a parent. Parents always span their children and carry the duration-
 Dependencies: preds = [{"id": task id, "type": FS|SS|FF|SF, "lag": working days}].
 """
 import datetime as dt
+import re
 
 from . import schedule
 
@@ -226,7 +227,116 @@ def clean_opts(o):
     return {k: (o.get(k) if o.get(k) in vals else vals[0]) for k, vals in OPTS.items()}
 
 
-def derive(ts, cal, opts=None):
+def res_names(t):
+    """Names in a task's Resource field ('Ana, Budi[50%]' -> ['ana', 'budi'])."""
+    return [re.sub(r"\[.*?\]", "", x).strip().lower() for x in (t.get("resource") or "").split(",") if x.strip()]
+
+
+def task_sched_extra(t, cal, resources):
+    """Calendar and leveling delay of one task for the scheduler (MS Project task/resource calendars, Level Resource)."""
+    cx, out = t.get("custom") or {}, {}
+    rmap = {r["name"].lower(): r for r in resources or []}
+    rs = [rmap[n] for n in res_names(t) if n in rmap and (rmap[n].get("days") or rmap[n].get("off"))]
+    if rs or cx.get("_cal") == "24":
+        out["cal"] = schedule.merge_cal(cal, rs, cx.get("_cal") == "24")
+    if cx.get("_lvl"):
+        base, _, d = cx["_lvl"].partition("|")
+        out["lvl"], out["lvlbase"] = int(d or 0), base or None
+    return out
+
+
+def overallocated(ts, cal, resources=None):
+    """{task id: [resource, ...]} for leaf tasks sharing a resource on the same working day with another task."""
+    use = {}
+    for t in ts:
+        if t.get("parent") or t.get("milestone") or not t.get("start") or not t.get("finish") or is_done(t) or (t.get("custom") or {}).get("_inactive"):
+            continue
+        tc = schedule.Cal(task_sched_extra(t, cal, resources).get("cal") or cal)
+        d, f = dt.date.fromisoformat(t["start"]), dt.date.fromisoformat(t["finish"])
+        while d <= f:
+            if tc.work(d):
+                for r in res_names(t):
+                    use.setdefault((r, d), []).append(t["id"])
+            d += dt.timedelta(days=1)
+    out = {}
+    for (r, _), ids in use.items():
+        if len(ids) > 1:
+            for i in ids:
+                out.setdefault(i, set()).add(r)
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def clear_leveling(ts, cal):
+    """MS Project Clear Leveling: drop the leveling delay and put each task back on its early start, same length."""
+    c, n = schedule.Cal(cal), 0
+    for t in ts:
+        cx = t.get("custom") or {}
+        if "_lvl" not in cx:
+            continue
+        n += 1
+        base = cx["_lvl"].partition("|")[0]
+        if base and t.get("start") and t.get("finish"):
+            k = max(1, c.workdays(dt.date.fromisoformat(t["start"]), dt.date.fromisoformat(t["finish"])))
+            s0 = c.on_or_after(dt.date.fromisoformat(base))
+            t["start"], t["finish"] = s0.isoformat(), c.shift(s0, k - 1).isoformat()
+        t["custom"] = {k2: v for k2, v in cx.items() if k2 != "_lvl"}
+    return n
+
+
+PRIO_RANK = {"CRITICAL": 4, "HIGH": 3, "NORMAL": 2, "": 2, "LOW": 1}
+
+
+def level(ts, cal, opts=None, resources=None):
+    """MS Project Level Resource (day by day, priority then ID order): give the later, lower-priority task of each
+    over-allocation a leveling delay (custom _lvl = 'early start|working days') until no resource is used twice a day.
+    Returns the number of tasks delayed. Clear leveling = remove _lvl."""
+    clear_leveling(ts, cal)
+    base = {}
+    for _ in range(2000):
+        derive(ts, cal, opts, resources)
+        for t in ts:
+            base.setdefault(t["id"], t.get("start"))
+        over = overallocated(ts, cal, resources)
+        if not over:
+            break
+        rank = {t["id"]: (dt.date.fromisoformat(t["start"]), -PRIO_RANK.get(t.get("priority") or "", 2), t["pos"]) for t in ts if t["id"] in over}
+        first = min(rank, key=rank.get)  # the earliest conflict; delay the other party that ranks lower
+        t0 = next(t for t in ts if t["id"] == first)
+        rs, f0 = set(over[first]), t0["finish"]
+        rivals = [t for t in ts if t["id"] in over and t["id"] != first and set(over[t["id"]]) & rs and t["start"] <= f0 and t["finish"] >= t0["start"]]
+        if not rivals:
+            break
+        victim = max(rivals + [t0], key=lambda t: (-PRIO_RANK.get(t.get("priority") or "", 2), dt.date.fromisoformat(t["start"]), t["pos"]))
+        cx = dict(victim.get("custom") or {})
+        b, _, d = (cx.get("_lvl") or f"{base[victim['id']]}|0").partition("|")
+        cx["_lvl"] = f"{b}|{int(d) + 1}"
+        victim["custom"] = cx
+    return sum(1 for t in ts if (t.get("custom") or {}).get("_lvl"))
+
+
+def split_parts(t):
+    """MS Project Split Task: custom _split = 'k:g,...' = after k working days of work, pause g working days."""
+    out = []
+    for p in ((t.get("custom") or {}).get("_split") or "").split(","):
+        k, _, g = p.partition(":")
+        if k.strip().isdigit() and g.strip().isdigit() and int(g) > 0:
+            out.append((int(k), int(g)))
+    return sorted(out)
+
+
+def split_gaps(t, cal):
+    """Calendar ranges (start, end) of the pauses of a split task, from its start."""
+    if not t.get("start"):
+        return []
+    c, s0, done, out = schedule.Cal(cal), dt.date.fromisoformat(t["start"]), 0, []
+    for k, g in split_parts(t):
+        a = c.shift(s0, k + done)
+        out.append((a.isoformat(), c.shift(a, g - 1).isoformat()))
+        done += g
+    return out
+
+
+def derive(ts, cal, opts=None, resources=None):
     """Renumber, schedule, roll up parents; sets wbs, parent, duration (working days) on every task.
     opts: pct_mode weighted (by calendar days) | simple (plain average); parent_dur span (start to finish) | sum (of children)."""
     opts = clean_opts(opts)
@@ -237,7 +347,7 @@ def derive(ts, cal, opts=None):
     for t in ts:  # dependencies on deleted tasks are dropped
         t["preds"] = [p for p in (t.get("preds") or []) if p["id"] in ids]
     sched = [dict(t, uid=t["id"], constraint=t.get("cons") or "", inactive=bool((t.get("custom") or {}).get("_inactive")),
-                  preds=[{"uid": p["id"], "type": p["type"], "lag": p["lag"]} for p in t["preds"]]) for t in ts]
+                  preds=[{"uid": p["id"], "type": p["type"], "lag": p["lag"]} for p in t["preds"]], **task_sched_extra(t, cal, resources)) for t in ts]
     schedule.schedule(sched, cal)
     for t, s in zip(ts, sched):
         t["start"], t["finish"] = s["start"], s["finish"]
@@ -256,6 +366,15 @@ def derive(ts, cal, opts=None):
     for t in ts:
         t["duration"] = (0 if t.get("milestone") else c.workdays(dt.date.fromisoformat(t["start"]), dt.date.fromisoformat(t["finish"]))) \
             if t.get("start") and t.get("finish") else None
+    for t in ts:  # a split task's duration counts work only; its pauses are written for the Gantt (_gaps)
+        parts = split_parts(t)
+        if parts and t.get("duration") is not None and not t["parent"]:
+            t["duration"] = max(1, t["duration"] - sum(g for _, g in parts))
+            gaps = ";".join(f"{a}|{b}" for a, b in split_gaps(t, cal))
+            if (t.get("custom") or {}).get("_gaps") != gaps:
+                t["custom"] = {**t["custom"], "_gaps": gaps}
+        elif (t.get("custom") or {}).get("_gaps"):
+            t["custom"] = {k: v for k, v in t["custom"].items() if k != "_gaps"}
     if opts["parent_dur"] == "sum":
         for i in range(len(ts) - 1, -1, -1):
             if ts[i]["parent"]:
@@ -297,7 +416,15 @@ def clean_timeline(b):
             rate = float(r.get("rate") or 0)
             if rate < 0:
                 raise ValueError(f"Tarif {name} tidak boleh negatif")
-            res.append({"name": name, "rate": rate, "dept": str(r.get("dept") or "").strip()[:120]})
+            days = sorted({int(x) for x in r.get("days") or [] if str(x).isdigit() and 0 <= int(x) <= 6})
+            off = []
+            for o in r.get("off") or []:  # resource calendar: days off (leave, training)
+                try:
+                    off.append(dt.date.fromisoformat(str(o).strip()[:10]).isoformat())
+                except ValueError:
+                    raise ValueError(f"Tanggal libur {name} tidak valid: {o}")
+            res.append({"name": name, "rate": rate, "dept": str(r.get("dept") or "").strip()[:120],
+                        **({"days": days} if days else {}), **({"off": sorted(set(off))[:400]} if off else {})})
         out["resources"] = res[:200]
     if "custom_cols" in b:
         cols = []

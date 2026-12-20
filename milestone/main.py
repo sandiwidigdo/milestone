@@ -20,12 +20,12 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg.types.json import Jsonb
 
-from . import auth, config, db, mailer, msproject, oauth, plan, planner, schedule
+from . import auth, config, db, mailer, msproject, oauth, plan, planner, plannersync, schedule
 
 STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static")
 COOKIE = "ms_session"
 COLS = ("pos", "level", "name", "start", "finish", "pct", "status", "priority", "resource", "notes", "milestone", "bstart",
-        "bfinish", "astart", "afinish", "preds", "cons", "cdate", "bcost", "fcost", "acost", "wbs", "parent", "duration", "work", "custom", "deadline")
+        "bfinish", "astart", "afinish", "preds", "cons", "cdate", "bcost", "fcost", "acost", "wbs", "parent", "duration", "work", "custom", "deadline", "ext_id")
 JSONCOLS = ("preds", "custom")
 ROLES = ("owner", "editor", "viewer")
 limiter = auth.RateLimit()
@@ -727,6 +727,107 @@ def routes(app):
             raise bad(e)
         return await import_doc({"kind": "labtech-project-backup", "projects": [p]}, u)
 
+    # ---- Microsoft Planner sync (Microsoft Graph); see milestone/plannersync.py ----
+    @app.get("/api/settings/planner")
+    def planner_settings(u=Depends(current_user)):
+        with db.pool.connection() as c:
+            s = plannersync.get(c)
+        return s if u["is_admin"] else {"connected": s["connected"]}
+
+    @app.post("/api/settings/planner/start", dependencies=[Depends(write_guard)])
+    async def planner_connect(request: Request, u=Depends(current_user)):
+        admin_only(u)
+        b = await request.json()
+        with db.pool.connection() as c:
+            s = plannersync.save(c, b)
+        try:
+            return await asyncio.to_thread(plannersync.device_start, s)
+        except ValueError as e:
+            raise bad(e)
+
+    @app.post("/api/settings/planner/poll", dependencies=[Depends(write_guard)])
+    async def planner_poll(u=Depends(current_user)):
+        admin_only(u)
+        try:
+            return {"status": await asyncio.to_thread(plannersync.device_poll)}
+        except ValueError as e:
+            raise bad(e)
+
+    @app.post("/api/settings/planner/disconnect", dependencies=[Depends(write_guard)])
+    def planner_disconnect(u=Depends(current_user)):
+        admin_only(u)
+        plannersync.disconnect()
+        return {"ok": True}
+
+    def planner_graph():
+        with db.pool.connection() as c:
+            s = plannersync.get(c)
+        return plannersync.Graph(plannersync.token(s))
+
+    @app.post("/api/import/planner-graph", dependencies=[Depends(write_guard)])
+    async def planner_graph_import(request: Request, u=Depends(current_user)):
+        """New timeline from a Planner plan, read live through Microsoft Graph (keeps the link for later sync)."""
+        try:
+            pid = plannersync.plan_id((await request.json()).get("plan"))
+            p = await asyncio.to_thread(lambda: plannersync.read_plan(planner_graph(), pid))
+        except ValueError as e:
+            raise bad(e)
+        return await import_doc({"kind": "labtech-project-backup", "projects": [p]}, u)
+
+    def planner_pid(c, tid, b):
+        tl = row(c.execute("select planner_plan from timelines where id=%s", (tid,)).fetchone()) or {}
+        pid = plannersync.plan_id(b.get("plan") or tl.get("planner_plan") or "")
+        c.execute("update timelines set planner_plan=%s where id=%s", (pid, tid))
+        return pid
+
+    @app.post("/api/timelines/{tid}/planner/pull", dependencies=[Depends(write_guard)])
+    async def planner_pull(tid: int, request: Request, u=Depends(current_user)):
+        """Bring Planner changes into this timeline: changed fields, new buckets/tasks/checklist items; nothing is deleted."""
+        b = await request.json()
+        try:
+            with db.pool.connection() as c:
+                need(c, tid, u, "editor")
+                pid = planner_pid(c, tid, b)
+            src = await asyncio.to_thread(lambda: plannersync.read_plan(planner_graph(), pid))
+        except ValueError as e:
+            raise bad(e)
+        with db.pool.connection() as c:
+            def fn(ts, tl):
+                patches, new, gone = plannersync.merge(ts, src)
+                for t in ts:
+                    if t["id"] in patches:
+                        plan.apply_patch(t, plan.clean_patch(patches[t["id"]]), tl["calendar"])
+                for anchor, s in sorted(new, key=lambda x: -x[0]):
+                    nt = plan.blank(None, False, today())
+                    f = plan.clean_patch({k: s.get(k) for k in ("name", "start", "finish", "pct", "priority", "resource", "notes", "ext_id", "astart", "afinish") if s.get(k) is not None})
+                    plan.apply_patch(nt, f, tl["calendar"])
+                    nt.update(id=c.execute("insert into tasks(timeline_id, pos, name, rev) values (%s, 1e9, '', 0) returning id", (tid,)).fetchone()["id"],
+                              level=s["level"], version=1)
+                    ts.insert(anchor + 1, nt)
+                plan.clamp_levels(ts)
+                return {"updated": len(patches), "new": len(new), "gone": len(gone)}
+            return {"ok": True, **mutate(c, tid, u, fn, "planner-pull", {"plan": pid})}
+
+    @app.post("/api/timelines/{tid}/planner/push", dependencies=[Depends(write_guard)])
+    async def planner_push(tid: int, request: Request, u=Depends(current_user)):
+        """Write this timeline into the Planner plan (creates buckets, tasks, checklist items; updates changed ones)."""
+        b = await request.json()
+        try:
+            with db.pool.connection() as c:
+                need(c, tid, u, "editor")
+                pid = planner_pid(c, tid, b)
+                ts = load_tasks(c, tid)
+            links, n = await asyncio.to_thread(lambda: plannersync.push(planner_graph(), pid, ts))
+        except ValueError as e:
+            raise bad(e)
+        with db.pool.connection() as c:
+            def fn(ts, tl):
+                for t in ts:
+                    if t["id"] in links:
+                        t["ext_id"] = links[t["id"]]
+            mutate(c, tid, u, fn, "planner-push", {"plan": pid, **n})
+        return {"ok": True, **n}
+
     @app.get("/api/backup")
     def backup_all(u=Depends(current_user)):
         """JSON backup of every timeline the user can see (restore with Impor backup: each becomes a new timeline)."""
@@ -765,6 +866,8 @@ def routes(app):
                     raise bad(f"{name}: {e}")
                 for k, v in extra.items():
                     c.execute(f"update timelines set {k}=%s where id=%s", (Jsonb(v) if k in ("resources", "custom_cols", "workhours", "opts") else v, tid))
+                if p.get("planner_plan"):
+                    c.execute("update timelines set planner_plan=%s where id=%s", (str(p["planner_plan"])[:64], tid))
                 c.execute("insert into members values (%s,%s,'owner')", (tid, u["id"]))
 
                 def fn(ts, tl, src=p.get("tasks") or []):

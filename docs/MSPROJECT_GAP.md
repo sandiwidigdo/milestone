@@ -101,3 +101,19 @@ bucket, status, priority, assigned, checklist, labels and notes all equal. Known
 or only a due date gets the other date filled (Milestone needs both for the bar); the Excel export does not say which
 checklist items are done when only some are (a note says "Checklist selesai x/y"). To move tasks back into Planner,
 Planner itself would need Microsoft Graph sync (not built).
+
+## Planner sync through Microsoft Graph (U397)
+
+Ekspor / Impor > Sinkron Microsoft Planner: import a plan as a new timeline, pull Planner changes into a timeline, push a
+timeline into a plan. Buttons only, no automatic sync. The link is kept per task (`ext_id`) and per timeline
+(`planner_plan`). Pull never deletes in Milestone (tasks gone from Planner are counted); push never deletes Planner tasks
+but does remove checklist items that are no longer sub-tasks. Summary-task % in Milestone is the roll-up of its sub-tasks,
+so a Planner task with a checklist gets its % from the checklist.
+
+Setup (admin, once): a Microsoft Entra app registration with delegated Microsoft Graph permissions Tasks.ReadWrite and
+User.ReadBasic.All and "Allow public client flows" on; enter its tenant ID and client ID, then "Hubungkan akun Microsoft"
+and sign in with the code. Tested with a fake Graph only until the app registration exists.
+
+Why a Planner "Duplicate plan" differs from the original (checked on a real plan, 187 vs 155 tasks): a recurring task
+series is copied once (the 32 missing rows were extra occurrences of 4 recurring series), and the copy has no
+assignments and every task Not started.

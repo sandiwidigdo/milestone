@@ -46,7 +46,7 @@ milestone/config.py:45  def     secret_key — HMAC key for session cookies (dat
 milestone/config.py:52  def     read_token — Read-only token for the LabtechDashboard plugin (data/read_token.txt); empty = plugin API…
 ```
 
-### `milestone/db.py` — 66 lines
+### `milestone/db.py` — 68 lines
 
 PostgreSQL: connection pool and schema (created / upgraded on start).
 
@@ -66,11 +66,13 @@ milestone/db.py:41  table   timelines — + column workhours
 milestone/db.py:42  table   timelines — + column opts
 milestone/db.py:43  table   tasks — + column work
 milestone/db.py:44  table   tasks — + column deadline
-milestone/db.py:45  table   timelines — + column status_date
-milestone/db.py:46  table   tasks — + column custom
-milestone/db.py:47  table   mail_log — user_id, day
-milestone/db.py:53  def     open_pool
-milestone/db.py:62  def     close_pool
+milestone/db.py:45  table   tasks — + column ext_id
+milestone/db.py:46  table   timelines — + column planner_plan
+milestone/db.py:47  table   timelines — + column status_date
+milestone/db.py:48  table   tasks — + column custom
+milestone/db.py:49  table   mail_log — user_id, day
+milestone/db.py:55  def     open_pool
+milestone/db.py:64  def     close_pool
 ```
 
 ### `milestone/desktop.py` — 295 lines
@@ -124,7 +126,7 @@ milestone/mailer.py:130  def     digest
 milestone/mailer.py:157  def     run — Send today's digests once per person (mail_log guards against repeats and several workers…
 ```
 
-### `milestone/main.py` — 851 lines
+### `milestone/main.py` — 954 lines
 
 Milestone: shared project timelines that many accounts edit together.
 
@@ -234,19 +236,35 @@ milestone/main.py:710  route   GET /api/timelines/{tid}/planner
 milestone/main.py:711  def·    planner_export — Excel in Microsoft Planner's export layout (bucket = top-level summary task, checklist = …
 milestone/main.py:721  route   POST /api/import/planner
 milestone/main.py:722  def·    planner_import — Import a Microsoft Planner Excel export (Plan options > Export as Excel) as a new timelin…
-milestone/main.py:730  route   GET /api/backup
-milestone/main.py:731  def·    backup_all — JSON backup of every timeline the user can see (restore with Impor backup: each becomes a…
-milestone/main.py:738  route   GET /api/timelines/{tid}/backup
-milestone/main.py:739  def·    backup_one
-milestone/main.py:744  route   POST /api/import
-milestone/main.py:745  def·    import_backup — Import a LabtechDashboard Project Monitoring backup (kind labtech-project-backup); each p…
-milestone/main.py:749  def·    import_doc
-milestone/main.py:794  route   GET /api/plugin/summary
-milestone/main.py:795  def·    plugin_summary
-milestone/main.py:807  route   WEBSOCKET /ws/{tid}
-milestone/main.py:808  def·    ws
-milestone/main.py:839  def     _keep_owner
-milestone/main.py:847  def     get_app
+milestone/main.py:731  route   GET /api/settings/planner
+milestone/main.py:732  def·    planner_settings
+milestone/main.py:737  route   POST /api/settings/planner/start
+milestone/main.py:738  def·    planner_connect
+milestone/main.py:748  route   POST /api/settings/planner/poll
+milestone/main.py:749  def·    planner_poll
+milestone/main.py:756  route   POST /api/settings/planner/disconnect
+milestone/main.py:757  def·    planner_disconnect
+milestone/main.py:762  def·    planner_graph
+milestone/main.py:767  route   POST /api/import/planner-graph
+milestone/main.py:768  def·    planner_graph_import — New timeline from a Planner plan, read live through Microsoft Graph (keeps the link for l…
+milestone/main.py:777  def·    planner_pid
+milestone/main.py:783  route   POST /api/timelines/{tid}/planner/pull
+milestone/main.py:784  def·    planner_pull — Bring Planner changes into this timeline: changed fields, new buckets/tasks/checklist ite…
+milestone/main.py:811  route   POST /api/timelines/{tid}/planner/push
+milestone/main.py:812  def·    planner_push — Write this timeline into the Planner plan (creates buckets, tasks, checklist items; updat…
+milestone/main.py:831  route   GET /api/backup
+milestone/main.py:832  def·    backup_all — JSON backup of every timeline the user can see (restore with Impor backup: each becomes a…
+milestone/main.py:839  route   GET /api/timelines/{tid}/backup
+milestone/main.py:840  def·    backup_one
+milestone/main.py:845  route   POST /api/import
+milestone/main.py:846  def·    import_backup — Import a LabtechDashboard Project Monitoring backup (kind labtech-project-backup); each p…
+milestone/main.py:850  def·    import_doc
+milestone/main.py:897  route   GET /api/plugin/summary
+milestone/main.py:898  def·    plugin_summary
+milestone/main.py:910  route   WEBSOCKET /ws/{tid}
+milestone/main.py:911  def·    ws
+milestone/main.py:942  def     _keep_owner
+milestone/main.py:950  def     get_app
 ```
 
 ### `milestone/msproject.py` — 283 lines
@@ -346,6 +364,33 @@ milestone/planner.py:171  def·    cell
 milestone/planner.py:183  def     to_xlsx — Backup project dict -> .xlsx bytes in Planner's export layout.
 ```
 
+### `milestone/plannersync.py` — 358 lines
+
+Sync a Milestone timeline with a Microsoft Planner plan through Microsoft Graph (standard library only).
+
+```text
+milestone/plannersync.py:36   def     _http
+milestone/plannersync.py:61   def     _err
+milestone/plannersync.py:68   def     get
+milestone/plannersync.py:75   def     save
+milestone/plannersync.py:85   def     device_start
+milestone/plannersync.py:97   def     device_poll
+milestone/plannersync.py:116  def     _keep
+milestone/plannersync.py:124  def     disconnect
+milestone/plannersync.py:130  def     token
+milestone/plannersync.py:146  class   Graph
+milestone/plannersync.py:147  method  Graph.__init__
+milestone/plannersync.py:150  method  Graph.call
+milestone/plannersync.py:167  method  Graph.all
+milestone/plannersync.py:176  def     plan_id — Plan ID from a Planner URL or the ID itself.
+milestone/plannersync.py:186  def     _day — Planner keeps a date as local midnight in UTC; +12 h gives the local day for any time zon…
+milestone/plannersync.py:193  def     _iso
+milestone/plannersync.py:197  def     read_plan — Planner plan -> backup project dict with ext_id on every task (one Graph batch per 20 tas…
+milestone/plannersync.py:216  def·    add
+milestone/plannersync.py:247  def     merge — Apply a read_plan() result to the timeline tasks ts (list of dicts, in order) by ext_id.
+milestone/plannersync.py:277  def     push — Write the timeline tasks into the plan. Returns ({task id: new ext_id}, counts).
+```
+
 ### `milestone/schedule.py` — 247 lines
 
 Scheduling engine (from LabtechDashboard tahap 3, same owner): work calendar, holidays, dependencies, constraints.
@@ -371,7 +416,7 @@ milestone/schedule.py:205  def     slack — Total slack (working days) and crit
 
 ## 2. Web front-end
 
-### `static/app.js` — 1105 lines
+### `static/app.js` — 1128 lines
 
 Milestone browser app: timelines shared by many accounts, edited together.
 
@@ -482,17 +527,20 @@ static/app.js:912   fn      fileName
 static/app.js:913   fn      backup
 static/app.js:916   fn      exportCsv
 static/app.js:926   fn      importFile
-static/app.js:955   fn      viewForm
-static/app.js:963   fn      viewSave
-static/app.js:980   fn      menuSet
-static/app.js:1007  fn      mailForm
-static/app.js:1012  fn      mailAuthUI
-static/app.js:1032  fn      poll
-static/app.js:1062  fn      presetOf
-static/app.js:1080  fn      mailMsg
+static/app.js:938   fn      plState
+static/app.js:944   fn      plRun
+static/app.js:955   fn      poll
+static/app.js:978   fn      viewForm
+static/app.js:986   fn      viewSave
+static/app.js:1003  fn      menuSet
+static/app.js:1030  fn      mailForm
+static/app.js:1035  fn      mailAuthUI
+static/app.js:1055  fn      poll
+static/app.js:1085  fn      presetOf
+static/app.js:1103  fn      mailMsg
 ```
 
-### `static/index.html` — 382 lines
+### `static/index.html` — 400 lines
 
 Milestone
 
@@ -520,8 +568,8 @@ static/index.html:320  id      dialog#d-mail
 static/index.html:322  heading Pengaturan email pengingat
 static/index.html:352  id      dialog#d-io
 static/index.html:354  heading Ekspor &amp; Impor Data
-static/index.html:372  id      dialog#d-audit
-static/index.html:373  heading Riwayat perubahan
+static/index.html:390  id      dialog#d-audit
+static/index.html:391  heading Riwayat perubahan
 ```
 
 ## 3. Tools
@@ -656,6 +704,20 @@ Microsoft Planner Excel export: import -> export keeps buckets, tasks, checklist
 ```text
 tests/test_planner_excel.py:18  def     test_round_trip
 tests/test_planner_excel.py:34  def     test_rejects_other_files
+```
+
+### `tests/test_planner_sync.py` — 119 lines
+
+Planner sync through a fake Microsoft Graph: import, pull changes, push back.
+
+```text
+tests/test_planner_sync.py:11   class   FakeGraph
+tests/test_planner_sync.py:12   method  FakeGraph.__init__
+tests/test_planner_sync.py:22   method  FakeGraph.__call__
+tests/test_planner_sync.py:67   def     graph
+tests/test_planner_sync.py:76   def     test_plan_id
+tests/test_planner_sync.py:82   def     test_import_pull_push
+tests/test_planner_sync.py:114  def     test_not_connected
 ```
 
 ### `tests/test_tooling.py` — 25 lines

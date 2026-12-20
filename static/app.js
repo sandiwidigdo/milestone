@@ -933,7 +933,30 @@ async function importFile(e) {
     } else r = await api("/api/import", JSON.parse(await f.text())); toast(`${r.timelines.length} timeline diimpor sebagai timeline baru`); $("#d-io").close(); location.hash = r.timelines.length === 1 ? `#/t/${r.timelines[0]}` : "#/"; route(); } catch (err) { toast(err.message, true); }
 }
 $("#backup-all").addEventListener("click", () => backup("/api/backup", "Milestone_backup"));
-$("#io-btn").addEventListener("click", () => $("#d-io").showModal());
+$("#io-btn").addEventListener("click", () => { $("#d-io").showModal(); plState(); });
+// ---- Microsoft Planner sync (Graph) ----
+async function plState() {
+  $("#pl-plan").value = S.tl?.planner_plan ? `https://planner.cloud.microsoft/ui/web/v1/plan/${S.tl.planner_plan}` : $("#pl-plan").value;
+  $("#pl-admin").hidden = !S.me?.is_admin; for (const id of ["pl-pull", "pl-push"]) $("#" + id).disabled = !canEdit();
+  try { const s = await api("/api/settings/planner"); $("#pl-state").textContent = s.connected ? "Terhubung ke Microsoft Planner." : "Belum terhubung. Admin perlu menghubungkan akun Microsoft (bagian Koneksi).";
+    if (S.me?.is_admin) { $("#pl-tenant").value = s.tenant || ""; $("#pl-client").value = s.client_id || ""; } } catch (err) { $("#pl-state").textContent = err.message; }
+}
+async function plRun(btn, path, msg) {
+  const b = $("#" + btn); b.disabled = true; const old = b.textContent; b.textContent = "Memproses…";
+  try { const r = await api(path, {plan: $("#pl-plan").value.trim()}); toast(msg(r)); if (r.timelines) { $("#d-io").close(); location.hash = `#/t/${r.timelines[0]}`; } else await refresh(); }
+  catch (err) { toast(err.message, true); } finally { b.disabled = false; b.textContent = old; }
+}
+$("#pl-new").addEventListener("click", () => plRun("pl-new", "/api/import/planner-graph", () => "Plan Planner diimpor sebagai timeline baru"));
+$("#pl-pull").addEventListener("click", () => plRun("pl-pull", `/api/timelines/${S.tl.id}/planner/pull`, (r) => `Dari Planner: ${r.updated} diperbarui, ${r.new} baru${r.gone ? `, ${r.gone} sudah tidak ada di Planner (tidak dihapus)` : ""}`));
+$("#pl-push").addEventListener("click", () => { if (confirm("Kirim timeline ini ke Planner? Tugas di Planner akan dibuat atau diperbarui.")) plRun("pl-push", `/api/timelines/${S.tl.id}/planner/push`, (r) => `Ke Planner: ${r.new} baru, ${r.updated} diperbarui, ${r.bucket} bucket baru`); });
+$("#pl-connect").addEventListener("click", async () => {
+  try { const d = await api("/api/settings/planner/start", {tenant: $("#pl-tenant").value, client_id: $("#pl-client").value});
+    $("#pl-code").textContent = `Buka ${d.verification_uri} dan masukkan kode ${d.user_code} dengan akun Microsoft yang punya akses ke plan.`;
+    const poll = async () => { try { const r = await api("/api/settings/planner/poll", {}); if (r.status === "ok") { $("#pl-code").textContent = "Terhubung."; plState(); } else setTimeout(poll, d.interval * 1000); } catch (err) { $("#pl-code").textContent = err.message; } };
+    setTimeout(poll, d.interval * 1000);
+  } catch (err) { $("#pl-code").textContent = err.message; }
+});
+$("#pl-disc").addEventListener("click", async () => { await api("/api/settings/planner/disconnect", {}); plState(); });
 $("#io-close").addEventListener("click", () => $("#d-io").close());
 $("#io-csv").addEventListener("click", exportCsv);
 $("#io-json").addEventListener("click", () => backup(`/api/timelines/${S.tl.id}/backup`, S.tl.name));

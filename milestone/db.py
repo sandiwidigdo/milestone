@@ -42,6 +42,8 @@ alter table timelines add column if not exists workhours jsonb not null default 
 alter table timelines add column if not exists opts jsonb not null default '{}';
 alter table tasks add column if not exists work numeric;
 alter table tasks add column if not exists deadline date;
+alter table tasks add column if not exists ext_id text;
+alter table timelines add column if not exists planner_plan text;
 alter table timelines add column if not exists status_date date;
 alter table tasks add column if not exists custom jsonb not null default '{}';
 create table if not exists mail_log(user_id int not null references users(id), day date not null, primary key(user_id, day));

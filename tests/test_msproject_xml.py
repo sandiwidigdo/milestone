@@ -34,3 +34,13 @@ def test_rejects_bad_files():
     for bad in (b"<x/>", b"not xml", b'<?xml version="1.0"?><!DOCTYPE a [<!ENTITY b "c">]><Project/>'):
         with pytest.raises(ValueError):
             msproject.from_xml(bad)
+
+
+def test_manual_task_keeps_its_dates():
+    """MS Project 'Manually Scheduled' tasks keep their dates; a stale constraint date must not move them."""
+    xml = (b'<?xml version="1.0"?><Project xmlns="http://schemas.microsoft.com/project"><Name>M</Name><Tasks>'
+           b'<Task><UID>1</UID><Name>Manual</Name><OutlineLevel>1</OutlineLevel><Manual>1</Manual><Start>2026-03-25T08:00:00</Start>'
+           b'<Finish>2026-03-26T17:00:00</Finish><ManualStart>2026-03-25T08:00:00</ManualStart><ConstraintType>4</ConstraintType>'
+           b'<ConstraintDate>2026-03-27T08:00:00</ConstraintDate></Task></Tasks></Project>')
+    t = msproject.from_xml(xml)["tasks"][0]
+    assert (t["constraint"], t["cdate"], t["start"], t["finish"]) == ("MSO", "2026-03-25", "2026-03-25", "2026-03-26")

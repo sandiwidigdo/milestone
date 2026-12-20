@@ -238,6 +238,11 @@ def from_xml(data):
             continue  # project summary task (level 0) and blank rows
         uid = g(e, "UID")
         cons = CONS_BACK.get(int(g(e, "ConstraintType") or 0), "")
+        cdate = _date(g(e, "ConstraintDate")) if cons else None
+        if g(e, "Manual") == "1" and g(e, "Summary") != "1":
+            # Manually Scheduled: MS Project keeps the dates as typed and ignores links and a stale constraint date;
+            # Milestone has no manual mode, so pin the start with Must Start On to keep the same dates
+            cons, cdate = "MSO", _date(g(e, "ManualStart") or g(e, "Start"))
         base = next((b for b in e.findall(q("Baseline")) if g(b, "Number") in ("", "0")), None)
         preds = []
         for ln in e.findall(q("PredecessorLink")):
@@ -247,7 +252,7 @@ def from_xml(data):
         tasks.append({"uid": uid, "name": g(e, "Name")[:300], "level": lvl - 1, "milestone": g(e, "Milestone") == "1",
                       "start": _date(g(e, "Start")), "finish": _date(g(e, "Finish")), "pct": _num(g(e, "PercentComplete")) or 0,
                       "astart": _date(g(e, "ActualStart")), "afinish": _date(g(e, "ActualFinish")),
-                      "constraint": cons, "cdate": _date(g(e, "ConstraintDate")) if cons else None, "deadline": _date(g(e, "Deadline")),
+                      "constraint": cons, "cdate": cdate, "deadline": _date(g(e, "Deadline")),
                       "priority": _prio_back(g(e, "Priority")), "notes": g(e, "Notes")[:4000],
                       "fcost": _num(g(e, "FixedCost")) or None, "acost": _num(g(e, "ActualCost")) or None,
                       "bstart": _date(g(base, "Start")) if base is not None else None, "bfinish": _date(g(base, "Finish")) if base is not None else None,

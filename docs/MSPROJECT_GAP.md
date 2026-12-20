@@ -80,3 +80,13 @@ Scan of 21 Dec 2026 (owner's request U386). Terms: see `docs/GLOSSARY.md`. Statu
 3. Sort dan Group by kolom.
 4. Deadline marker + peringatan konflik SNLT/FNLT.
 5. Status date dan progress line.
+
+## Import check with a real MS Project file (U391)
+
+Tested with Microsoft's "Product Development" template (MS Project 16.0, saved as XML): 24 of 24 tasks have the same
+Start and Finish, WBS, names, milestones and % complete. Notes:
+- **Manually Scheduled** tasks (Manual = 1) keep their dates in MS Project and ignore links; Milestone has no manual
+  mode, so they come in with a **Must Start On** constraint at their start date. Remove it to let links move the task.
+- **% complete of summary tasks** can differ by a few points: MS Project weights by duration in hours, Milestone by
+  working days.
+- A **.mpp** file cannot be read directly; save it as XML in MS Project (File > Save As > XML Format).

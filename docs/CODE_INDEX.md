@@ -122,7 +122,7 @@ milestone/mailer.py:130  def     digest
 milestone/mailer.py:157  def     run — Send today's digests once per person (mail_log guards against repeats and several workers…
 ```
 
-### `milestone/main.py` — 811 lines
+### `milestone/main.py` — 831 lines
 
 Milestone: shared project timelines that many accounts edit together.
 
@@ -224,19 +224,39 @@ milestone/main.py:661  def·    audit
 milestone/main.py:667  def·    backup_doc — Backup in the LabtechDashboard Project Monitoring format (kind labtech-project-backup), p…
 milestone/main.py:681  route   POST /api/timelines/{tid}/copy
 milestone/main.py:682  def·    copy_timeline — Duplicate a project (Gantt Excel: Duplicate Project): a new timeline owned by the caller,…
-milestone/main.py:690  route   GET /api/backup
-milestone/main.py:691  def·    backup_all — JSON backup of every timeline the user can see (restore with Impor backup: each becomes a…
-milestone/main.py:698  route   GET /api/timelines/{tid}/backup
-milestone/main.py:699  def·    backup_one
-milestone/main.py:704  route   POST /api/import
-milestone/main.py:705  def·    import_backup — Import a LabtechDashboard Project Monitoring backup (kind labtech-project-backup); each p…
-milestone/main.py:709  def·    import_doc
-milestone/main.py:754  route   GET /api/plugin/summary
-milestone/main.py:755  def·    plugin_summary
-milestone/main.py:767  route   WEBSOCKET /ws/{tid}
-milestone/main.py:768  def·    ws
-milestone/main.py:799  def     _keep_owner
-milestone/main.py:807  def     get_app
+milestone/main.py:690  route   GET /api/timelines/{tid}/msproject
+milestone/main.py:691  def·    msproject_export — Microsoft Project XML (MSPDI): open it in MS Project with File > Open.
+milestone/main.py:701  route   POST /api/import/msproject
+milestone/main.py:702  def·    msproject_import — Import a Microsoft Project XML file (MS Project: File > Save As > XML) as a new timeline.
+milestone/main.py:710  route   GET /api/backup
+milestone/main.py:711  def·    backup_all — JSON backup of every timeline the user can see (restore with Impor backup: each becomes a…
+milestone/main.py:718  route   GET /api/timelines/{tid}/backup
+milestone/main.py:719  def·    backup_one
+milestone/main.py:724  route   POST /api/import
+milestone/main.py:725  def·    import_backup — Import a LabtechDashboard Project Monitoring backup (kind labtech-project-backup); each p…
+milestone/main.py:729  def·    import_doc
+milestone/main.py:774  route   GET /api/plugin/summary
+milestone/main.py:775  def·    plugin_summary
+milestone/main.py:787  route   WEBSOCKET /ws/{tid}
+milestone/main.py:788  def·    ws
+milestone/main.py:819  def     _keep_owner
+milestone/main.py:827  def     get_app
+```
+
+### `milestone/msproject.py` — 274 lines
+
+Microsoft Project XML (MSPDI, "Save As > XML" in MS Project 2007-365): export a timeline and import a file.
+
+```text
+milestone/msproject.py:22   def     _prio_back
+milestone/msproject.py:27   def     _sub
+milestone/msproject.py:34   def     _dt
+milestone/msproject.py:38   def     _hours
+milestone/msproject.py:47   def     to_xml — Backup project dict -> MSPDI XML bytes.
+milestone/msproject.py:172  def     _date
+milestone/msproject.py:176  def     _num
+milestone/msproject.py:183  def     from_xml — MSPDI XML bytes -> backup project dict (raises ValueError on anything that is not a Proje…
+milestone/msproject.py:259  def     _parse_hours — 'PT40H0M0S' -> 40.0 (None when empty or zero).
 ```
 
 ### `milestone/oauth.py` — 152 lines
@@ -328,7 +348,7 @@ milestone/schedule.py:205  def     slack — Total slack (working days) and crit
 
 ## 2. Web front-end
 
-### `static/app.js` — 849 lines
+### `static/app.js` — 864 lines
 
 Milestone browser app: timelines shared by many accounts, edited together.
 
@@ -410,24 +430,24 @@ static/app.js:525  fn      colsSave
 static/app.js:529  fn      projTable
 static/app.js:534  fn      openAudit
 static/app.js:540  fn      openUsers
-static/app.js:595  fn      isoOf
-static/app.js:596  fn      zoneOf
-static/app.js:668  fn      download
-static/app.js:671  fn      fileName
-static/app.js:672  fn      backup
-static/app.js:675  fn      exportCsv
-static/app.js:685  fn      importFile
-static/app.js:699  fn      viewForm
-static/app.js:707  fn      viewSave
-static/app.js:724  fn      menuSet
-static/app.js:751  fn      mailForm
-static/app.js:756  fn      mailAuthUI
-static/app.js:776  fn      poll
-static/app.js:806  fn      presetOf
-static/app.js:824  fn      mailMsg
+static/app.js:600  fn      isoOf
+static/app.js:601  fn      zoneOf
+static/app.js:673  fn      download
+static/app.js:676  fn      fileName
+static/app.js:677  fn      backup
+static/app.js:680  fn      exportCsv
+static/app.js:690  fn      importFile
+static/app.js:714  fn      viewForm
+static/app.js:722  fn      viewSave
+static/app.js:739  fn      menuSet
+static/app.js:766  fn      mailForm
+static/app.js:771  fn      mailAuthUI
+static/app.js:791  fn      poll
+static/app.js:821  fn      presetOf
+static/app.js:839  fn      mailMsg
 ```
 
-### `static/index.html` — 365 lines
+### `static/index.html` — 368 lines
 
 Milestone
 
@@ -455,8 +475,8 @@ static/index.html:308  id      dialog#d-mail
 static/index.html:310  heading Pengaturan email pengingat
 static/index.html:340  id      dialog#d-io
 static/index.html:342  heading Ekspor &amp; Impor Data
-static/index.html:355  id      dialog#d-audit
-static/index.html:356  heading Riwayat perubahan
+static/index.html:358  id      dialog#d-audit
+static/index.html:359  heading Riwayat perubahan
 ```
 
 ## 3. Tools
@@ -542,6 +562,15 @@ tests/test_msproject.py:11  def     test_constraints_fnet_mfo
 tests/test_msproject.py:18  def     test_slack_and_critical
 ```
 
+### `tests/test_msproject_xml.py` — 36 lines
+
+MS Project XML: export -> import round trip keeps tasks, outline, links, constraints, baseline and calendar.
+
+```text
+tests/test_msproject_xml.py:17  def     test_round_trip
+tests/test_msproject_xml.py:32  def     test_rejects_bad_files
+```
+
 ### `tests/test_oauth.py` — 72 lines
 
 OAuth 2.0 for SMTP: device-code sign-in, refresh-token rotation, client credentials and the XOAUTH2 login (Microsoft and SMTP faked).
@@ -559,7 +588,7 @@ tests/test_oauth.py:30  method  FakeSMTP.send_message
 tests/test_oauth.py:34  def     test_oauth
 ```
 
-### `tests/test_parity.py` — 89 lines
+### `tests/test_parity.py` — 100 lines
 
 Gantt Excel / Gantt Studio parity: project fields, resource cost, work and custom columns, JSON backup and restore.
 
@@ -569,6 +598,7 @@ tests/test_parity.py:18  def     test_clean_timeline_and_patch
 tests/test_parity.py:32  def     test_settings_backup_restore
 tests/test_parity.py:56  def     test_project_options_and_copy
 tests/test_parity.py:81  def     test_set_baseline_and_critical_route
+tests/test_parity.py:92  def     test_msproject_routes
 ```
 
 ### `tests/test_tooling.py` — 25 lines

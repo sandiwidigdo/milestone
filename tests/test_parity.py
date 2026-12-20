@@ -87,3 +87,14 @@ def test_set_baseline_and_critical_route(app):  # noqa: F811
     assert r["count"] == 1 and (t["bstart"], t["bfinish"]) == ("2026-03-02", "2026-03-04") and float(t["bcost"]) == 500
     crit = ana.get(f"/api/timelines/{tid}/critical").json()
     assert crit[str(t["id"])] == {"slack": 0, "critical": True}
+
+
+def test_msproject_routes(app):  # noqa: F811
+    ana = client(app, "ana")
+    tid = ana.post("/api/timelines", json={"name": "MSP"}, headers=H).json()["id"]
+    ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "A", "start": "2026-03-02", "duration": 3}}, headers=H)
+    xml = ana.get(f"/api/timelines/{tid}/msproject").content
+    r = ana.post("/api/import/msproject", content=xml, headers={**H, "content-type": "application/xml"}).json()
+    d = ana.get(f"/api/timelines/{r['timelines'][0]}").json()
+    assert d["name"] == "MSP" and [(t["name"], t["start"], t["finish"]) for t in d["tasks"]] == [("A", "2026-03-02", "2026-03-04")]
+    assert ana.post("/api/import/msproject", content=b"<x/>", headers=H).status_code == 400

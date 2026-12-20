@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg.types.json import Jsonb
 
-from . import auth, config, db, mailer, oauth, plan, schedule
+from . import auth, config, db, mailer, msproject, oauth, plan, schedule
 
 STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static")
 COOKIE = "ms_session"
@@ -686,6 +686,26 @@ def routes(app):
             doc = backup_doc(c, [row(c.execute("select * from timelines where id=%s and not archived", (tid,)).fetchone())])
         doc["projects"][0]["name"] = f"{doc['projects'][0]['name']} (salinan)"[:120]
         return await import_doc(doc, u)
+
+    @app.get("/api/timelines/{tid}/msproject")
+    def msproject_export(tid: int, u=Depends(current_user)):
+        """Microsoft Project XML (MSPDI): open it in MS Project with File > Open."""
+        with db.pool.connection() as c:
+            need(c, tid, u, "viewer")
+            tl = row(c.execute("select * from timelines where id=%s and not archived", (tid,)).fetchone())
+            if not tl:
+                raise HTTPException(404, "Timeline tidak ditemukan")
+            p = backup_doc(c, [tl])["projects"][0]
+        return Response(msproject.to_xml(p), media_type="application/xml")
+
+    @app.post("/api/import/msproject", dependencies=[Depends(write_guard)])
+    async def msproject_import(request: Request, u=Depends(current_user)):
+        """Import a Microsoft Project XML file (MS Project: File > Save As > XML) as a new timeline."""
+        try:
+            p = msproject.from_xml(await request.body())
+        except ValueError as e:
+            raise bad(e)
+        return await import_doc({"kind": "labtech-project-backup", "projects": [p]}, u)
 
     @app.get("/api/backup")
     def backup_all(u=Depends(current_user)):

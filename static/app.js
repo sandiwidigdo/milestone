@@ -335,7 +335,7 @@ function body(tasks, lo, hi, x, scale, W) {
   }
   tasks.forEach((t, i) => {
     const y = i * R, pct = Math.max(0, Math.min(100, t.pct || 0)), late = V.late && stateOf(t) === "late", bh = sp || !V.act ? RH - 6 : Math.round((RH - 6) * 0.62), ty = y + 3 + bh / 2 + 4;
-    if (t.start && t.finish) {
+    if (t.start && t.finish && !t.custom?._hidebar) {  // Task Information > Hide Bar
       const x0 = x(t.start), w = Math.max(4, x(t.finish, 1) - x0), tip = `${esc(t.wbs)} ${esc(t.name)}: ${tgl(t.start)} – ${tgl(t.finish)} · ${pc(t.pct)}`;
       if (t.milestone) { const r = Math.min(8, RH / 2 - 2); g += `<path d="M${x0 + 2} ${y + RH / 2 - r}l${r} ${r}-${r} ${r}-${r}-${r}z" class="ms drag" data-id="${t.id}"><title>${tip}</title></path>`; }
       else {
@@ -414,13 +414,14 @@ function left(tasks) {
     if (t.grp) return `<tr class="r1 grp"><td colspan="${ncol}"${rs}>${esc(t.name)}</td></tr>${sp ? '<tr class="r2 grp"></tr>' : ""}`;
     const chev = t.parent ? `<button type="button" class="link tog" data-id="${t.id}" aria-label="Lipat / buka">${S.fold.has(t.id) ? "▶" : "▼"}</button>` : `<span class="tsp"></span>`;
     const dots = canEdit() ? `<button type="button" class="link dots" data-id="${t.id}" title="Aksi tugas" aria-label="Aksi tugas ${esc(t.wbs)}" aria-haspopup="true">⋮</button>` : "";
-    const cls = `row-${t.id} ${t.parent ? "par" : ""}`, st = stateOf(t);
+    const cls = `row-${t.id} ${t.parent ? "par" : ""}${t.custom?._inactive ? " inactive" : ""}`, st = stateOf(t);
     const cell = (c) => { const d = colDef(c), v = String(d[2](t)); const extra = c === "pct" ? (st === "late" ? " bad" : st === "done" ? " good" : "") : c === "priority" && t.priority ? ` pr-${t.priority.toLowerCase()}` : c === "status" && !t.parent ? ` st-${st}` : "";
-      return sp && d[3] ? `<td class="c-x${extra}">${esc(v)}</td>` : `<td class="c-x${extra}"${rs} title="${esc(v)}">${esc(v)}</td>`; };
+      const ed = cellKind(t, c) ? ` data-c="${c}" data-id="${t.id}"` : "";
+      return sp && d[3] ? `<td class="c-x${extra}"${ed}>${esc(v)}</td>` : `<td class="c-x${extra}"${rs}${ed} title="${esc(v)}">${esc(v)}</td>`; };
     const name = `<td class="c-n l${Math.min(5, t.level)}"${rs}><span class="nm">${chev}<span class="wbs">${esc(t.wbs)}</span>${t.milestone ? "◆ " : ""}${warnOf(t).length ? `<span class="warn" title="${esc(warnOf(t).join("; "))}" aria-label="Peringatan: ${esc(warnOf(t).join("; "))}">⚠</span>` : ""}<button type="button" class="link open" data-id="${t.id}" title="${esc(t.name)}">${esc(t.name)}</button></span>${dots}</td>`;
     if (!sp) return `<tr class="r1 one ${cls}">${name}${xs.map(cell).join("")}</tr>`;
     return `<tr class="r1 ${cls}">${name}<td class="c-t plan">PLAN</td>${xs.map(cell).join("")}</tr>`
-      + `<tr class="r2 ${cls}"><td class="c-t act">ACTUAL</td>${xs.filter((c) => colDef(c)[3]).map((c) => `<td class="c-x muted">${esc(String(colDef(c)[3](t)))}</td>`).join("")}</tr>`;
+      + `<tr class="r2 ${cls}"><td class="c-t act">ACTUAL</td>${xs.filter((c) => colDef(c)[3]).map((c) => { const a = {start: "astart", finish: "afinish"}[c]; return `<td class="c-x muted"${a && cellKind(t, a) ? ` data-c="${a}" data-id="${t.id}"` : ""}>${esc(String(colDef(c)[3](t)))}</td>`; }).join("")}</tr>`;
   }).join("");
   return [head, `<table class="lt" ${sty}>${cg}<tbody>${rows}</tbody></table>`];
 }
@@ -471,7 +472,74 @@ function gantt() {
     + `<div class="brow"><div class="lb">${lb}</div><div><svg width="${W}" height="${H}" role="img" aria-label="Gantt ${esc(S.tl.name)}">${body(tasks, lo, hi, x, scale, W)}</svg></div></div></div>`;
 }
 
+// In-cell editing (as in the MS Project Gantt Chart table): click a cell, type, Enter or Tab saves, Esc cancels.
+// Double-click a row opens Task Information.
+const CELL = {name: "text", start: "date", finish: "date", astart: "date", afinish: "date", bstart: "date", bfinish: "date", deadline: "date",
+  dur: "num", pct: "num", resource: "text", priority: "select", work: "num", bcost: "num", acost: "num", notes: "text", preds: "text"};
+function cellKind(t, c) {
+  if (!canEdit() || !t || t.grp) return null;
+  if (t.parent && ["start", "finish", "dur", "pct"].includes(c)) return null;
+  if (t.milestone && c === "dur") return null;
+  return c.startsWith("c:") ? "text" : CELL[c] || null;
+}
+function cellRaw(t, c) {
+  if (c === "dur") return t.duration ?? "";
+  if (c === "preds") return (t.preds || []).map((p) => `${S.tasks.find((x) => x.id === p.id)?.wbs || "?"}${p.type === "FS" && !p.lag ? "" : p.type}${p.lag ? (p.lag > 0 ? "+" : "") + p.lag : ""}`).join(" ");
+  if (c.startsWith("c:")) return (t.custom || {})[c.slice(2)] || "";
+  return t[c] ?? "";
+}
+function cellFields(t, c, v) {
+  v = String(v).trim();
+  if (c === "dur") return {duration: +v || 1};
+  if (["pct", "work", "bcost", "acost"].includes(c)) return {[c]: v === "" ? null : +v};
+  if (c === "preds") {
+    const preds = v ? v.split(/[\s,;]+/).map((x) => {
+      const m = x.match(/^([\d.]+?)(FS|SS|FF|SF)?([+-]\d+)?(d|hk)?$/i), p = m && S.tasks.find((y) => y.wbs === m[1]);
+      if (!p) throw new Error(tr("Predecessor tidak dikenal") + `: ${x}`);
+      return {id: p.id, type: (m[2] || "FS").toUpperCase(), lag: +(m[3] || 0)};
+    }) : [];
+    return {preds};
+  }
+  if (c.startsWith("c:")) { const cu = {...(t.custom || {})}; if (v) cu[c.slice(2)] = v; else delete cu[c.slice(2)]; return {custom: cu}; }
+  if (c === "name" && !v) throw new Error(tr("Nama tugas wajib diisi"));
+  return {[c]: v || null};
+}
+function cellEdit(td, id, c) {
+  const t = S.tasks.find((x) => x.id === id), kind = cellKind(t, c); if (!kind || S.cell) return;
+  const old = String(cellRaw(t, c));
+  const el = kind === "select" ? document.createElement("select") : document.createElement("input");
+  if (kind === "select") el.innerHTML = S.tl.priorities.map((p) => `<option value="${esc(p)}">${esc(p || tr("(tanpa prioritas)"))}</option>`).join("");
+  else el.type = kind === "date" ? "date" : kind === "num" ? "number" : "text";
+  el.value = old; el.className = "cell-ed"; el.setAttribute("aria-label", c);
+  S.cell = {id, c}; td.classList.add("editing"); td.dataset.html = td.innerHTML; td.textContent = ""; td.append(el); el.focus(); el.select?.();
+  let done = false;
+  const finish = async (save, move) => {
+    if (done) return; done = true;
+    const v = el.value; S.cell = null;
+    if (save && v !== old) {
+      try { await api(`/api/timelines/${S.tl.id}/tasks/${id}`, {version: t.version, fields: cellFields(t, c, v)}, "PATCH"); }
+      catch (err) { toast(err.message, true); }
+    }
+    await refresh(); render();
+    if (move) {  // Tab / Shift+Tab: next editable cell in the row; Enter: same column, next row (MS Project)
+      const tds = [...document.querySelectorAll(`#gantt tr.row-${id} [data-c]`)], i = tds.findIndex((x) => x.dataset.c === c);
+      let n = null;
+      if (move === "down") { const list = arrange(visible()).filter((x) => !x.grp), k = list.findIndex((x) => x.id === id), nx = list[k + 1]; n = nx && document.querySelector(`#gantt tr.row-${nx.id} [data-c="${c}"]`); if (nx) selectTask(nx.id); }
+      else n = tds[i + (move === "prev" ? -1 : 1)];
+      if (n) cellEdit(n, +n.dataset.id, n.dataset.c);
+    }
+  };
+  el.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finish(false); }
+    else if (e.key === "Enter") { e.preventDefault(); finish(true, "down"); }
+    else if (e.key === "Tab") { e.preventDefault(); finish(true, e.shiftKey ? "prev" : "next"); }
+  });
+  el.addEventListener("blur", () => setTimeout(() => finish(true), 0));
+  if (kind === "select") el.addEventListener("change", () => el.blur());
+}
+
 function render() {
+  if (S.cell) return;  // a cell is being edited: the refresh after saving draws the new state
   if (!S.tl) return;
   $("#tl-name").textContent = S.tl.name; $("#crumb").textContent = "› " + S.tl.name;
   $("#tl-role").textContent = {owner: "Owner", editor: "Editor", viewer: "Viewer (lihat saja)"}[S.tl.role];
@@ -584,7 +652,7 @@ const FIELDS = ["name", "resource", "priority", "status", "pct", "start", "finis
 function openTask(id, milestone, after) {
   const t = id ? S.tasks.find((x) => x.id === id) : null;
   S.edit = {id: t?.id ?? null, version: t?.version, preds: (t?.preds || []).map((p) => ({...p})), after: after ?? S.focus};
-  $("#t-title").textContent = t ? `${t.wbs} ${t.name}` : milestone ? "Tambah milestone" : "Tambah tugas";
+  $("#t-title").textContent = tr("Informasi Tugas"); $("#t-wbsname").textContent = t ? `${t.wbs} ${t.name}` : tr(milestone ? "Tambah milestone" : "Tambah tugas"); tiTab("gen");
   $("#t-priority").innerHTML = S.tl.priorities.map((p) => `<option value="${esc(p)}">${esc(p || "(tanpa prioritas)")}</option>`).join("");
   $("#t-status").innerHTML = S.tl.statuses.map((p) => `<option value="${esc(p)}">${esc(p || "(otomatis)")}</option>`).join("");
   for (const k of FIELDS) $("#t-" + k).value = t ? (t[k] ?? "") : "";
@@ -595,18 +663,36 @@ function openTask(id, milestone, after) {
   document.querySelectorAll("#d-task input, #d-task select, #d-task textarea").forEach((el) => { if (ro) el.disabled = true; else if (!["t-start", "t-finish", "t-pct", "t-dur", "t-type"].includes(el.id)) el.disabled = false; });
   $("#t-save").hidden = $("#t-del").hidden = $("#t-dup").hidden = ro; if (!t) $("#t-del").hidden = $("#t-dup").hidden = true;
   $("#t-dep-task").innerHTML = `<option value="">-- Pilih predecessor --</option>` + S.tasks.filter((x) => x.id !== t?.id).map((x) => `<option value="${x.id}">${esc(x.wbs)} - ${esc(x.name)}</option>`).join("");
+  const cx = t?.custom || {};
+  for (const [id, k] of TI_FLAGS) $("#t-" + id).checked = !!cx[k];
+  for (const [id, k, d] of TI_VALS) $("#t-" + id).value = cx[k] ?? d;
+  $("#t-wbs").value = t?.wbs || ""; $("#t-ms").checked = $("#t-type").value === "M"; $("#t-ms").disabled = $("#t-type").disabled;
+  $(t?.cons === "MSO" ? "#t-sm-man" : "#t-sm-auto").checked = true; $("#t-sm-man").disabled = $("#t-sm-auto").disabled = parent || ro; smSync();
   predList(); $("#t-msg").textContent = "";
   const cols = S.tl.custom_cols || [];
-  $("#t-custom").innerHTML = cols.length ? `<h4 class="full">Kolom kustom</h4>` + cols.map((c, i) => `<label>${esc(c)} <input data-col="${esc(c)}" id="t-cx${i}" value="${esc((t?.custom || {})[c] || "")}"${ro ? " disabled" : ""}></label>`).join("") : "";
+  $("#t-custom").innerHTML = cols.length ? `<table class="ti-table"><thead><tr><th>${tr("Nama kolom kustom")}</th><th>${tr("Nilai")}</th></tr></thead><tbody>` + cols.map((c, i) => `<tr><td>${esc(c)}</td><td><input data-col="${esc(c)}" id="t-cx${i}" aria-label="${esc(c)}" value="${esc((t?.custom || {})[c] || "")}"${ro ? " disabled" : ""}></td></tr>`).join("") + "</tbody></table>" : `<p class="muted small">${tr("Belum ada kolom kustom. Tambahkan di Pengaturan > Kolom.")}</p>`;
   const su = t ? succOf(t.id) : []; $("#t-succ").textContent = su.length ? "Penerus (dependents): " + su.map((x) => `${x.wbs} ${x.name}`).join(", ") : "";
-  $("#t-ecost").textContent = t && !t.milestone ? `Estimasi otomatis: ${money(estCost(t))}` : "";
+  $("#t-ecost").textContent = t && !t.milestone ? money(estCost(t)) : "";
   const who = t && busyBy(t.id); $("#t-busy").hidden = !who; $("#t-busy").textContent = who ? `${who} juga sedang membuka tugas ini. Yang menyimpan kedua akan diminta memuat isi terbaru.` : "";
   S.focus = t?.id ?? null; sendFocus(); S.dirtyDates = false;
   $("#d-task").showModal();
 }
+const PRED_TYPE = {FS: "Finish-to-Start (FS)", SS: "Start-to-Start (SS)", FF: "Finish-to-Finish (FF)", SF: "Start-to-Finish (SF)"};
 function predList() {
-  const w = new Map(S.tasks.map((t) => [t.id, t]));
-  $("#t-preds").innerHTML = S.edit.preds.map((p, i) => `<li>${esc(w.get(p.id)?.wbs || "?")} ${esc(w.get(p.id)?.name || "")} · ${p.type}${p.lag ? (p.lag > 0 ? "+" : "") + p.lag : ""} <button type="button" class="link" data-rm="${i}" aria-label="Hapus dependency">✕</button></li>`).join("") || `<li class="muted">Tidak ada dependency</li>`;
+  const w = new Map(S.tasks.map((t) => [t.id, t])), ro = !canEdit();
+  $("#t-preds").innerHTML = S.edit.preds.map((p, i) => `<tr><td>${esc(w.get(p.id)?.wbs || "?")}</td><td>${esc(w.get(p.id)?.name || "")}</td><td>${PRED_TYPE[p.type] || p.type}</td><td>${p.lag || 0}d</td><td>${ro ? "" : `<button type="button" class="link" data-rm="${i}" aria-label="${tr("Hapus")}">✕</button>`}</td></tr>`).join("");
+}
+// Task Information extras kept in custom under "_" keys (MS Project fields Milestone does not schedule with)
+const TI_FLAGS = [["est", "_est"], ["inactive", "_inactive"], ["ontl", "_ontl"], ["hidebar", "_hidebar"], ["rollup", "_rollup"], ["effort", "_effort"]];
+const TI_VALS = [["aowner", "_aowner", ""], ["units", "_units", ""], ["ttype", "_ttype", "FU"], ["cal", "_cal", ""], ["evm", "_evm", "pct"]];
+function smSync() {  // Manually Scheduled: constraint fields are not editable (as in MS Project)
+  const man = $("#t-sm-man").checked, ro = !canEdit();
+  $("#t-cons").disabled = $("#t-cdate").disabled = man || ro;
+  $("#t-advnote").textContent = man ? tr("Sebagian kolom di atas tidak bisa diubah karena tugas dijadwalkan manual.") : "";
+}
+function tiTab(k) {
+  document.querySelectorAll("#d-task [data-ti]").forEach((b) => { b.classList.toggle("on", b.dataset.ti === k); b.setAttribute("aria-selected", b.dataset.ti === k); });
+  document.querySelectorAll("#d-task [data-tp]").forEach((p) => { p.hidden = p.dataset.tp !== k; });
 }
 function formFields() {
   const f = {}, t = S.edit.id ? S.tasks.find((x) => x.id === S.edit.id) : null;
@@ -614,7 +700,13 @@ function formFields() {
   if (!$("#t-type").disabled) f.milestone = $("#t-type").value === "M";
   if (!$("#t-dur").disabled && $("#t-dur").value && !S.dirtyDates && !f.milestone) f.duration = +$("#t-dur").value;
   f.preds = S.edit.preds;
-  if ((S.tl.custom_cols || []).length && canEdit()) { f.custom = {...(t?.custom || {})}; document.querySelectorAll("#t-custom [data-col]").forEach((el) => { if (el.value.trim()) f.custom[el.dataset.col] = el.value.trim(); else delete f.custom[el.dataset.col]; }); }
+  if (!$("#t-sm-man").disabled) {
+    if ($("#t-sm-man").checked) { f.cons = "MSO"; f.cdate = $("#t-start").value || t?.start || null; }
+    else if ((t?.cons || "") === "MSO") { f.cons = null; f.cdate = null; }
+  }
+  if (canEdit()) { f.custom = {...(t?.custom || {})};
+    for (const [id, k] of TI_FLAGS) { if ($("#t-" + id).checked) f.custom[k] = "1"; else delete f.custom[k]; }
+    for (const [id, k, d] of TI_VALS) { const v = String($("#t-" + id).value || "").trim(); if (v && v !== d) f.custom[k] = v; else delete f.custom[k]; } document.querySelectorAll("#t-custom [data-col]").forEach((el) => { if (el.value.trim()) f.custom[el.dataset.col] = el.value.trim(); else delete f.custom[el.dataset.col]; }); }
   if (t) for (const k of Object.keys(f)) if (JSON.stringify(f[k] ?? null) === JSON.stringify(t[k] ?? null) && k !== "duration") delete f[k];  // send only what changed
   if (t && f.duration === t.duration) delete f.duration;
   return f;
@@ -643,6 +735,15 @@ async function taskAction(kind) {
 }
 
 async function gridClick(e) {
+  if (e.target.closest(".cell-ed")) return;
+  const cd = e.target.closest("td[data-c]");
+  if (cd) { selectTask(+cd.dataset.id); return cellEdit(cd, +cd.dataset.id, cd.dataset.c); }
+  const nb = e.target.closest("button.open");
+  if (nb && canEdit() && e.detail === 1) {  // click the name: edit it in the cell; double-click opens Task Information
+    const id = +nb.dataset.id; selectTask(id);
+    clearTimeout(S.nameT); S.nameT = setTimeout(() => { const n = document.querySelector(`#gantt tr.row-${id} button.open`); if (n) nameEdit(n, id); }, 260); return;
+  }
+  if (nb && canEdit()) return;
   const b = e.target.closest("button");
   if (!b) { const tr = e.target.closest("tr[class*='row-']"); if (tr) { selectTask(+tr.className.match(/row-(\d+)/)[1]); } return; }
   const id = +b.dataset.id;
@@ -866,7 +967,12 @@ $("#gantt").addEventListener("pointermove", (ev) => {
   if (d.zone === "pct") { const w = +el2.getAttribute("width"); d.pct = Math.max(0, Math.min(100, Math.round((ev.clientX - el2.getBoundingClientRect().left) / w * 100 / 5) * 5)); tip.textContent = `% Complete ${d.pct}%`; }
   tip.hidden = false; tip.style.left = ev.pageX + 12 + "px"; tip.style.top = ev.pageY + 14 + "px";
 });
-$("#gantt").addEventListener("dblclick", (ev) => { const el = ev.target.closest?.(".drag, .plan, .act"); if (el?.dataset.id) openTask(+el.dataset.id); });
+function nameEdit(btn, id) {
+  const sp = document.createElement("span"); sp.className = "nm-ed"; btn.replaceWith(sp); cellEdit(sp, id, "name");
+}
+$("#gantt").addEventListener("dblclick", (ev) => {
+  const row = ev.target.closest?.("tr[class*='row-']");
+  if (row && !ev.target.closest(".tog, .dots")) { clearTimeout(S.nameT); const id = +row.className.match(/row-(\d+)/)[1]; if (S.cell) { S.cell = null; render(); } return openTask(id); } const el = ev.target.closest?.(".drag, .plan, .act"); if (el?.dataset.id) openTask(+el.dataset.id); });
 $("#gantt").addEventListener("pointerdown", (ev) => {
   const el = ev.target.closest?.(".drag"); if (!el || !canEdit() || ev.button !== 0) return;
   const t = S.tasks.find((x) => x.id === +el.dataset.id); if (!t?.start) return;
@@ -894,6 +1000,10 @@ $("#add").addEventListener("click", () => openTask(null, false));
 $("#addm").addEventListener("click", () => openTask(null, true));
 $("#t-save").addEventListener("click", saveTask);
 $("#t-cancel").addEventListener("click", closeTask);
+$("#t-x").addEventListener("click", closeTask);
+$("#d-task .ti-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-ti]"); if (b) tiTab(b.dataset.ti); });
+$("#t-ms").addEventListener("change", () => { $("#t-type").value = $("#t-ms").checked ? "M" : "T"; });
+$("#t-sm-man").addEventListener("change", smSync); $("#t-sm-auto").addEventListener("change", smSync);
 $("#d-task").addEventListener("cancel", () => { S.focus = null; sendFocus(); });
 $("#t-del").addEventListener("click", () => taskAction("del"));
 $("#t-dup").addEventListener("click", () => taskAction("dup"));

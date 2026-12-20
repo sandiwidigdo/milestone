@@ -163,3 +163,34 @@ button.icon{padding:7px;line-height:0;min-width:34px;min-height:34px;display:inl
 .bc-cl{list-style:none;margin:0 0 0 26px;padding:0;font-size:12px;display:flex;flex-direction:column;gap:3px}.bc-cl li{display:flex;gap:6px}.bc-cl li.ok{text-decoration:line-through;opacity:.7}
 .plsync{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-top:10px;display:flex;flex-direction:column;gap:6px}.plsync legend{font-weight:700;padding:0 4px}.plsync input{width:100%}.row-btns{display:flex;gap:6px;flex-wrap:wrap}
 .addtask{display:block;text-align:left;padding:4px 6px 10px;font-weight:600;color:var(--c-text)!important}.bcol-add{background:none;flex-basis:260px}.bcol-add button{width:100%}
+/* Task Information (MS Project layout): title bar, tabs, Name / Duration row on every tab */
+dialog.ti{width:min(760px,96vw);padding:0;overflow:hidden}
+dialog.ti form{padding:0 16px 14px}
+.ti-head{display:flex;align-items:center;margin:0 -16px;padding:8px 14px;background:#2a7f8e;color:#fff}
+.ti-head h3{margin:0;font-size:16px;font-weight:600;color:#fff}
+.ti-head .ti-x{color:#fff!important;font-size:18px}
+.ti-sub{margin:6px 0 4px}
+.ti-tabs{display:flex;gap:2px;border-bottom:1px solid var(--c-line);margin-bottom:10px}
+.ti-tabs .tab{border-radius:4px 4px 0 0}
+.ti-top{display:grid;grid-template-columns:1fr 150px auto;gap:12px;align-items:end;margin-bottom:10px}
+.ti-top .ti-dur input{width:70px}
+.ti-pane{min-height:300px}
+.ti-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;align-items:end}
+.ti-box{border:0;border-top:1px solid var(--c-line);padding:6px 0 8px;margin:10px 0}
+.ti-box legend{padding-right:8px;font-weight:600}
+.ti-sm{border:0;padding:0;margin:0}.ti-sm legend{font-size:13px;margin-bottom:2px}
+.ti-checks{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.ti-table{width:100%;border-collapse:collapse;margin-bottom:8px}
+.ti-table th,.ti-table td{border:1px solid var(--c-line);padding:3px 6px;text-align:left;font-size:13px}
+.ti-table th{background:var(--c-soft,#f3f4f6);font-weight:600}
+.ti-table input{width:100%;border:0;background:transparent}
+dialog.ti .bar button#t-save{min-width:90px}
+/* in-cell editing */
+#gantt td[data-c]{cursor:text}
+#gantt td[data-c]:hover{outline:1px solid var(--c-line);outline-offset:-1px}
+#gantt td.editing{padding:0!important;outline:2px solid #2a7f8e;outline-offset:-2px}
+.cell-ed{width:100%;height:100%;min-height:20px;border:0;padding:0 4px;font:inherit;background:var(--c-bg,#fff);color:var(--c-text)}
+.nm-ed{display:inline-block;flex:1;min-width:120px}
+#gantt tr.inactive td{color:var(--c-muted)!important;text-decoration:line-through}
+.ti-tabs .tab{padding:4px 10px;font-size:13px;white-space:nowrap;min-height:0}
+dialog.ti form{max-height:88vh;overflow:auto}

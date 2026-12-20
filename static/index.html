@@ -13,11 +13,16 @@
   <span class="sp"></span>
   <span id="online" class="online"></span>
   <span id="live" class="live" title="Status koneksi real-time"></span>
-  <button type="button" class="ghost" id="users-btn" hidden>Akun</button>
-  <button type="button" class="ghost" id="mail-btn" hidden>Pengaturan email</button>
-  <button type="button" class="ghost" id="me-mail" hidden>Email saya</button>
-  <button type="button" class="ghost" id="pw-btn" hidden>Ganti password</button>
-  <button type="button" class="ghost" id="logout" hidden>Keluar</button>
+  <div class="menuwrap">
+    <button type="button" class="ghost icon" id="acct-menu-btn" title="Akun dan pengaturan" aria-label="Akun dan pengaturan" aria-haspopup="true" aria-expanded="false" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <div class="menu" id="acct-menu" role="menu" hidden>
+      <button type="button" class="ghost" id="users-btn" role="menuitem" hidden>Akun pengguna</button>
+      <button type="button" class="ghost" id="mail-btn" role="menuitem" hidden>Pengaturan email</button>
+      <button type="button" class="ghost" id="me-mail" role="menuitem" hidden>Email saya</button>
+      <button type="button" class="ghost" id="pw-btn" role="menuitem" hidden>Ganti password</button>
+    </div>
+  </div>
+  <button type="button" class="ghost icon" id="logout" title="Keluar" aria-label="Keluar" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button>
 </header>
 
 <main>
@@ -87,15 +92,15 @@
 
   <section id="v-tl" class="view" hidden>
     <div class="bar wrap">
-      <button type="button" class="ghost" id="back">← Semua timeline</button>
-      <h1 id="tl-name"></h1>
+      <button type="button" class="ghost icon" id="back" title="Semua timeline" aria-label="Semua timeline"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
+      <h1 id="tl-name" class="sr-only"></h1>
       <span id="tl-role" class="chip"></span><span id="tl-lead" class="muted small"></span>
       <span class="sp"></span>
-      <button type="button" class="ghost" id="share-btn">Bagikan</button>
-      <button type="button" class="ghost" id="set-btn">Pengaturan</button>
-      <button type="button" class="ghost" id="audit-btn">Riwayat</button>
-      <button type="button" class="ghost" id="io-btn">Ekspor / Impor</button>
-      <button type="button" class="ghost" id="print-btn">Cetak / PDF</button>
+      <button type="button" class="ghost icon" id="share-btn" title="Bagikan" aria-label="Bagikan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
+      <button type="button" class="ghost icon" id="set-btn" title="Pengaturan timeline" aria-label="Pengaturan timeline"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <button type="button" class="ghost icon" id="audit-btn" title="Riwayat" aria-label="Riwayat"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></button>
+      <button type="button" class="ghost icon" id="io-btn" title="Ekspor / Impor" aria-label="Ekspor / Impor"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></button>
+      <button type="button" class="ghost icon" id="print-btn" title="Cetak / PDF" aria-label="Cetak / PDF"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></button>
     </div>
     <div class="kpis" id="kpis"></div>
     <div class="card">
@@ -104,9 +109,9 @@
           <button type="button" id="add">+ Tugas</button>
           <button type="button" class="ms-btn" id="addm">◆ Milestone</button>
         </span>
-        <button type="button" class="ghost" id="expand">Perluas</button>
-        <button type="button" class="ghost" id="collapse">Ciutkan</button>
-        <button type="button" class="ghost" id="today">Ke hari ini</button>
+        <button type="button" class="ghost icon" id="expand" title="Perluas semua" aria-label="Perluas semua"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15l5 5 5-5"/><path d="M7 9l5-5 5 5"/></svg></button>
+        <button type="button" class="ghost icon" id="collapse" title="Ciutkan semua" aria-label="Ciutkan semua"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20l5-5 5 5"/><path d="M7 4l5 5 5-5"/></svg></button>
+        <button type="button" class="ghost icon" id="today" title="Ke hari ini" aria-label="Ke hari ini"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><circle cx="12" cy="16" r="2"/></svg></button>
         <span class="sp"></span>
         <input id="q" type="search" placeholder="Cari tugas / PIC" aria-label="Cari tugas / PIC">
         <select id="state" aria-label="Filter status"><option value="">Semua status</option><option value="planned">Belum mulai</option><option value="progress">Berjalan</option><option value="done">Selesai</option><option value="late">Terlambat</option></select>
@@ -114,7 +119,6 @@
         <select id="res" aria-label="Filter resource"><option value="">Semua PIC / resource</option></select>
         <select id="scale" aria-label="Skala waktu"><option value="hour">Per jam</option><option value="day">Harian</option><option value="week" selected>Mingguan</option><option value="month">Bulanan</option><option value="quarter">Kuartalan</option><option value="year">Tahunan</option></select>
         <select id="label" aria-label="Teks bar"><option value="inside">Label: di dalam bar</option><option value="outside">Label: di luar bar</option><option value="off">Label: tanpa teks</option></select>
-        <button type="button" class="ghost" id="view-btn">Tampilan</button>
       </div>
       <p class="legend muted small"><span class="lg"><i class="k plan"></i>PLAN</span><span class="lg"><i class="k act"></i>ACTUAL</span><span class="lg"><i class="k base"></i>Baseline</span><span class="lg"><i class="k par"></i>Tugas induk</span><span class="lg"><i class="k ms"></i>Milestone</span><span class="lg"><i class="k now"></i>Hari ini</span><span class="lg"><i class="k late"></i>Terlambat</span><span class="lg"><i class="k busy"></i>Sedang dibuka orang lain</span></p>
       <div class="gwrap" id="gantt"></div>

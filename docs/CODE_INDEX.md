@@ -323,7 +323,7 @@ milestone/schedule.py:184  def     clean_calendar
 
 ## 2. Web front-end
 
-### `static/app.js` — 743 lines
+### `static/app.js` — 748 lines
 
 Milestone browser app: timelines shared by many accounts, edited together.
 
@@ -405,43 +405,44 @@ static/app.js:578  fn      exportCsv
 static/app.js:588  fn      importFile
 static/app.js:602  fn      viewForm
 static/app.js:610  fn      viewSave
-static/app.js:645  fn      mailForm
-static/app.js:650  fn      mailAuthUI
-static/app.js:670  fn      poll
-static/app.js:700  fn      presetOf
-static/app.js:718  fn      mailMsg
+static/app.js:623  fn      menuSet
+static/app.js:650  fn      mailForm
+static/app.js:655  fn      mailAuthUI
+static/app.js:675  fn      poll
+static/app.js:705  fn      presetOf
+static/app.js:723  fn      mailMsg
 ```
 
-### `static/index.html` — 354 lines
+### `static/index.html` — 358 lines
 
 Milestone
 
 ```text
-static/index.html:24   id      section#v-login
-static/index.html:26   heading Masuk ke Milestone
-static/index.html:28   id      form#login-form
-static/index.html:69   id      section#v-list
-static/index.html:71   heading Timeline saya
-static/index.html:81   heading Distribusi Status Tugas (Semua Proyek)
-static/index.html:82   heading Estimasi vs Aktual Biaya per Proyek
-static/index.html:84   heading Ringkasan Lintas Proyek
-static/index.html:88   id      section#v-tl
-static/index.html:91   heading
-static/index.html:125  id      section#v-users
-static/index.html:126  heading Akun
-static/index.html:127  id      form#u-form
-static/index.html:141  id      dialog#d-task
-static/index.html:143  heading Tugas
-static/index.html:190  id      dialog#d-share
-static/index.html:192  heading Bagikan timeline
-static/index.html:205  id      dialog#d-set
-static/index.html:207  heading Pengaturan
-static/index.html:299  id      dialog#d-mail
-static/index.html:301  heading Pengaturan email pengingat
-static/index.html:331  id      dialog#d-io
-static/index.html:333  heading Ekspor &amp; Impor Data
-static/index.html:346  id      dialog#d-audit
-static/index.html:347  heading Riwayat perubahan
+static/index.html:29   id      section#v-login
+static/index.html:31   heading Masuk ke Milestone
+static/index.html:33   id      form#login-form
+static/index.html:74   id      section#v-list
+static/index.html:76   heading Timeline saya
+static/index.html:86   heading Distribusi Status Tugas (Semua Proyek)
+static/index.html:87   heading Estimasi vs Aktual Biaya per Proyek
+static/index.html:89   heading Ringkasan Lintas Proyek
+static/index.html:93   id      section#v-tl
+static/index.html:96   heading
+static/index.html:129  id      section#v-users
+static/index.html:130  heading Akun
+static/index.html:131  id      form#u-form
+static/index.html:145  id      dialog#d-task
+static/index.html:147  heading Tugas
+static/index.html:194  id      dialog#d-share
+static/index.html:196  heading Bagikan timeline
+static/index.html:209  id      dialog#d-set
+static/index.html:211  heading Pengaturan
+static/index.html:303  id      dialog#d-mail
+static/index.html:305  heading Pengaturan email pengingat
+static/index.html:335  id      dialog#d-io
+static/index.html:337  heading Ekspor &amp; Impor Data
+static/index.html:350  id      dialog#d-audit
+static/index.html:351  heading Riwayat perubahan
 ```
 
 ## 3. Tools

@@ -245,7 +245,7 @@ milestone/main.py:819  def     _keep_owner
 milestone/main.py:827  def     get_app
 ```
 
-### `milestone/msproject.py` — 278 lines
+### `milestone/msproject.py` — 283 lines
 
 Microsoft Project XML (MSPDI, "Save As > XML" in MS Project 2007-365): export a timeline and import a file.
 
@@ -258,7 +258,7 @@ milestone/msproject.py:47   def     to_xml — Backup project dict -> MSPDI XML 
 milestone/msproject.py:176  def     _date
 milestone/msproject.py:180  def     _num
 milestone/msproject.py:187  def     from_xml — MSPDI XML bytes -> backup project dict (raises ValueError on anything that is not a Proje…
-milestone/msproject.py:263  def     _parse_hours — 'PT40H0M0S' -> 40.0 (None when empty or zero).
+milestone/msproject.py:268  def     _parse_hours — 'PT40H0M0S' -> 40.0 (None when empty or zero).
 ```
 
 ### `milestone/oauth.py` — 152 lines
@@ -573,13 +573,14 @@ tests/test_msproject.py:11  def     test_constraints_fnet_mfo
 tests/test_msproject.py:18  def     test_slack_and_critical
 ```
 
-### `tests/test_msproject_xml.py` — 36 lines
+### `tests/test_msproject_xml.py` — 46 lines
 
 MS Project XML: export -> import round trip keeps tasks, outline, links, constraints, baseline and calendar.
 
 ```text
 tests/test_msproject_xml.py:17  def     test_round_trip
 tests/test_msproject_xml.py:32  def     test_rejects_bad_files
+tests/test_msproject_xml.py:39  def     test_manual_task_keeps_its_dates — MS Project 'Manually Scheduled' tasks keep their dates; a stale constraint date must not …
 ```
 
 ### `tests/test_oauth.py` — 72 lines

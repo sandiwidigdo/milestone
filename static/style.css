@@ -128,3 +128,11 @@ button.icon{padding:7px;line-height:0;min-width:34px;min-height:34px;display:inl
 /* U386: MS Project parity — critical path, quick % row */
 .plan.crit{fill:var(--c-critbar)}.k.crit{background:var(--c-critbar)}
 .rowmenu .mrow{display:flex;gap:4px;padding:4px 6px}.rowmenu .mrow button{flex:1;text-align:center;justify-content:center;border:1px solid var(--line);border-radius:6px;padding:3px 0;font-size:12px}
+
+/* U388: deadline, warnings, status date, progress line */
+.dl{fill:var(--c-deadline);pointer-events:auto}.dl.miss{fill:var(--c-bad)}.warn{color:var(--c-bad);margin-right:3px;cursor:help;flex:none}
+.sdl{stroke:var(--c-accent);stroke-width:1.5;stroke-dasharray:6 3;pointer-events:none}.pline{fill:none;stroke:var(--c-pline);stroke-width:1.6;pointer-events:none}
+
+/* U388: sort headers and Group by rows */
+.lt th .sorth{font:inherit;color:inherit;font-weight:700;padding:0;text-align:left}.lt tr.grp td{background:var(--c-head);color:var(--c-headtxt);font-weight:700}.grpbg{fill:var(--c-head);opacity:.6}
+.lt tr.sel td{box-shadow:inset 0 0 0 9999px color-mix(in srgb,var(--c-accent) 14%,transparent)}.lt tr.sel td.c-n{outline:2px solid var(--c-accent);outline-offset:-2px}

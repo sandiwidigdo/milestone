@@ -35,3 +35,32 @@ add a row here when a new term is introduced. Indonesian UI text may add a short
 | Double-click a bar | — | Opens the task form (MS Project: Task Information). |
 
 Summary (parent) bars are not dragged: their dates roll up from subtasks. 
+
+## Keyboard shortcuts (same as Microsoft Project)
+
+Click a row to select it (highlighted), then:
+
+| Keys | Action |
+|---|---|
+| Ctrl+Z / Cmd+Z | Undo your last edit, move or new task |
+| Ctrl+Y, Ctrl+Shift+Z / Cmd+Shift+Z | Redo |
+| Alt+Shift+→ / ← | Indent / Outdent |
+| Alt+Shift+↑ / ↓ | Move task up / down |
+| ↑ / ↓ | Select the previous / next row |
+| Enter, Shift+F2 | Task Information (task form) |
+| Insert | New task below the selected one |
+| Delete | Delete the task (asks first; cannot be undone, stays in Riwayat) |
+| Ctrl+Shift+F5 | Scroll to task |
+| Ctrl+F | Search |
+
+Undo covers only your own changes in this browser tab (other people may be editing the same timeline); deleting a
+task cannot be undone. Sort (click a column header: ascending, descending, off) keeps the outline, like MS Project's
+"Keep outline structure". Group by shows the tasks without summary rows.
+
+| Milestone | MS Project term |
+|---|---|
+| Deadline | Deadline (green arrow; ⚠ indicator when Finish is later) |
+| Peringatan (⚠) | Indicators: missed deadline, Start/Finish No Later Than not met |
+| Status date | Status Date (Project Information) |
+| Progress line | Progress Lines (Format > Gridlines > Progress Lines) |
+| Grup / Urutkan | Group by / Sort |

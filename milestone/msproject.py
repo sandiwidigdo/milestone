@@ -57,6 +57,8 @@ def to_xml(p):
     _sub(root, q("ScheduleFromStart"), 1)
     _sub(root, q("CurrencySymbol"), p.get("currency") or "Rp")
     _sub(root, q("CalendarUID"), 1)
+    if p.get("status_date"):
+        _sub(root, q("StatusDate"), _dt(p["status_date"], True))
     hpd = _hours(p)
     _sub(root, q("MinutesPerDay"), int(hpd * 60))
     cal = p.get("calendar") or {"days": [0, 1, 2, 3, 4], "holidays": []}
@@ -113,6 +115,8 @@ def to_xml(p):
         _sub(e, q("ConstraintType"), CONS.get(t.get("constraint") or "", 0))
         if t.get("constraint") and t.get("cdate"):
             _sub(e, q("ConstraintDate"), _dt(t["cdate"]))
+        if t.get("deadline"):
+            _sub(e, q("Deadline"), _dt(t["deadline"], True))
         if t.get("fcost") is not None:
             _sub(e, q("FixedCost"), t["fcost"])
         if t.get("acost") is not None:
@@ -243,7 +247,7 @@ def from_xml(data):
         tasks.append({"uid": uid, "name": g(e, "Name")[:300], "level": lvl - 1, "milestone": g(e, "Milestone") == "1",
                       "start": _date(g(e, "Start")), "finish": _date(g(e, "Finish")), "pct": _num(g(e, "PercentComplete")) or 0,
                       "astart": _date(g(e, "ActualStart")), "afinish": _date(g(e, "ActualFinish")),
-                      "constraint": cons, "cdate": _date(g(e, "ConstraintDate")) if cons else None,
+                      "constraint": cons, "cdate": _date(g(e, "ConstraintDate")) if cons else None, "deadline": _date(g(e, "Deadline")),
                       "priority": _prio_back(g(e, "Priority")), "notes": g(e, "Notes")[:4000],
                       "fcost": _num(g(e, "FixedCost")) or None, "acost": _num(g(e, "ActualCost")) or None,
                       "bstart": _date(g(base, "Start")) if base is not None else None, "bfinish": _date(g(base, "Finish")) if base is not None else None,
@@ -252,7 +256,7 @@ def from_xml(data):
     if not tasks:
         raise ValueError("File Project XML tidak berisi tugas")
     name = g(root, "Title") or g(root, "Name").removesuffix(".xml") or "Proyek MS Project"
-    return {"name": name[:120], "currency": (g(root, "CurrencySymbol") or "Rp")[:8], "lead": g(root, "Manager")[:120] or None,
+    return {"name": name[:120], "currency": (g(root, "CurrencySymbol") or "Rp")[:8], "lead": g(root, "Manager")[:120] or None, "status_date": _date(g(root, "StatusDate")),
             "calendar": {"days": days or [0, 1, 2, 3, 4], "holidays": sorted(set(hol))}, "resources": resources[:200], "tasks": tasks}
 
 

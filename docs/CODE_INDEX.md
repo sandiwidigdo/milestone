@@ -46,7 +46,7 @@ milestone/config.py:45  def     secret_key — HMAC key for session cookies (dat
 milestone/config.py:52  def     read_token — Read-only token for the LabtechDashboard plugin (data/read_token.txt); empty = plugin API…
 ```
 
-### `milestone/db.py` — 64 lines
+### `milestone/db.py` — 66 lines
 
 PostgreSQL: connection pool and schema (created / upgraded on start).
 
@@ -65,10 +65,12 @@ milestone/db.py:40  table   timelines — + column custom_cols
 milestone/db.py:41  table   timelines — + column workhours
 milestone/db.py:42  table   timelines — + column opts
 milestone/db.py:43  table   tasks — + column work
-milestone/db.py:44  table   tasks — + column custom
-milestone/db.py:45  table   mail_log — user_id, day
-milestone/db.py:51  def     open_pool
-milestone/db.py:60  def     close_pool
+milestone/db.py:44  table   tasks — + column deadline
+milestone/db.py:45  table   timelines — + column status_date
+milestone/db.py:46  table   tasks — + column custom
+milestone/db.py:47  table   mail_log — user_id, day
+milestone/db.py:53  def     open_pool
+milestone/db.py:62  def     close_pool
 ```
 
 ### `milestone/desktop.py` — 295 lines
@@ -243,7 +245,7 @@ milestone/main.py:819  def     _keep_owner
 milestone/main.py:827  def     get_app
 ```
 
-### `milestone/msproject.py` — 274 lines
+### `milestone/msproject.py` — 278 lines
 
 Microsoft Project XML (MSPDI, "Save As > XML" in MS Project 2007-365): export a timeline and import a file.
 
@@ -253,10 +255,10 @@ milestone/msproject.py:27   def     _sub
 milestone/msproject.py:34   def     _dt
 milestone/msproject.py:38   def     _hours
 milestone/msproject.py:47   def     to_xml — Backup project dict -> MSPDI XML bytes.
-milestone/msproject.py:172  def     _date
-milestone/msproject.py:176  def     _num
-milestone/msproject.py:183  def     from_xml — MSPDI XML bytes -> backup project dict (raises ValueError on anything that is not a Proje…
-milestone/msproject.py:259  def     _parse_hours — 'PT40H0M0S' -> 40.0 (None when empty or zero).
+milestone/msproject.py:176  def     _date
+milestone/msproject.py:180  def     _num
+milestone/msproject.py:187  def     from_xml — MSPDI XML bytes -> backup project dict (raises ValueError on anything that is not a Proje…
+milestone/msproject.py:263  def     _parse_hours — 'PT40H0M0S' -> 40.0 (None when empty or zero).
 ```
 
 ### `milestone/oauth.py` — 152 lines
@@ -300,7 +302,7 @@ milestone/panel.py:155  method  H.log_message
 milestone/panel.py:159  def     main
 ```
 
-### `milestone/plan.py` — 306 lines
+### `milestone/plan.py` — 308 lines
 
 Pure task-list logic, no database: validation, structural operations, WBS, roll-ups and scheduling.
 
@@ -317,10 +319,10 @@ milestone/plan.py:169  def     derive — Renumber, schedule, roll up parents; s
 milestone/plan.py:203  def     _days
 milestone/plan.py:209  def     blank
 milestone/plan.py:218  def     clean_timeline — Validate the project fields of a timeline settings patch (lead, budget, resources, custom…
-milestone/plan.py:262  def     day_hours
-milestone/plan.py:268  def     est_cost — Estimated cost = fixed cost + hourly rate of each PIC that is a resource x work hours
-milestone/plan.py:282  def     summary — Counts, %, costs and priorities of a timeline for lists, the dashboard and the LabtechDas…
-milestone/plan.py:299  def     task_state
+milestone/plan.py:264  def     day_hours
+milestone/plan.py:270  def     est_cost — Estimated cost = fixed cost + hourly rate of each PIC that is a resource x work hours
+milestone/plan.py:284  def     summary — Counts, %, costs and priorities of a timeline for lists, the dashboard and the LabtechDas…
+milestone/plan.py:301  def     task_state
 ```
 
 ### `milestone/schedule.py` — 247 lines
@@ -348,7 +350,7 @@ milestone/schedule.py:205  def     slack — Total slack (working days) and crit
 
 ## 2. Web front-end
 
-### `static/app.js` — 864 lines
+### `static/app.js` — 982 lines
 
 Milestone browser app: timelines shared by many accounts, edited together.
 
@@ -365,89 +367,98 @@ static/app.js:47   fn      isoWeek
 static/app.js:49   fn      dayHours
 static/app.js:50   fn      estCost
 static/app.js:57   fn      pc
-static/app.js:61   fn      api
-static/app.js:71   fn      toast
-static/app.js:72   fn      show
-static/app.js:73   fn      canEdit
-static/app.js:76   fn      route
-static/app.js:86   fn      openList
-static/app.js:102  fn      col
-static/app.js:104  fn      paint
-static/app.js:109  fn      dashboard
-static/app.js:127  fn      openTimeline
-static/app.js:133  fn      applyChanges
-static/app.js:141  fn      refresh
-static/app.js:148  fn      openWs
-static/app.js:164  fn      closeWs
-static/app.js:165  fn      sendFocus
-static/app.js:169  fn      peers
-static/app.js:177  fn      busyBy
-static/app.js:179  fn      stateOf
-static/app.js:188  fn      critOf
-static/app.js:189  fn      loadCrit
-static/app.js:190  fn      wdiff
-static/app.js:191  fn      visible
-static/app.js:193  fn      hasRes
-static/app.js:194  fn      hit
-static/app.js:204  fn      kpis
-static/app.js:210  fn      sum
-static/app.js:213  fn      k
-static/app.js:226  fn      wkStart
-static/app.js:227  fn      wkNo
-static/app.js:228  fn      Qr
-static/app.js:229  fn      header
-static/app.js:250  fn      body
-static/app.js:296  fn      costOn
-static/app.js:311  fn      colDef
-static/app.js:315  fn      xcols
-static/app.js:316  fn      succOf
-static/app.js:319  fn      split
-static/app.js:321  fn      leftW
-static/app.js:322  fn      left
-static/app.js:330  fn      cell
-static/app.js:342  fn      rowMenu
-static/app.js:353  fn      rowMenuClick
-static/app.js:358  fn      T
-static/app.js:373  fn      gantt
-static/app.js:379  fn      x
-static/app.js:386  fn      render
-static/app.js:400  fn      toToday
-static/app.js:404  fn      openTask
-static/app.js:427  fn      predList
-static/app.js:431  fn      formFields
-static/app.js:442  fn      saveTask
-static/app.js:455  fn      closeTask
-static/app.js:456  fn      taskAction
-static/app.js:465  fn      gridClick
-static/app.js:472  fn      gridChange
-static/app.js:481  fn      shareTable
-static/app.js:484  fn      share
-static/app.js:488  fn      setTab
-static/app.js:493  fn      openSettings
-static/app.js:506  fn      saveSettings
-static/app.js:517  fn      colsTable
-static/app.js:525  fn      colsSave
-static/app.js:529  fn      projTable
-static/app.js:534  fn      openAudit
-static/app.js:540  fn      openUsers
-static/app.js:600  fn      isoOf
-static/app.js:601  fn      zoneOf
-static/app.js:673  fn      download
-static/app.js:676  fn      fileName
-static/app.js:677  fn      backup
-static/app.js:680  fn      exportCsv
-static/app.js:690  fn      importFile
-static/app.js:714  fn      viewForm
-static/app.js:722  fn      viewSave
-static/app.js:739  fn      menuSet
-static/app.js:766  fn      mailForm
-static/app.js:771  fn      mailAuthUI
-static/app.js:791  fn      poll
-static/app.js:821  fn      presetOf
-static/app.js:839  fn      mailMsg
+static/app.js:63   fn      undoPrep
+static/app.js:75   fn      undoRecord
+static/app.js:80   fn      undoStep
+static/app.js:92   fn      undoButtons
+static/app.js:94   fn      api
+static/app.js:105  fn      toast
+static/app.js:106  fn      show
+static/app.js:107  fn      canEdit
+static/app.js:110  fn      route
+static/app.js:120  fn      openList
+static/app.js:136  fn      col
+static/app.js:138  fn      paint
+static/app.js:143  fn      dashboard
+static/app.js:161  fn      openTimeline
+static/app.js:167  fn      applyChanges
+static/app.js:175  fn      refresh
+static/app.js:182  fn      openWs
+static/app.js:198  fn      closeWs
+static/app.js:199  fn      sendFocus
+static/app.js:203  fn      peers
+static/app.js:211  fn      busyBy
+static/app.js:213  fn      stateOf
+static/app.js:222  fn      SD
+static/app.js:224  fn      warnOf
+static/app.js:231  fn      critOf
+static/app.js:232  fn      loadCrit
+static/app.js:233  fn      wdiff
+static/app.js:241  fn      arrange
+static/app.js:258  fn      selectTask
+static/app.js:262  fn      visible
+static/app.js:264  fn      hasRes
+static/app.js:265  fn      hit
+static/app.js:275  fn      kpis
+static/app.js:281  fn      sum
+static/app.js:284  fn      k
+static/app.js:297  fn      wkStart
+static/app.js:298  fn      wkNo
+static/app.js:299  fn      Qr
+static/app.js:300  fn      header
+static/app.js:321  fn      body
+static/app.js:377  fn      costOn
+static/app.js:393  fn      colDef
+static/app.js:397  fn      xcols
+static/app.js:398  fn      succOf
+static/app.js:401  fn      split
+static/app.js:403  fn      leftW
+static/app.js:404  fn      sortMark
+static/app.js:405  fn      left
+static/app.js:415  fn      cell
+static/app.js:427  fn      rowMenu
+static/app.js:438  fn      rowMenuClick
+static/app.js:443  fn      T
+static/app.js:458  fn      gantt
+static/app.js:464  fn      x
+static/app.js:471  fn      render
+static/app.js:485  fn      toToday
+static/app.js:489  fn      openTask
+static/app.js:512  fn      predList
+static/app.js:516  fn      formFields
+static/app.js:527  fn      saveTask
+static/app.js:540  fn      closeTask
+static/app.js:541  fn      taskAction
+static/app.js:550  fn      gridClick
+static/app.js:559  fn      gridChange
+static/app.js:568  fn      shareTable
+static/app.js:571  fn      share
+static/app.js:575  fn      setTab
+static/app.js:580  fn      openSettings
+static/app.js:593  fn      saveSettings
+static/app.js:604  fn      colsTable
+static/app.js:612  fn      colsSave
+static/app.js:616  fn      projTable
+static/app.js:621  fn      openAudit
+static/app.js:627  fn      openUsers
+static/app.js:716  fn      isoOf
+static/app.js:717  fn      zoneOf
+static/app.js:791  fn      download
+static/app.js:794  fn      fileName
+static/app.js:795  fn      backup
+static/app.js:798  fn      exportCsv
+static/app.js:808  fn      importFile
+static/app.js:832  fn      viewForm
+static/app.js:840  fn      viewSave
+static/app.js:857  fn      menuSet
+static/app.js:884  fn      mailForm
+static/app.js:889  fn      mailAuthUI
+static/app.js:909  fn      poll
+static/app.js:939  fn      presetOf
+static/app.js:957  fn      mailMsg
 ```
 
-### `static/index.html` — 368 lines
+### `static/index.html` — 373 lines
 
 Milestone
 
@@ -462,21 +473,21 @@ static/index.html:87   heading Estimasi vs Aktual Biaya per Proyek
 static/index.html:89   heading Ringkasan Lintas Proyek
 static/index.html:93   id      section#v-tl
 static/index.html:96   heading
-static/index.html:130  id      section#v-users
-static/index.html:131  heading Akun
-static/index.html:132  id      form#u-form
-static/index.html:146  id      dialog#d-task
-static/index.html:148  heading Tugas
-static/index.html:195  id      dialog#d-share
-static/index.html:197  heading Bagikan timeline
-static/index.html:210  id      dialog#d-set
-static/index.html:212  heading Pengaturan
-static/index.html:308  id      dialog#d-mail
-static/index.html:310  heading Pengaturan email pengingat
-static/index.html:340  id      dialog#d-io
-static/index.html:342  heading Ekspor &amp; Impor Data
-static/index.html:358  id      dialog#d-audit
-static/index.html:359  heading Riwayat perubahan
+static/index.html:133  id      section#v-users
+static/index.html:134  heading Akun
+static/index.html:135  id      form#u-form
+static/index.html:149  id      dialog#d-task
+static/index.html:151  heading Tugas
+static/index.html:199  id      dialog#d-share
+static/index.html:201  heading Bagikan timeline
+static/index.html:214  id      dialog#d-set
+static/index.html:216  heading Pengaturan
+static/index.html:313  id      dialog#d-mail
+static/index.html:315  heading Pengaturan email pengingat
+static/index.html:345  id      dialog#d-io
+static/index.html:347  heading Ekspor &amp; Impor Data
+static/index.html:363  id      dialog#d-audit
+static/index.html:364  heading Riwayat perubahan
 ```
 
 ## 3. Tools
@@ -588,17 +599,18 @@ tests/test_oauth.py:30  method  FakeSMTP.send_message
 tests/test_oauth.py:34  def     test_oauth
 ```
 
-### `tests/test_parity.py` — 100 lines
+### `tests/test_parity.py` — 116 lines
 
 Gantt Excel / Gantt Studio parity: project fields, resource cost, work and custom columns, JSON backup and restore.
 
 ```text
-tests/test_parity.py:8   def     test_est_cost_rules
-tests/test_parity.py:18  def     test_clean_timeline_and_patch
-tests/test_parity.py:32  def     test_settings_backup_restore
-tests/test_parity.py:56  def     test_project_options_and_copy
-tests/test_parity.py:81  def     test_set_baseline_and_critical_route
-tests/test_parity.py:92  def     test_msproject_routes
+tests/test_parity.py:8    def     test_est_cost_rules
+tests/test_parity.py:18   def     test_clean_timeline_and_patch
+tests/test_parity.py:32   def     test_settings_backup_restore
+tests/test_parity.py:56   def     test_project_options_and_copy
+tests/test_parity.py:81   def     test_set_baseline_and_critical_route
+tests/test_parity.py:92   def     test_msproject_routes
+tests/test_parity.py:103  def     test_deadline_and_status_date
 ```
 
 ### `tests/test_tooling.py` — 25 lines

@@ -22,9 +22,9 @@ Scan of 21 Dec 2026 (owner's request U386). Terms: see `docs/GLOSSARY.md`. Statu
 |---|---|---|
 | Links FS / SS / FF / SF with lag | Predecessor (form dan geser bar ke bar = FS) | ada |
 | Constraints ASAP, SNET, MSO | ada | ada |
-| Constraints FNET, MFO, SNLT, FNLT | form tugas | **baru** (SNLT/FNLT: dijadwal secepatnya, belum ada peringatan konflik) |
+| Constraints FNET, MFO, SNLT, FNLT | form tugas, ⚠ bila SNLT/FNLT tidak terpenuhi | **baru** |
 | ALAP (As Late As Possible) | — | belum |
-| Deadline (marker) | — | belum |
+| Deadline (marker) | Deadline di form, panah hijau, ⚠ bila lewat | **baru** (U388) |
 | Project calendar, working days, holidays, working hours | Pengaturan > Umum | ada |
 | Resource calendars | — | belum |
 | Critical path, Total Slack | Filter "Tugas kritis", kolom Total Slack / Kritis, warna bar kritis | **baru** |
@@ -41,7 +41,7 @@ Scan of 21 Dec 2026 (owner's request U386). Terms: see `docs/GLOSSARY.md`. Statu
 | Variance columns (Start Var., Finish Var., Cost Var.) | Kolom baru di tab Kolom | **baru** (varians dalam hari kalender) |
 | Update Tasks 0/25/50/75/100% | Menu ⋮ | **baru** |
 | Mark on Track | Menu ⋮ | **baru** |
-| Status date, progress lines | — | belum |
+| Status date, progress lines | Pengaturan > Umum (status date), Tampilan (progress line) | **baru** (U388) |
 | Tracking Gantt view | Tampilan Actual: Tracking Gantt / Satu baris | ada |
 
 ## Views, tables, filters
@@ -51,8 +51,8 @@ Scan of 21 Dec 2026 (owner's request U386). Terms: see `docs/GLOSSARY.md`. Statu
 | Drag bars (move, finish, % complete, link) | ada | ada |
 | Tables: show/hide/reorder columns | Pengaturan > Kolom | ada |
 | Filters, highlight, search | Status, kritis, prioritas, resource, cari | ada |
-| Group by (resource, priority) | — | belum |
-| Sort by column | — | belum |
+| Group by (resource, priority, status, critical) | Pilihan "Grup" di toolbar | **baru** (U388) |
+| Sort by column (keep outline) | Klik judul kolom | **baru** (U388) |
 | Timeline view (summary strip) | — | belum |
 | Network Diagram, Calendar view, Resource Sheet / Usage | — | belum |
 | Bar styles / Gantt chart styles | Pengaturan > Tampilan (warna, teks bar) | ada |
@@ -70,8 +70,8 @@ Scan of 21 Dec 2026 (owner's request U386). Terms: see `docs/GLOSSARY.md`. Statu
 |---|---|---|
 | Save / open, export Excel (CSV), print / PDF | Backup JSON, CSV, Cetak / PDF | ada |
 | Import / export MS Project XML (MSPDI) | Ekspor / Impor > MS Project (XML) | **baru** (U387); file .mpp langsung belum: simpan sebagai XML di MS Project |
-| Undo (Ctrl+Z) | Riwayat per perubahan | belum (perlu desain karena banyak pengguna bersamaan) |
-| Keyboard shortcuts (Alt+Shift+→ indent, Insert, Del) | — | belum |
+| Undo / Redo (Ctrl+Z / Ctrl+Y) | Tombol dan shortcut; hanya perubahan sendiri, hapus tidak bisa di-undo | **baru** (U388) |
+| Keyboard shortcuts (Alt+Shift+→ indent, Insert, Del) | Lihat GLOSSARY.md | **baru** (U388) |
 | Multi-user editing, history | Real-time, Riwayat | ada (lebih dari MS Project desktop) |
 
 ## Next candidates (owner decides)

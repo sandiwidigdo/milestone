@@ -26,6 +26,14 @@ Self-hosted, Python + PostgreSQL, Apache-2.0.
   A provider list (Microsoft 365, Outlook.com, Gmail, Google Workspace, Yahoo, iCloud, Zoho, Brevo, SendGrid, Mailgun,
   Amazon SES, Postmark) fills server, port and security and says what each needs (app password, API key, …).
   Sign-in by password or **OAuth 2.0 (Microsoft 365, XOAUTH2)**, see [Email with OAuth](#email-with-oauth-microsoft-365).
+- **Dashboard Ringkasan** across projects: status donut, estimated vs actual cost per project, cross-project table with
+  lead, budget and % over budget. **Export / import:** CSV per project (Excel-ready), JSON backup of one or all projects,
+  restore as new timelines (same format as the LabtechDashboard Project Monitoring backup).
+- **Project fields like Gantt Excel:** lead, budget, working hours, resources with an hourly rate (estimated cost = fixed
+  cost + rate x work hours), work per task, up to 20 custom columns, dependents, priority and resource filters.
+- **Display options** (per browser): colour themes incl. the Gantt Studio colours, row height, baseline / actual / progress
+  bars, late outline, dependency arrows, today line, weekend and holiday shading, bar text, week start and numbering,
+  date format, extra table columns, hourly scale, print / PDF.
 - **History:** every change is logged (who, what, when); deleted tasks and archived timelines stay in the database.
 - **One-click desktop panel** (`Milestone Panel.app` / `.bat`): start / stop / restart the server, open Milestone, manage
   accounts, change the admin password, port, trust the certificate, view the log, Indonesian / English. A browser version

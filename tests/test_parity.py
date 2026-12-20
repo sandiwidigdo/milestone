@@ -1,0 +1,53 @@
+"""Gantt Excel / Gantt Studio parity: project fields, resource cost, work and custom columns, JSON backup and restore."""
+import datetime as dt
+
+from milestone import plan
+from test_api import H, app, client  # noqa: F401  (fixture)
+
+
+def test_est_cost_rules():
+    tl = {"resources": [{"name": "Teknisi A", "rate": 10000}, {"name": "Teknisi B", "rate": 5000}], "workhours": {"start": "08:00", "end": "16:00"}}
+    assert plan.day_hours(tl) == 8
+    t = {"resource": "teknisi a, Teknisi B", "duration": 2, "fcost": 1000, "work": None, "milestone": False}
+    assert plan.est_cost(t, tl) == 1000 + 15000 * 16  # duration x 8 h
+    assert plan.est_cost({**t, "work": 3}, tl) == 1000 + 15000 * 3
+    assert plan.est_cost({**t, "milestone": True}, tl) == 1000
+    assert plan.est_cost({"fcost": 7}, None) == 7
+
+
+def test_clean_timeline_and_patch():
+    out = plan.clean_timeline({"lead": " Ana ", "budget": "1500", "resources": [{"name": "X", "rate": "2"}, {"name": "x"}, {"name": ""}],
+                               "custom_cols": ["PO", "PO", " "], "workhours": {"start": "7:30", "end": "16:00"}})
+    assert out == {"lead": "Ana", "budget": 1500.0, "resources": [{"name": "X", "rate": 2.0, "dept": ""}], "custom_cols": ["PO"],
+                   "workhours": {"start": "07:30", "end": "16:00"}}
+    for bad in ({"budget": -1}, {"custom_cols": [str(i) for i in range(21)]}, {"workhours": {"start": "10:00", "end": "09:00"}}, {"resources": [{"name": "a", "rate": -1}]}):
+        try:
+            plan.clean_timeline(bad)
+            raise AssertionError(bad)
+        except ValueError:
+            pass
+    assert plan.clean_patch({"work": "4.5", "custom": {"PO": " 12 ", "kosong": ""}}) == {"work": 4.5, "custom": {"PO": "12"}}
+
+
+def test_settings_backup_restore(app):  # noqa: F811
+    ana = client(app, "ana")
+    tid = ana.post("/api/timelines", json={"name": "Proyek X"}, headers=H).json()["id"]
+    r = ana.patch(f"/api/timelines/{tid}", json={"lead": "Ana", "budget": 100000, "custom_cols": ["PO"],
+                                                  "resources": [{"name": "Teknisi A", "rate": 1000}]}, headers=H)
+    assert r.status_code == 200
+    assert ana.patch(f"/api/timelines/{tid}", json={"budget": -5}, headers=H).status_code == 400
+    d0 = dt.date.today().isoformat()
+    a = ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "Task 1", "start": d0, "duration": 2, "resource": "Teknisi A",
+                                                                  "work": 10, "custom": {"PO": "PO-1"}, "fcost": 500}}, headers=H).json()
+    tl = ana.get(f"/api/timelines/{tid}").json()
+    t = next(x for x in tl["tasks"] if x["name"] == "Task 1")
+    assert tl["lead"] == "Ana" and tl["custom_cols"] == ["PO"] and t["work"] == 10 and t["custom"] == {"PO": "PO-1"} and a["ok"]
+    s = next(x for x in ana.get("/api/timelines").json()["timelines"] if x["id"] == tid)["summary"]
+    assert s["ecost"] == 500 + 1000 * 10 and s["budget"] == 100000 and s["lead"] == "Ana"
+    doc = ana.get(f"/api/timelines/{tid}/backup").json()
+    assert doc["kind"] == "labtech-project-backup" and doc["projects"][0]["tasks"][0]["custom"] == {"PO": "PO-1"}
+    new = ana.post("/api/import", json=doc, headers=H).json()["timelines"][0]
+    back = ana.get(f"/api/timelines/{new}").json()
+    t2 = next(x for x in back["tasks"] if x["name"] == "Task 1")
+    assert new != tid and back["lead"] == "Ana" and back["resources"][0]["rate"] == 1000 and t2["work"] == 10 and t2["custom"] == {"PO": "PO-1"}
+    assert len(ana.get("/api/backup").json()["projects"]) >= 2

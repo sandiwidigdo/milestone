@@ -1,0 +1,116 @@
+# Microsoft Planner feature inventory vs Milestone (U406)
+
+Observed on 21 Dec 2026 in the Planner web app (planner.cloud.microsoft) with the user's own sign-in. Method: the REA
+skill (`reverse-engineer-anything`) evidence rules. Each item was observed in the live UI by opening the page, menu or
+dropdown. Menus were opened on the duplicate plan only and closed without choosing anything; nothing was changed.
+The REA MCP tools were not connected (that needs `npx rea-agents setup`), so there is no Evidence ID. The UI was read
+through the accessibility tree and screenshots. Items behind a click that was not taken (for example Share > Share,
+Publish as a template, Create a portfolio, Settings > Notifications) are listed as **seen, not opened**.
+
+Status: ✅ in Milestone · 🟡 partly · ❌ missing · ➖ not applicable (needs Microsoft 365).
+
+## Shell and navigation
+
+| Planner | Milestone |
+|---|---|
+| Left navigation pane, collapsible | ✅ (U404) |
+| Create a plan · Create other items > Create a portfolio (seen, not opened) | ✅ Buat timeline · ❌ portfolio (group of timelines) |
+| My day, My tasks, My plans, Pinned list | ✅ (U404, U405) |
+| Top bar: App launcher, Feedback, Settings, Help, Account | 🟡 settings, account; no help or feedback |
+| Settings panel: License, Notifications, Themes (11 backgrounds + View all), Language and time zone, Password, Contact preferences | 🟡 language (U399), password, themes for the Gantt only; ❌ notification settings per user, time zone |
+| More (…): About Planner, Explore features, Feedback, Copy session ID, Refresh app | ❌ (about / help page) |
+
+## My day
+
+| Planner | Milestone |
+|---|---|
+| Greeting with date ("Good evening, wrap up and plan for tomorrow", n tasks planned for today) | ❌ |
+| Grid and Board views | 🟡 list only |
+| Tasks due today that are assigned to me appear; Add to My day from a task's menu; Add new task (personal) | 🟡 due / late / running are shown; ❌ Add to My day, personal tasks |
+| Filter by keyword | ❌ |
+
+## My tasks
+
+| Planner | Milestone |
+|---|---|
+| Grid and Board views | 🟡 list only |
+| Categories: Assigned to me, All, Private tasks, Flagged emails | 🟡 Assigned to me; ❌ private tasks; ➖ flagged emails (Outlook) |
+| Columns: complete checkbox, Task name, Source (plan) and more | ✅ (U405) |
+| Completed tasks struck through in the list | ✅ (U405) |
+| Filter by keyword, Available filters, Add new task | ❌ |
+
+## My plans
+
+| Planner | Milestone |
+|---|---|
+| Recent, Shared, Personal, Pinned, Recommended, search | ✅ (U404) |
+| Columns Name, Accessed by you, Privacy, Shared with | ✅ (U404) |
+
+## A plan
+
+| Planner | Milestone |
+|---|---|
+| Breadcrumb My plans > plan, Pin | ✅ pin; 🟡 breadcrumb |
+| Plan options: Plan details, Duplicate plan, Export as Excel, Delete this plan | ✅ duplicate, Excel export, archive; 🟡 details = settings |
+| Plan details: rename, Suggested backgrounds, Delete this plan | ✅ rename; ❌ background image |
+| Privacy badge (Private to you) | ✅ in My plans |
+| Share: Share, Copy link to plan, Publish as a template (seen, not opened) | ✅ share with members; ❌ copy link button, ❌ templates |
+| Views Grid, Board, Calendar, Charts | ✅ |
+| Filter by keyword | ✅ search |
+| Filters: Assignment, Labels, Priority, Bucket, Goals, Status, Start date, Due date, Finish date, Clear all | 🟡 status, priority, PIC; ❌ labels, bucket, goals, date ranges |
+| Group by: Assigned to, Bucket, Labels, Start date, Due date, Finish date, Priority, Status, Goal | 🟡 bucket, status, priority, PIC; ❌ labels, dates, goal |
+
+### Grid
+
+| Planner | Milestone |
+|---|---|
+| Columns: Task name, Assigned to, Start, Finish, Due, Bucket, Status, Priority, Labels, Goals, Quick look | ✅ most; ❌ Labels, Goals, Quick look (preview); "Due" = Milestone Finish / Deadline |
+| Add new task row at the bottom | 🟡 + Tugas button |
+| Edit in the cell | ✅ (U400) |
+
+### Board
+
+| Planner | Milestone |
+|---|---|
+| Columns per group with count, Add task per bucket, Add a new bucket | ✅ (U399) |
+| Card: complete circle, title, checklist items, n/m checklist, priority icon, due date (red when late), assignee, More options | ✅ |
+| Card notes preview ("Show in board view" in task notes) | ❌ |
+| Card menu: Add to My day, Label, Copy Options (copy task), Copy link to task, Move task (to another plan), Delete | 🟡 duplicate, delete; ❌ label, copy link, move to another timeline, add to My day |
+| Drag cards between columns | ✅ status / priority; 🟡 bucket |
+
+### Calendar
+
+| Planner | Milestone |
+|---|---|
+| Today, previous / next, month title, Week / Month toggle | 🟡 month only |
+| Multi-day bars, "+n more" per day | ✅ |
+| Unscheduled tasks side panel with Add task | ❌ |
+
+### Charts
+
+| Planner | Milestone |
+|---|---|
+| Status donut (tasks left), Priority bars, Bucket bars (paged), Members bars, each split by Not started / In progress / Late / Completed | ✅ (U394) |
+
+### Task details (dialog)
+
+| Planner | Milestone |
+|---|---|
+| Plan name, complete circle, title, "Created … by …" | 🟡 no created-by line (history has it) |
+| Add label, Assign to (people picker) | ❌ labels; 🟡 PIC text with member suggestions (U405) |
+| Tabs: Task details, Attachments | ❌ attachments |
+| Status, Priority, Start date, Due date, Bucket | ✅ |
+| Repeat: Does not repeat, Daily, Weekdays, Weekly, Monthly, Yearly, Custom | ❌ recurring tasks |
+| Checklist (add steps, mark done) | ✅ as subtasks |
+| Notes with rich text (bold, italic, underline, strike, lists, highlight, colour, size, quote, link, code) and "Show in board view" | 🟡 plain text |
+| Task chat with @mentions and reactions | ❌ comments |
+| Header: More (Add to My day, Copy Options, Copy link to task, Move task, Delete), open full screen, chat toggle, close | 🟡 duplicate, delete |
+
+## Biggest gaps (proposal, not built)
+
+1. Labels (with colours) on tasks: filter, group, card and grid column.
+2. Recurring tasks (Repeat) — Planner's own export showed 4 recurring series in the original plan (U397).
+3. Task comments (chat) with @mentions, plus attachments (links first; files would need storage).
+4. Filters and Group by for dates, bucket and labels; Calendar week view and the unscheduled panel.
+5. Copy link to task / plan, move a task to another timeline, Add to My day, personal (private) tasks.
+6. Goals, portfolio, templates, backgrounds, notification settings: lower priority.

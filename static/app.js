@@ -139,6 +139,8 @@ function paint(root) {
   root.querySelectorAll("[data-h]").forEach((e) => { e.style.height = e.dataset.h + "%"; });
   root.querySelectorAll("[data-bg]").forEach((e) => { e.style.background = e.dataset.bg; });
   root.querySelectorAll("[data-wpx]").forEach((e) => { e.style.width = e.dataset.wpx + "px"; });
+  root.querySelectorAll(".cbar").forEach((e) => { const c = +e.dataset.col, n = +e.dataset.span; e.style.left = `calc(${c} * 100% / 7 + 3px)`; e.style.width = `calc(${n} * 100% / 7 - 6px)`; e.style.top = `${26 + 23 * +e.dataset.lane}px`; });
+  root.querySelectorAll(".cw").forEach((e) => { e.querySelector(".cw-days").style.minHeight = `${Math.max(110, 52 + 23 * +e.dataset.lanes)}px`; });
 }
 function dashboard(tls) {
   const tot = {planned: 0, progress: 0, done: 0, late: 0}; tls.forEach((t) => { for (const k in tot) tot[k] += t.summary[k] || 0; });
@@ -478,10 +480,94 @@ function render() {
   const rsel = $("#res"), rv = rsel.value; rsel.innerHTML = `<option value="">Semua PIC / resource</option>` + [...names].sort().map((n) => `<option>${esc(n)}</option>`).join(""); rsel.value = names.has(rv) ? rv : "";
   if (S.critRev !== S.tl.rev) { S.critRev = S.tl.rev; loadCrit(); }
   kpis();
+  const mode = MODES[V.mode] ? V.mode : "gantt";
+  document.querySelectorAll("#modes [data-mode]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === mode)));
+  document.querySelectorAll(".gantt-only").forEach((e) => { e.hidden = mode !== "gantt"; }); $("#bgroup").hidden = mode !== "board";
+  $("#gantt").classList.toggle("alt", mode !== "gantt");
+  if (mode !== "gantt") { $("#gantt").innerHTML = MODES[mode](); paint($("#gantt")); peers(); return; }
   const g = $("#gantt"), sx = g.scrollLeft, sy = g.scrollTop;
   g.innerHTML = gantt(); paint(g); g.scrollLeft = sx; g.scrollTop = sy; if (S.sel) selectTask(S.sel); undoButtons();
   peers();
 }
+const tr = (x) => x;  // UI text is Indonesian; hook for a later translation
+// ---- Planner-style views (Microsoft Planner / Project for the web): Board, Calendar, Charts; Gantt is the Grid ----
+const ST_ORDER = ["planned", "progress", "late", "done"], ST_EN = {planned: "Belum mulai", progress: "Berjalan", late: "Terlambat", done: "Selesai"};
+const leaves = () => visible().filter((t) => !t.parent);
+const bucketOf = (t) => { let p = null; for (const x of S.tasks) { if (x.pos > t.pos) break; if (x.level === 0 && x.parent) p = x; } return t.level === 0 ? null : p; };
+const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+const people = (t) => (t.resource || "").split(/[,;]/).map((x) => x.trim()).filter(Boolean);
+const BGROUP = {
+  bucket: (t) => { const b = bucketOf(t); return b ? [b.id, `${b.wbs} ${b.name}`] : [0, tr("Tanpa tugas induk")]; },
+  state: (t) => [ST_ORDER.indexOf(stateOf(t)), tr(ST_EN[stateOf(t)])],
+  priority: (t) => [PRANK[t.priority] ?? 9, t.priority || tr("Tanpa prioritas")],
+  resource: (t) => { const p = people(t)[0]; return [p || "~", p || tr("Tanpa PIC")]; },
+};
+function card(t) {
+  const st = stateOf(t), w = warnOf(t), ps = people(t), b = bucketOf(t);
+  return `<article class="bcard st-${st}" draggable="${canEdit() && ["state", "priority"].includes(V.bgroup || "bucket")}" data-id="${t.id}" tabindex="0">
+    <div class="bc-top"><span class="bc-chk st-${st}" title="${esc(tr(ST_EN[st]))}" aria-label="${esc(tr(ST_EN[st]))}">${st === "done" ? "✓" : ""}</span>
+      <button type="button" class="link open bc-name" data-id="${t.id}">${t.milestone ? "◆ " : ""}${esc(t.name)}</button></div>
+    ${b && (V.bgroup || "bucket") !== "bucket" ? `<div class="small muted bc-sub">${esc(b.name)}</div>` : ""}
+    <div class="bc-meta">${t.priority && t.priority !== "NORMAL" ? `<span class="bc-prio p-${t.priority.toLowerCase()}" title="${esc(tr("Prioritas"))} ${esc(t.priority)}">${t.priority === "CRITICAL" ? "‼" : t.priority === "HIGH" ? "!" : "↓"}</span>` : ""}
+      <span class="bc-pct"><i data-wpx="${Math.round((t.pct || 0) * 0.6)}"></i></span><span class="small">${Math.round(t.pct || 0)}%</span>
+      ${w.length ? `<span class="warn" title="${esc(w.join("; "))}">⚠</span>` : ""}${t.notes ? `<span class="small muted" title="${esc(tr("Catatan"))}">✎</span>` : ""}</div>
+    <div class="bc-foot"><span class="bc-date${st === "late" ? " late" : ""}">${t.finish ? "📅 " + tglS(t.finish) : ""}</span>
+      <span class="bc-av">${ps.slice(0, 3).map((p) => `<span class="av" title="${esc(p)}">${esc(initials(p))}</span>`).join("")}${ps.length > 3 ? `<span class="av more">+${ps.length - 3}</span>` : ""}</span></div></article>`;
+}
+function board() {
+  const key = V.bgroup || "bucket", f = BGROUP[key], cols = new Map();
+  if (key === "state") ST_ORDER.forEach((k, i) => cols.set(i, {label: tr(ST_EN[k]), val: k, items: []}));
+  if (key === "priority") ["CRITICAL", "HIGH", "NORMAL", "LOW"].forEach((k, i) => cols.set(i, {label: k, val: k, items: []}));
+  leaves().forEach((t) => { const [k, label] = f(t); if (!cols.has(k)) cols.set(k, {label, val: k, items: []}); cols.get(k).items.push(t); });
+  const order = [...cols.entries()]; if (key === "resource") order.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  if (key === "bucket") order.sort((a, b) => (a[0] === 0) - (b[0] === 0));
+  if (!order.length) return `<p class="muted pad">${tr("Tidak ada tugas yang cocok dengan filter.")}</p>`;
+  return `<div class="board">${order.map(([, c]) => { const open = c.items.filter((t) => stateOf(t) !== "done"), done = c.items.filter((t) => stateOf(t) === "done");
+    return `<section class="bcol" data-val="${esc(String(c.val))}"><h3>${esc(c.label)} <span class="muted">(${c.items.length})</span></h3>
+      <div class="bcol-list">${(key === "state" ? c.items : open).map(card).join("")}</div>
+      ${key !== "state" && done.length ? `<details class="bdone"><summary>${tr("Tugas selesai")} <span class="muted">${done.length}</span></summary>${done.map(card).join("")}</details>` : ""}</section>`; }).join("")}</div>`;
+}
+function calendar() {
+  const ym = S.calMonth || (S.tl.today || "").slice(0, 7), [y, m] = ym.split("-").map(Number), first = new Date(Date.UTC(y, m - 1, 1));
+  const start = new Date(first); start.setUTCDate(1 - ((first.getUTCDay() + 6) % 7));  // weeks start Monday
+  const iso = (d) => d.toISOString().slice(0, 10), items = leaves().filter((t) => t.start && t.finish), hol = new Set(S.tl.calendar?.holidays || []);
+  let weeks = "";
+  for (let w = 0; w < 6; w++) {
+    const days = [...Array(7)].map((_, i) => { const d = new Date(start); d.setUTCDate(start.getUTCDate() + w * 7 + i); return iso(d); });
+    if (w && days[0].slice(0, 7) !== ym) break;
+    const lo = days[0], hi = days[6], lanes = [];
+    const bars = items.filter((t) => t.start <= hi && t.finish >= lo).sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0)).map((t) => {
+      const a = Math.max(0, days.indexOf(t.start < lo ? lo : t.start)), z = days.indexOf(t.finish > hi ? hi : t.finish);
+      let lane = lanes.findIndex((end) => end < a); if (lane < 0) { lane = lanes.length; lanes.push(-1); } lanes[lane] = z;
+      return {t, a, z, lane};
+    });
+    const MAX = 4, more = days.map((_, i) => bars.filter((b) => b.lane >= MAX && b.a <= i && b.z >= i).length);
+    weeks += `<div class="cw" data-lanes="${Math.min(lanes.length, MAX)}"><div class="cw-days">${days.map((d, i) => `<div class="cd${d.slice(0, 7) !== ym ? " out" : ""}${d === S.tl.today ? " now" : ""}${hol.has(d) ? " hol" : ""}"><span class="cdn">${+d.slice(8)}</span>${more[i] ? `<span class="small muted cmore">+${more[i]} ${tr("lagi")}</span>` : ""}</div>`).join("")}</div>
+      ${bars.filter((b) => b.lane < MAX).map(({t, a, z, lane}) => `<button type="button" class="link open cbar st-${stateOf(t)}${t.milestone ? " ms" : ""}" data-id="${t.id}" data-col="${a}" data-span="${z - a + 1}" data-lane="${lane}" title="${esc(t.name)} · ${tgl(t.start)} – ${tgl(t.finish)}">${t.milestone ? "◆ " : ""}${esc(t.name)}</button>`).join("")}</div>`;
+  }
+  const dn = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((d) => `<div>${tr(d)}</div>`).join("");
+  return `<div class="cal"><div class="cal-bar"><button type="button" class="ghost" data-cal="today">${tr("Hari ini")}</button><button type="button" class="ghost icon" data-cal="-1" aria-label="${tr("Bulan sebelumnya")}">‹</button><button type="button" class="ghost icon" data-cal="1" aria-label="${tr("Bulan berikutnya")}">›</button><strong>${BLN[m - 1]} ${y}</strong></div><div class="cal-head">${dn}</div>${weeks}</div>`;
+}
+function stacked(title, rows) {  // rows: [[label, {planned, progress, late, done}]]
+  const max = Math.max(1, ...rows.map(([, c]) => ST_ORDER.reduce((s, k) => s + c[k], 0))), H = 180, bw = 34, gap = 22, W = Math.max(320, rows.length * (bw + gap) + 50);
+  let g = ""; for (let i = 0; i <= 4; i++) { const v = Math.round(max * i / 4), yy = H - (H * v / max) + 10; g += `<line x1="36" x2="${W}" y1="${yy}" y2="${yy}" class="cg"/><text x="30" y="${yy + 4}" class="ct" text-anchor="end">${v}</text>`; }
+  rows.forEach(([label, c], i) => { let y0 = H + 10; const x = 46 + i * (bw + gap);
+    ST_ORDER.forEach((k) => { if (!c[k]) return; const h = H * c[k] / max; y0 -= h; g += `<rect x="${x}" y="${y0}" width="${bw}" height="${h}" class="cs st-${k}"><title>${esc(label)} · ${esc(tr(ST_EN[k]))}: ${c[k]}</title></rect>`; });
+    g += `<text x="${x + bw / 2}" y="${H + 26}" class="ct" text-anchor="middle"><title>${esc(label)}</title>${esc(label.length > 9 ? label.slice(0, 8) + "…" : label)}</text>`; });
+  return `<section class="chart"><h3>${esc(title)}</h3><div class="chart-scroll"><svg viewBox="0 0 ${W} ${H + 36}" width="${W}" height="${H + 36}" role="img" aria-label="${esc(title)}">${g}</svg></div></section>`;
+}
+function charts() {
+  const ts = leaves(), cnt = () => ({planned: 0, progress: 0, late: 0, done: 0}), tot = cnt(); ts.forEach((t) => tot[stateOf(t)]++);
+  const by = (f) => { const m = new Map(); ts.forEach((t) => [].concat(f(t)).forEach((k) => { if (!m.has(k)) m.set(k, cnt()); m.get(k)[stateOf(t)]++; })); return [...m.entries()]; };
+  const n = ts.length || 1, R = 70, C = 2 * Math.PI * R; let off = 0, ring = "";
+  ST_ORDER.forEach((k) => { const l = C * tot[k] / n; if (tot[k]) ring += `<circle r="${R}" cx="100" cy="100" class="cs st-${k}" fill="none" stroke-width="26" stroke-dasharray="${l} ${C - l}" stroke-dashoffset="${-off}" transform="rotate(-90 100 100)"><title>${esc(tr(ST_EN[k]))}: ${tot[k]}</title></circle>`; off += l; });
+  const left = ts.length - tot.done, legend = `<p class="clegend">${ST_ORDER.map((k) => `<span><i class="cs-k st-${k}"></i>${esc(tr(ST_EN[k]))} ${tot[k]}</span>`).join("")}</p>`;
+  const prio = by((t) => t.priority || "NORMAL").sort((a, b) => (PRANK[a[0]] ?? 9) - (PRANK[b[0]] ?? 9));
+  const bucket = by((t) => { const b = bucketOf(t); return b ? b.name : tr("Tanpa tugas induk"); }), pic = by((t) => (people(t).length ? people(t) : [tr("Belum ditugaskan")])).sort((a, b) => a[0].localeCompare(b[0]));
+  return `<div class="charts"><section class="chart"><h3>${tr("Status")}</h3><svg viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="${tr("Status")}">${ring}<text x="100" y="98" text-anchor="middle" class="cbig">${left}</text><text x="100" y="120" text-anchor="middle" class="ct">${tr("tugas tersisa")}</text></svg>${legend}</section>
+    ${stacked(tr("Prioritas"), prio)}${stacked(tr("Tugas induk (bucket)"), bucket)}${stacked(tr("PIC / anggota"), pic)}</div>`;
+}
+const MODES = {gantt: null, board, calendar, charts};
 function toToday() { const g = $("#gantt"); g.scrollLeft = Math.max(0, (S.todayX || 0) - (g.clientWidth - (S.leftW || 660)) / 3); }
 
 // ---- task form ------------------------------------------------------------------------------------------------------
@@ -678,6 +764,34 @@ $("#today").addEventListener("click", toToday);
 $("#expand").addEventListener("click", () => { S.fold.clear(); render(); });
 $("#collapse").addEventListener("click", () => { S.tasks.filter((t) => t.parent).forEach((t) => S.fold.add(t.id)); render(); });
 $("#gantt").addEventListener("click", gridClick);
+$("#modes").addEventListener("click", (e) => { const b = e.target.closest("[data-mode]"); if (!b) return; V.mode = b.dataset.mode; localStorage.setItem("ms-view", JSON.stringify(V)); render(); });
+$("#bgroup").value = V.bgroup || "bucket";
+$("#bgroup").addEventListener("change", () => { V.bgroup = $("#bgroup").value; localStorage.setItem("ms-view", JSON.stringify(V)); render(); });
+$("#gantt").addEventListener("click", (e) => {
+  const c = e.target.closest("[data-cal]"); if (c) { const k = c.dataset.cal, [y, m] = (S.calMonth || S.tl.today.slice(0, 7)).split("-").map(Number), d = new Date(Date.UTC(y, m - 1 + (+k || 0), 1));
+    S.calMonth = k === "today" ? null : d.toISOString().slice(0, 7); return render(); }
+  const card = e.target.closest(".bcard"); if (card && !e.target.closest("button")) openTask(+card.dataset.id);
+});
+$("#gantt").addEventListener("keydown", (e) => { const card = e.target.closest?.(".bcard"); if (card && e.key === "Enter") { e.stopPropagation(); openTask(+card.dataset.id); } });
+// Board drag and drop: move a card to another status or priority column (as in Planner)
+$("#gantt").addEventListener("dragstart", (e) => { const c = e.target.closest?.(".bcard"); if (c) { e.dataTransfer.setData("text/plain", c.dataset.id); c.classList.add("dragging"); } });
+$("#gantt").addEventListener("dragend", (e) => e.target.closest?.(".bcard")?.classList.remove("dragging"));
+$("#gantt").addEventListener("dragover", (e) => { const col = e.target.closest?.(".bcol"); if (col && ["state", "priority"].includes(V.bgroup)) { e.preventDefault(); col.classList.add("over"); } });
+$("#gantt").addEventListener("dragleave", (e) => e.target.closest?.(".bcol")?.classList.remove("over"));
+$("#gantt").addEventListener("drop", async (e) => {
+  const col = e.target.closest?.(".bcol"); if (!col) return; e.preventDefault(); col.classList.remove("over");
+  const t = S.tasks.find((x) => x.id === +e.dataTransfer.getData("text/plain")), v = col.dataset.val; if (!t || !canEdit()) return;
+  let fields = null;
+  if (V.bgroup === "priority" && t.priority !== v) fields = {priority: v};
+  if (V.bgroup === "state" && stateOf(t) !== v) {
+    if (v === "done") fields = {pct: 100, astart: t.astart || t.start, afinish: t.afinish || (S.tl.today < t.finish ? S.tl.today : t.finish)};
+    else if (v === "planned") fields = {pct: 0, astart: null, afinish: null};
+    else if (v === "progress") fields = {pct: (t.pct || 0) > 0 && t.pct < 100 ? t.pct : 10, astart: t.astart || t.start, afinish: null};
+    else return toast(tr("Status Terlambat mengikuti tanggal; ubah Finish atau %"), true);
+  }
+  if (!fields) return;
+  try { await api(`/api/timelines/${S.tl.id}/tasks/${t.id}`, {version: t.version, fields}, "PATCH"); await refresh(); } catch (err) { toast(err.message, true); if (err.status === 409) refresh(); }
+});
 // keyboard shortcuts as in MS Project (docs/GLOSSARY.md)
 document.addEventListener("keydown", async (e) => {
   if (!S.tl || $("#v-tl").hidden || document.querySelector("dialog[open]") || e.target.closest?.("input, textarea, select, [contenteditable]")) return;

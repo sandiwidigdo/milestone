@@ -57,7 +57,7 @@ Status: ✅ in Milestone · 🟡 partly · ❌ missing · ➖ not applicable (ne
 | Share: Share, Copy link to plan, Publish as a template (seen, not opened) | ✅ share with members; ❌ copy link button, ❌ templates |
 | Views Grid, Board, Calendar, Charts | ✅ |
 | Filter by keyword | ✅ search |
-| Filters: Assignment, Labels, Priority, Bucket, Goals, Status, Start date, Due date, Finish date, Clear all | 🟡 status, priority, PIC; ❌ labels, bucket, goals, date ranges |
+| Filters: Assignment, Labels, Priority, Bucket, Goals, Status, Start date, Due date, Finish date, Clear all | 🟡 status, priority, PIC, labels, bucket, due date (U409); ❌ goals, start/finish ranges, clear all |
 | Group by: Assigned to, Bucket, Labels, Start date, Due date, Finish date, Priority, Status, Goal | 🟡 bucket, status, priority, PIC, labels (U407); ❌ dates, goal |
 
 ### Grid
@@ -76,6 +76,7 @@ Status: ✅ in Milestone · 🟡 partly · ❌ missing · ➖ not applicable (ne
 | Card: complete circle, title, checklist items, n/m checklist, priority icon, due date (red when late), assignee, More options | ✅ |
 | Card notes preview ("Show in board view" in task notes) | ❌ |
 | Card menu: Add to My day, Label, Copy Options (copy task), Copy link to task, Move task (to another plan), Delete | 🟡 duplicate, delete; ❌ label, copy link, move to another timeline, add to My day |
+| Each bucket column scrolls on its own (missed in the U406 scan, reported by the owner) | ❌ |
 | Drag cards between columns | ✅ status / priority; 🟡 bucket |
 
 ### Calendar
@@ -98,12 +99,12 @@ Status: ✅ in Milestone · 🟡 partly · ❌ missing · ➖ not applicable (ne
 |---|---|
 | Plan name, complete circle, title, "Created … by …" | 🟡 no created-by line (history has it) |
 | Add label, Assign to (people picker) | ✅ labels (U407); 🟡 PIC text with member suggestions (U405) |
-| Tabs: Task details, Attachments | ❌ attachments |
+| Tabs: Task details, Attachments | 🟡 attachments as links (U409); ❌ file upload |
 | Status, Priority, Start date, Due date, Bucket | ✅ |
 | Repeat: Does not repeat, Daily, Weekdays, Weekly, Monthly, Yearly, Custom | ✅ all but Custom (U407) |
 | Checklist (add steps, mark done) | ✅ as subtasks |
 | Notes with rich text (bold, italic, underline, strike, lists, highlight, colour, size, quote, link, code) and "Show in board view" | 🟡 plain text |
-| Task chat with @mentions and reactions | ❌ comments |
+| Task chat with @mentions and reactions | 🟡 chat with @mention highlight (U409); ❌ reactions, mention notifications |
 | Header: More (Add to My day, Copy Options, Copy link to task, Move task, Delete), open full screen, chat toggle, close | 🟡 duplicate, delete |
 
 ## Biggest gaps (proposal, not built)
@@ -114,3 +115,7 @@ Status: ✅ in Milestone · 🟡 partly · ❌ missing · ➖ not applicable (ne
 4. Filters and Group by for dates, bucket and labels; Calendar week view and the unscheduled panel.
 5. Copy link to task / plan, move a task to another timeline, Add to My day, personal (private) tasks.
 6. Goals, portfolio, templates, backgrounds, notification settings: lower priority.
+
+## Scan limits (U409)
+
+The U406 scan read menus, dialogs and the accessibility tree. It did not test behaviour such as scrolling, drag and drop or keyboard use, so the owner found a gap it missed: each bucket column scrolls on its own. A rescan with the REA tools comes next, before more gaps are built.

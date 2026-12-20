@@ -230,3 +230,25 @@ def test_split_task(app):
     ana.post(f"/api/timelines/{tid}/tasks/{k}/split", json={"days": 0}, headers=H)
     t = {t["name"]: t for t in ana.get(f"/api/timelines/{tid}").json()["tasks"]}["Cor"]
     assert (t["finish"], t["duration"]) == ("2026-03-05", 4) and "_split" not in t["custom"] and "_gaps" not in t["custom"]
+
+
+def test_my_day_and_move_to_timeline(app):
+    ana = client(app, "ana")
+    a = ana.post("/api/timelines", json={"name": "Asal"}, headers=H).json()["id"]
+    b = ana.post("/api/timelines", json={"name": "Tujuan"}, headers=H).json()["id"]
+    p = ana.post(f"/api/timelines/{a}/tasks", json={"fields": {"name": "Induk", "start": "2026-03-02", "duration": 1}}, headers=H).json()["id"]
+    k = ana.post(f"/api/timelines/{a}/tasks", json={"after": p, "level": 1, "fields": {"name": "Anak", "start": "2026-03-02", "duration": 1}}, headers=H).json()["id"]
+    ana.post(f"/api/timelines/{a}/tasks/{p}/comments", json={"body": "ikut pindah"}, headers=H)
+    # My day: a task not assigned to me shows after "Add to My day", and goes away when removed
+    assert ana.post(f"/api/myday/{k}", headers=H).json()["ok"]
+    mine = lambda: [(t["name"], t["myday"], t["assigned"]) for t in ana.get("/api/mytasks").json()["tasks"] if t["timeline_id"] == a]
+    assert mine() == [("Anak", True, False)]
+    ana.delete(f"/api/myday/{k}", headers=H)
+    assert mine() == []
+    # move the parent with its child to another timeline
+    assert ana.post(f"/api/timelines/{a}/tasks/{p}/moveto", json={"timeline": a}, headers=H).status_code == 400
+    assert ana.post(f"/api/timelines/{a}/tasks/{p}/moveto", json={"timeline": b}, headers=H).json()["ok"]
+    assert ana.get(f"/api/timelines/{a}").json()["tasks"] == []
+    ts = ana.get(f"/api/timelines/{b}").json()["tasks"]
+    assert [(t["name"], t["level"]) for t in ts] == [("Induk", 0), ("Anak", 1)]
+    assert [c["body"] for c in ana.get(f"/api/timelines/{b}/tasks/{p}/comments").json()] == ["ikut pindah"]

@@ -439,17 +439,35 @@ def routes(app):
             keys = {str(x).strip().lower() for x in (me["username"], me["name"], me.get("email"), (me.get("email") or "").split("@")[0]) if x and str(x).strip()}
             q = ("select id, name from timelines where not archived" if u["is_admin"] else
                  "select t.id, t.name from timelines t join members m on m.timeline_id=t.id and m.user_id=%s where not archived")
+            mine = {r["task_id"] for r in c.execute("select task_id from myday where user_id=%s and day=%s", (u["id"], today())).fetchall()}
             out = []
             for tl in c.execute(q, () if u["is_admin"] else (u["id"],)).fetchall():
                 for t in load_tasks(c, tl["id"]):
                     names = {p.strip().lower() for p in (t.get("resource") or "").replace(";", ",").split(",") if p.strip()}
-                    if t.get("parent") or (t.get("custom") or {}).get("_inactive") or not names & keys:
+                    if t.get("parent") or (t.get("custom") or {}).get("_inactive") or not (names & keys or t["id"] in mine):
                         continue
                     out.append({"timeline_id": tl["id"], "timeline": tl["name"], "id": t["id"], "wbs": t["wbs"], "name": t["name"],
                                 "start": t["start"], "finish": t["finish"], "pct": t.get("pct"), "priority": t.get("priority") or "",
-                                "state": plan.task_state(t, today())})
+                                "state": plan.task_state(t, today()), "myday": t["id"] in mine, "assigned": bool(names & keys)})
         out.sort(key=lambda x: (x["state"] == "done", x["finish"] or "9999", x["timeline"]))
         return {"tasks": out, "today": today()}
+
+    @app.post("/api/myday/{task_id}", dependencies=[Depends(write_guard)])
+    def myday_add(task_id: int, u=Depends(current_user)):
+        """Planner "Add to My day": the task shows in My day for today only (My day starts empty every day)."""
+        with db.pool.connection() as c:
+            t = c.execute("select timeline_id from tasks where id=%s and not deleted", (task_id,)).fetchone()
+            if not t:
+                raise HTTPException(404, "Tugas tidak ditemukan")
+            need(c, t["timeline_id"], u, "viewer")
+            c.execute("insert into myday values (%s,%s,%s) on conflict (user_id, task_id) do update set day=excluded.day", (u["id"], task_id, today()))
+        return {"ok": True}
+
+    @app.delete("/api/myday/{task_id}", dependencies=[Depends(write_guard)])
+    def myday_remove(task_id: int, u=Depends(current_user)):
+        with db.pool.connection() as c:
+            c.execute("delete from myday where user_id=%s and task_id=%s", (u["id"], task_id))
+        return {"ok": True}
 
     @app.post("/api/timelines", dependencies=[Depends(write_guard)])
     async def new_timeline(request: Request, u=Depends(current_user)):
@@ -658,6 +676,39 @@ def routes(app):
                 except ValueError as e:
                     raise bad(e)
             return {"ok": mutate(c, tid, u, fn, "move", {"task": task_id, "op": kind})}
+
+    @app.post("/api/timelines/{tid}/tasks/{task_id}/moveto", dependencies=[Depends(write_guard)])
+    async def move_to_timeline(tid: int, task_id: int, request: Request, u=Depends(current_user)):
+        """Planner "Move task" to another plan: the task and its subtasks go to the end of the other timeline (editor on both).
+        Comments and links go with it; dependencies across the two timelines are dropped."""
+        try:
+            dest = int((await request.json()).get("timeline"))
+        except (TypeError, ValueError):
+            raise bad(ValueError("Timeline tujuan tidak valid"))
+        if dest == tid:
+            raise bad(ValueError("Pilih timeline lain"))
+        with db.pool.connection() as c:
+            need(c, tid, u, "editor")
+            need(c, dest, u, "editor")
+            moved = []
+
+            def take(ts, tl):
+                i = find(ts, task_id)
+                block = ts[i:plan.block_end(ts, i)]
+                moved.extend((t["id"], t["level"] - block[0]["level"]) for t in block)
+                del ts[i:plan.block_end(ts, i)]
+            mutate(c, tid, u, take, "moveto", {"task": task_id, "to": dest})
+            ids = [m[0] for m in moved]
+            c.execute("update tasks set timeline_id=%s, deleted=false, preds='[]', pos=1e9 + id where id = any(%s)", (dest, ids))
+            c.execute("update comments set timeline_id=%s where task_id = any(%s)", (dest, ids))
+            lv = dict(moved)
+
+            def put(ts, tl):
+                for t in ts:
+                    if t["id"] in lv:
+                        t["level"], t["preds"] = lv[t["id"]], []
+            mutate(c, dest, u, put, "movefrom", {"task": task_id, "from": tid})
+        return {"ok": True, "timeline": dest}
 
     @app.post("/api/timelines/{tid}/tasks/{task_id}/split", dependencies=[Depends(write_guard)])
     async def split_task(tid: int, task_id: int, request: Request, u=Depends(current_user)):

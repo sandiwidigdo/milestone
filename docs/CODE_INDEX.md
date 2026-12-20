@@ -46,7 +46,7 @@ milestone/config.py:45  def     secret_key — HMAC key for session cookies (dat
 milestone/config.py:52  def     read_token — Read-only token for the LabtechDashboard plugin (data/read_token.txt); empty = plugin API…
 ```
 
-### `milestone/db.py` — 72 lines
+### `milestone/db.py` — 74 lines
 
 PostgreSQL: connection pool and schema (created / upgraded on start).
 
@@ -71,9 +71,10 @@ milestone/db.py:46  table   timelines — + column planner_plan
 milestone/db.py:47  table   timelines — + column status_date
 milestone/db.py:48  table   tasks — + column custom
 milestone/db.py:49  table   comments — id, task_id, timeline_id, user_id, body, at
-milestone/db.py:53  table   mail_log — user_id, day
-milestone/db.py:59  def     open_pool
-milestone/db.py:68  def     close_pool
+milestone/db.py:53  table   myday — user_id, task_id, day
+milestone/db.py:55  table   mail_log — user_id, day
+milestone/db.py:61  def     open_pool
+milestone/db.py:70  def     close_pool
 ```
 
 ### `milestone/desktop.py` — 295 lines
@@ -127,7 +128,7 @@ milestone/mailer.py:130  def     digest
 milestone/mailer.py:157  def     run — Send today's digests once per person (mail_log guards against repeats and several workers…
 ```
 
-### `milestone/main.py` — 1108 lines
+### `milestone/main.py` — 1159 lines
 
 Milestone: shared project timelines that many accounts edit together.
 
@@ -198,90 +199,96 @@ milestone/main.py:420   route   GET /api/timelines
 milestone/main.py:421   def·    timelines
 milestone/main.py:433   route   GET /api/mytasks
 milestone/main.py:434   def·    my_tasks — Planner "My tasks" > Assigned to me: tasks (completed ones too) whose PIC names this user…
-milestone/main.py:454   route   POST /api/timelines
-milestone/main.py:455   def·    new_timeline
-milestone/main.py:466   route   GET /api/timelines/{tid}
-milestone/main.py:467   def·    timeline
-milestone/main.py:477   route   GET /api/timelines/{tid}/critical
-milestone/main.py:478   def·    critical — Total slack and critical flag per task (computed, not stored), like MS Project's critical…
-milestone/main.py:486   route   POST /api/timelines/{tid}/baseline
-milestone/main.py:487   def·    set_baseline — Set Baseline (MS Project): copy Start, Finish and estimated cost into the baseline of all…
-milestone/main.py:506   route   GET /api/timelines/{tid}/changes
-milestone/main.py:507   def·    changes
-milestone/main.py:514   route   PATCH /api/timelines/{tid}
-milestone/main.py:515   def·    edit_timeline
-milestone/main.py:540   route   POST /api/timelines/{tid}/archive
-milestone/main.py:541   def·    archive
-milestone/main.py:550   route   PUT /api/timelines/{tid}/members
-milestone/main.py:551   def·    share
-milestone/main.py:567   route   DELETE /api/timelines/{tid}/members/{uid}
-milestone/main.py:568   def·    unshare
-milestone/main.py:579   route   POST /api/timelines/{tid}/tasks
-milestone/main.py:580   def·    add_task
-milestone/main.py:611   route   PATCH /api/timelines/{tid}/tasks/{task_id}
-milestone/main.py:612   def·    edit_task
-milestone/main.py:649   route   POST /api/timelines/{tid}/tasks/{task_id}/move
-milestone/main.py:650   def·    move_task
-milestone/main.py:662   route   POST /api/timelines/{tid}/tasks/{task_id}/split
-milestone/main.py:663   def·    split_task — MS Project Split Task: pause the task for `days` working days after `after` working days …
-milestone/main.py:695   route   POST /api/timelines/{tid}/level
-milestone/main.py:696   def·    level_resources — MS Project Level Resource (op 'level') / Clear Leveling (op 'clear').
-milestone/main.py:711   route   GET /api/timelines/{tid}/overallocated
-milestone/main.py:712   def·    overallocated — {task id: [resource names]} of leaf tasks whose resources are booked twice on a working d…
-milestone/main.py:722   route   POST /api/timelines/{tid}/tasks/{task_id}/recur
-milestone/main.py:723   def·    recur_task — MS Project Recurring Task: the task becomes a summary with `count` occurrences (same repe…
-milestone/main.py:750   route   POST /api/timelines/{tid}/tasks/{task_id}/duplicate
-milestone/main.py:751   def·    duplicate
-milestone/main.py:769   route   DELETE /api/timelines/{tid}/tasks/{task_id}
-milestone/main.py:770   def·    delete_task — Marks the task and its subtasks deleted (kept in the database, listed in the audit).
-milestone/main.py:784   route   GET /api/timelines/{tid}/tasks/{task_id}/comments
-milestone/main.py:785   def·    comments
-milestone/main.py:791   route   POST /api/timelines/{tid}/tasks/{task_id}/comments
-milestone/main.py:792   def·    add_comment
-milestone/main.py:805   route   DELETE /api/timelines/{tid}/tasks/{task_id}/comments/{cid}
-milestone/main.py:806   def·    del_comment
-milestone/main.py:814   route   GET /api/timelines/{tid}/audit
-milestone/main.py:815   def·    audit
-milestone/main.py:821   def·    backup_doc — Backup in the LabtechDashboard Project Monitoring format (kind labtech-project-backup), p…
-milestone/main.py:835   route   POST /api/timelines/{tid}/copy
-milestone/main.py:836   def·    copy_timeline — Duplicate a project (Gantt Excel: Duplicate Project): a new timeline owned by the caller,…
-milestone/main.py:844   route   GET /api/timelines/{tid}/msproject
-milestone/main.py:845   def·    msproject_export — Microsoft Project XML (MSPDI): open it in MS Project with File > Open.
-milestone/main.py:855   route   POST /api/import/msproject
-milestone/main.py:856   def·    msproject_import — Import a Microsoft Project XML file (MS Project: File > Save As > XML) as a new timeline.
-milestone/main.py:864   route   GET /api/timelines/{tid}/planner
-milestone/main.py:865   def·    planner_export — Excel in Microsoft Planner's export layout (bucket = top-level summary task, checklist = …
-milestone/main.py:875   route   POST /api/import/planner
-milestone/main.py:876   def·    planner_import — Import a Microsoft Planner Excel export (Plan options > Export as Excel) as a new timelin…
-milestone/main.py:885   route   GET /api/settings/planner
-milestone/main.py:886   def·    planner_settings
-milestone/main.py:891   route   POST /api/settings/planner/start
-milestone/main.py:892   def·    planner_connect
-milestone/main.py:902   route   POST /api/settings/planner/poll
-milestone/main.py:903   def·    planner_poll
-milestone/main.py:910   route   POST /api/settings/planner/disconnect
-milestone/main.py:911   def·    planner_disconnect
-milestone/main.py:916   def·    planner_graph
-milestone/main.py:921   route   POST /api/import/planner-graph
-milestone/main.py:922   def·    planner_graph_import — New timeline from a Planner plan, read live through Microsoft Graph (keeps the link for l…
-milestone/main.py:931   def·    planner_pid
-milestone/main.py:937   route   POST /api/timelines/{tid}/planner/pull
-milestone/main.py:938   def·    planner_pull — Bring Planner changes into this timeline: changed fields, new buckets/tasks/checklist ite…
-milestone/main.py:965   route   POST /api/timelines/{tid}/planner/push
-milestone/main.py:966   def·    planner_push — Write this timeline into the Planner plan (creates buckets, tasks, checklist items; updat…
-milestone/main.py:985   route   GET /api/backup
-milestone/main.py:986   def·    backup_all — JSON backup of every timeline the user can see (restore with Impor backup: each becomes a…
-milestone/main.py:993   route   GET /api/timelines/{tid}/backup
-milestone/main.py:994   def·    backup_one
-milestone/main.py:999   route   POST /api/import
-milestone/main.py:1000  def·    import_backup — Import a LabtechDashboard Project Monitoring backup (kind labtech-project-backup); each p…
-milestone/main.py:1004  def·    import_doc
-milestone/main.py:1051  route   GET /api/plugin/summary
-milestone/main.py:1052  def·    plugin_summary
-milestone/main.py:1064  route   WEBSOCKET /ws/{tid}
-milestone/main.py:1065  def·    ws
-milestone/main.py:1096  def     _keep_owner
-milestone/main.py:1104  def     get_app
+milestone/main.py:455   route   POST /api/myday/{task_id}
+milestone/main.py:456   def·    myday_add — Planner "Add to My day": the task shows in My day for today only (My day starts empty eve…
+milestone/main.py:466   route   DELETE /api/myday/{task_id}
+milestone/main.py:467   def·    myday_remove
+milestone/main.py:472   route   POST /api/timelines
+milestone/main.py:473   def·    new_timeline
+milestone/main.py:484   route   GET /api/timelines/{tid}
+milestone/main.py:485   def·    timeline
+milestone/main.py:495   route   GET /api/timelines/{tid}/critical
+milestone/main.py:496   def·    critical — Total slack and critical flag per task (computed, not stored), like MS Project's critical…
+milestone/main.py:504   route   POST /api/timelines/{tid}/baseline
+milestone/main.py:505   def·    set_baseline — Set Baseline (MS Project): copy Start, Finish and estimated cost into the baseline of all…
+milestone/main.py:524   route   GET /api/timelines/{tid}/changes
+milestone/main.py:525   def·    changes
+milestone/main.py:532   route   PATCH /api/timelines/{tid}
+milestone/main.py:533   def·    edit_timeline
+milestone/main.py:558   route   POST /api/timelines/{tid}/archive
+milestone/main.py:559   def·    archive
+milestone/main.py:568   route   PUT /api/timelines/{tid}/members
+milestone/main.py:569   def·    share
+milestone/main.py:585   route   DELETE /api/timelines/{tid}/members/{uid}
+milestone/main.py:586   def·    unshare
+milestone/main.py:597   route   POST /api/timelines/{tid}/tasks
+milestone/main.py:598   def·    add_task
+milestone/main.py:629   route   PATCH /api/timelines/{tid}/tasks/{task_id}
+milestone/main.py:630   def·    edit_task
+milestone/main.py:667   route   POST /api/timelines/{tid}/tasks/{task_id}/move
+milestone/main.py:668   def·    move_task
+milestone/main.py:680   route   POST /api/timelines/{tid}/tasks/{task_id}/moveto
+milestone/main.py:681   def·    move_to_timeline — Planner "Move task" to another plan: the task and its subtasks go to the end of the other…
+milestone/main.py:713   route   POST /api/timelines/{tid}/tasks/{task_id}/split
+milestone/main.py:714   def·    split_task — MS Project Split Task: pause the task for `days` working days after `after` working days …
+milestone/main.py:746   route   POST /api/timelines/{tid}/level
+milestone/main.py:747   def·    level_resources — MS Project Level Resource (op 'level') / Clear Leveling (op 'clear').
+milestone/main.py:762   route   GET /api/timelines/{tid}/overallocated
+milestone/main.py:763   def·    overallocated — {task id: [resource names]} of leaf tasks whose resources are booked twice on a working d…
+milestone/main.py:773   route   POST /api/timelines/{tid}/tasks/{task_id}/recur
+milestone/main.py:774   def·    recur_task — MS Project Recurring Task: the task becomes a summary with `count` occurrences (same repe…
+milestone/main.py:801   route   POST /api/timelines/{tid}/tasks/{task_id}/duplicate
+milestone/main.py:802   def·    duplicate
+milestone/main.py:820   route   DELETE /api/timelines/{tid}/tasks/{task_id}
+milestone/main.py:821   def·    delete_task — Marks the task and its subtasks deleted (kept in the database, listed in the audit).
+milestone/main.py:835   route   GET /api/timelines/{tid}/tasks/{task_id}/comments
+milestone/main.py:836   def·    comments
+milestone/main.py:842   route   POST /api/timelines/{tid}/tasks/{task_id}/comments
+milestone/main.py:843   def·    add_comment
+milestone/main.py:856   route   DELETE /api/timelines/{tid}/tasks/{task_id}/comments/{cid}
+milestone/main.py:857   def·    del_comment
+milestone/main.py:865   route   GET /api/timelines/{tid}/audit
+milestone/main.py:866   def·    audit
+milestone/main.py:872   def·    backup_doc — Backup in the LabtechDashboard Project Monitoring format (kind labtech-project-backup), p…
+milestone/main.py:886   route   POST /api/timelines/{tid}/copy
+milestone/main.py:887   def·    copy_timeline — Duplicate a project (Gantt Excel: Duplicate Project): a new timeline owned by the caller,…
+milestone/main.py:895   route   GET /api/timelines/{tid}/msproject
+milestone/main.py:896   def·    msproject_export — Microsoft Project XML (MSPDI): open it in MS Project with File > Open.
+milestone/main.py:906   route   POST /api/import/msproject
+milestone/main.py:907   def·    msproject_import — Import a Microsoft Project XML file (MS Project: File > Save As > XML) as a new timeline.
+milestone/main.py:915   route   GET /api/timelines/{tid}/planner
+milestone/main.py:916   def·    planner_export — Excel in Microsoft Planner's export layout (bucket = top-level summary task, checklist = …
+milestone/main.py:926   route   POST /api/import/planner
+milestone/main.py:927   def·    planner_import — Import a Microsoft Planner Excel export (Plan options > Export as Excel) as a new timelin…
+milestone/main.py:936   route   GET /api/settings/planner
+milestone/main.py:937   def·    planner_settings
+milestone/main.py:942   route   POST /api/settings/planner/start
+milestone/main.py:943   def·    planner_connect
+milestone/main.py:953   route   POST /api/settings/planner/poll
+milestone/main.py:954   def·    planner_poll
+milestone/main.py:961   route   POST /api/settings/planner/disconnect
+milestone/main.py:962   def·    planner_disconnect
+milestone/main.py:967   def·    planner_graph
+milestone/main.py:972   route   POST /api/import/planner-graph
+milestone/main.py:973   def·    planner_graph_import — New timeline from a Planner plan, read live through Microsoft Graph (keeps the link for l…
+milestone/main.py:982   def·    planner_pid
+milestone/main.py:988   route   POST /api/timelines/{tid}/planner/pull
+milestone/main.py:989   def·    planner_pull — Bring Planner changes into this timeline: changed fields, new buckets/tasks/checklist ite…
+milestone/main.py:1016  route   POST /api/timelines/{tid}/planner/push
+milestone/main.py:1017  def·    planner_push — Write this timeline into the Planner plan (creates buckets, tasks, checklist items; updat…
+milestone/main.py:1036  route   GET /api/backup
+milestone/main.py:1037  def·    backup_all — JSON backup of every timeline the user can see (restore with Impor backup: each becomes a…
+milestone/main.py:1044  route   GET /api/timelines/{tid}/backup
+milestone/main.py:1045  def·    backup_one
+milestone/main.py:1050  route   POST /api/import
+milestone/main.py:1051  def·    import_backup — Import a LabtechDashboard Project Monitoring backup (kind labtech-project-backup); each p…
+milestone/main.py:1055  def·    import_doc
+milestone/main.py:1102  route   GET /api/plugin/summary
+milestone/main.py:1103  def·    plugin_summary
+milestone/main.py:1115  route   WEBSOCKET /ws/{tid}
+milestone/main.py:1116  def·    ws
+milestone/main.py:1147  def     _keep_owner
+milestone/main.py:1155  def     get_app
 ```
 
 ### `milestone/msproject.py` — 283 lines
@@ -448,7 +455,7 @@ milestone/schedule.py:251  def     slack — Total slack (working days) and crit
 
 ## 2. Web front-end
 
-### `static/app.js` — 1503 lines
+### `static/app.js` — 1523 lines
 
 Milestone browser app: timelines shared by many accounts, edited together.
 
@@ -485,127 +492,128 @@ static/app.js:160   fn      planInit
 static/app.js:161   fn      sideShow
 static/app.js:167   fn      sidePins
 static/app.js:174   fn      openMy
-static/app.js:180   fn      row
-static/app.js:188   fn      col
-static/app.js:190   fn      paint
-static/app.js:198   fn      dashboard
-static/app.js:216   fn      openTimeline
-static/app.js:224   fn      applyChanges
-static/app.js:232   fn      refresh
-static/app.js:239   fn      openWs
-static/app.js:256   fn      closeWs
-static/app.js:257   fn      sendFocus
-static/app.js:261   fn      peers
-static/app.js:269   fn      busyBy
-static/app.js:271   fn      stateOf
-static/app.js:281   fn      SD
-static/app.js:283   fn      warnOf
-static/app.js:292   fn      critOf
-static/app.js:293   fn      loadCrit
-static/app.js:294   fn      wdiff
-static/app.js:302   fn      arrange
-static/app.js:319   fn      selectTask
-static/app.js:324   fn      dueOf
-static/app.js:332   fn      visible
-static/app.js:334   fn      hasRes
-static/app.js:336   fn      hit
-static/app.js:346   fn      kpis
-static/app.js:352   fn      sum
-static/app.js:355   fn      k
-static/app.js:368   fn      wkStart
-static/app.js:369   fn      wkNo
-static/app.js:370   fn      Qr
-static/app.js:371   fn      header
-static/app.js:392   fn      body
-static/app.js:450   fn      costOn
-static/app.js:467   fn      colDef
-static/app.js:471   fn      xcols
-static/app.js:472   fn      succOf
-static/app.js:475   fn      split
-static/app.js:477   fn      leftW
-static/app.js:478   fn      sortMark
-static/app.js:479   fn      left
-static/app.js:489   fn      cell
-static/app.js:502   fn      rowMenu
-static/app.js:513   fn      rowMenuClick
-static/app.js:518   fn      T
-static/app.js:533   fn      gantt
-static/app.js:539   fn      x
-static/app.js:550   fn      cellKind
-static/app.js:556   fn      cellRaw
-static/app.js:562   fn      cellFields
-static/app.js:578   fn      cellEdit
-static/app.js:588   fn      finish
-static/app.js:613   fn      render
-static/app.js:637   fn      tr
-static/app.js:642   fn      isBucket
-static/app.js:643   fn      leaves
-static/app.js:644   fn      checklist
-static/app.js:645   fn      bucketOf
-static/app.js:646   fn      initials
-static/app.js:647   fn      people
-static/app.js:655   fn      labels
-static/app.js:656   fn      labelHue
-static/app.js:657   fn      card
-static/app.js:672   fn      board
-static/app.js:690   fn      occurrences
-static/app.js:692   fn      p
-static/app.js:693   fn      step
-static/app.js:701   fn      calendar
-static/app.js:735   fn      lo0
-static/app.js:736   fn      stacked
-static/app.js:744   fn      charts
-static/app.js:746   fn      by
-static/app.js:757   fn      network
-static/app.js:780   fn      toToday
-static/app.js:784   fn      openTask
-static/app.js:814   fn      predList
-static/app.js:821   fn      smSync
-static/app.js:827   fn      linksOf
-static/app.js:828   fn      linkList
-static/app.js:834   fn      chatLoad
-static/app.js:837   fn      mention
-static/app.js:841   fn      tiTab
-static/app.js:846   fn      formFields
-static/app.js:865   fn      saveTask
-static/app.js:878   fn      closeTask
-static/app.js:879   fn      taskAction
-static/app.js:888   fn      gridClick
-static/app.js:906   fn      gridChange
-static/app.js:915   fn      shareTable
-static/app.js:918   fn      share
-static/app.js:922   fn      setTab
-static/app.js:927   fn      openSettings
-static/app.js:940   fn      saveSettings
-static/app.js:952   fn      colsTable
-static/app.js:960   fn      colsSave
-static/app.js:964   fn      projTable
-static/app.js:969   fn      openAudit
-static/app.js:975   fn      openUsers
-static/app.js:1016  fn      picList
-static/app.js:1068  fn      boardRename
-static/app.js:1079  fn      bucketMenu
-static/app.js:1086  fn      close
-static/app.js:1087  fn      out
-static/app.js:1167  fn      isoOf
-static/app.js:1168  fn      zoneOf
-static/app.js:1190  fn      nameEdit
-static/app.js:1282  fn      download
-static/app.js:1285  fn      fileName
-static/app.js:1286  fn      backup
-static/app.js:1289  fn      exportCsv
-static/app.js:1299  fn      importFile
-static/app.js:1311  fn      plState
-static/app.js:1317  fn      plRun
-static/app.js:1328  fn      poll
-static/app.js:1351  fn      viewForm
-static/app.js:1359  fn      viewSave
-static/app.js:1376  fn      menuSet
-static/app.js:1403  fn      mailForm
-static/app.js:1408  fn      mailAuthUI
-static/app.js:1428  fn      poll
-static/app.js:1458  fn      presetOf
-static/app.js:1476  fn      mailMsg
+static/app.js:178   fn      list
+static/app.js:183   fn      row
+static/app.js:195   fn      col
+static/app.js:197   fn      paint
+static/app.js:205   fn      dashboard
+static/app.js:223   fn      openTimeline
+static/app.js:231   fn      applyChanges
+static/app.js:239   fn      refresh
+static/app.js:246   fn      openWs
+static/app.js:263   fn      closeWs
+static/app.js:264   fn      sendFocus
+static/app.js:268   fn      peers
+static/app.js:276   fn      busyBy
+static/app.js:278   fn      stateOf
+static/app.js:288   fn      SD
+static/app.js:290   fn      warnOf
+static/app.js:299   fn      critOf
+static/app.js:300   fn      loadCrit
+static/app.js:301   fn      wdiff
+static/app.js:309   fn      arrange
+static/app.js:326   fn      selectTask
+static/app.js:331   fn      dueOf
+static/app.js:339   fn      visible
+static/app.js:341   fn      hasRes
+static/app.js:343   fn      hit
+static/app.js:353   fn      kpis
+static/app.js:359   fn      sum
+static/app.js:362   fn      k
+static/app.js:375   fn      wkStart
+static/app.js:376   fn      wkNo
+static/app.js:377   fn      Qr
+static/app.js:378   fn      header
+static/app.js:399   fn      body
+static/app.js:457   fn      costOn
+static/app.js:474   fn      colDef
+static/app.js:478   fn      xcols
+static/app.js:479   fn      succOf
+static/app.js:482   fn      split
+static/app.js:484   fn      leftW
+static/app.js:485   fn      sortMark
+static/app.js:486   fn      left
+static/app.js:496   fn      cell
+static/app.js:509   fn      rowMenu
+static/app.js:520   fn      rowMenuClick
+static/app.js:525   fn      T
+static/app.js:540   fn      gantt
+static/app.js:546   fn      x
+static/app.js:557   fn      cellKind
+static/app.js:563   fn      cellRaw
+static/app.js:569   fn      cellFields
+static/app.js:585   fn      cellEdit
+static/app.js:595   fn      finish
+static/app.js:620   fn      render
+static/app.js:644   fn      tr
+static/app.js:649   fn      isBucket
+static/app.js:650   fn      leaves
+static/app.js:651   fn      checklist
+static/app.js:652   fn      bucketOf
+static/app.js:653   fn      initials
+static/app.js:654   fn      people
+static/app.js:664   fn      labels
+static/app.js:665   fn      labelHue
+static/app.js:666   fn      card
+static/app.js:681   fn      board
+static/app.js:700   fn      occurrences
+static/app.js:702   fn      p
+static/app.js:703   fn      step
+static/app.js:711   fn      calendar
+static/app.js:745   fn      lo0
+static/app.js:746   fn      stacked
+static/app.js:754   fn      charts
+static/app.js:756   fn      by
+static/app.js:767   fn      network
+static/app.js:790   fn      toToday
+static/app.js:794   fn      openTask
+static/app.js:824   fn      predList
+static/app.js:831   fn      smSync
+static/app.js:837   fn      linksOf
+static/app.js:838   fn      linkList
+static/app.js:844   fn      chatLoad
+static/app.js:847   fn      mention
+static/app.js:851   fn      tiTab
+static/app.js:856   fn      formFields
+static/app.js:875   fn      saveTask
+static/app.js:888   fn      closeTask
+static/app.js:889   fn      taskAction
+static/app.js:898   fn      gridClick
+static/app.js:916   fn      gridChange
+static/app.js:925   fn      shareTable
+static/app.js:928   fn      share
+static/app.js:932   fn      setTab
+static/app.js:937   fn      openSettings
+static/app.js:950   fn      saveSettings
+static/app.js:962   fn      colsTable
+static/app.js:970   fn      colsSave
+static/app.js:974   fn      projTable
+static/app.js:979   fn      openAudit
+static/app.js:985   fn      openUsers
+static/app.js:1026  fn      picList
+static/app.js:1078  fn      boardRename
+static/app.js:1089  fn      bucketMenu
+static/app.js:1096  fn      close
+static/app.js:1097  fn      out
+static/app.js:1177  fn      isoOf
+static/app.js:1178  fn      zoneOf
+static/app.js:1200  fn      nameEdit
+static/app.js:1302  fn      download
+static/app.js:1305  fn      fileName
+static/app.js:1306  fn      backup
+static/app.js:1309  fn      exportCsv
+static/app.js:1319  fn      importFile
+static/app.js:1331  fn      plState
+static/app.js:1337  fn      plRun
+static/app.js:1348  fn      poll
+static/app.js:1371  fn      viewForm
+static/app.js:1379  fn      viewSave
+static/app.js:1396  fn      menuSet
+static/app.js:1423  fn      mailForm
+static/app.js:1428  fn      mailAuthUI
+static/app.js:1448  fn      poll
+static/app.js:1478  fn      presetOf
+static/app.js:1496  fn      mailMsg
 ```
 
 ### `static/i18n.js` — 141 lines
@@ -618,7 +626,7 @@ static/i18n.js:121  fn      trUI
 static/i18n.js:124  fn      translateDom
 ```
 
-### `static/index.html` — 484 lines
+### `static/index.html` — 488 lines
 
 Milestone
 
@@ -634,23 +642,23 @@ static/index.html:104  heading Estimasi vs Aktual Biaya per Proyek
 static/index.html:106  heading Ringkasan Lintas Proyek
 static/index.html:110  id      section#v-tl
 static/index.html:113  heading
-static/index.html:163  id      section#v-users
-static/index.html:164  heading Akun
-static/index.html:165  id      form#u-form
-static/index.html:177  id      section#v-my
-static/index.html:178  heading Tugas saya
-static/index.html:185  id      dialog#d-task
-static/index.html:187  heading Informasi Tugas
-static/index.html:288  id      dialog#d-share
-static/index.html:290  heading Bagikan timeline
-static/index.html:303  id      dialog#d-set
-static/index.html:305  heading Pengaturan
-static/index.html:403  id      dialog#d-mail
-static/index.html:405  heading Pengaturan email pengingat
-static/index.html:435  id      dialog#d-io
-static/index.html:437  heading Ekspor &amp; Impor Data
-static/index.html:473  id      dialog#d-audit
-static/index.html:474  heading Riwayat perubahan
+static/index.html:164  id      section#v-users
+static/index.html:165  heading Akun
+static/index.html:166  id      form#u-form
+static/index.html:178  id      section#v-my
+static/index.html:179  heading Tugas saya
+static/index.html:187  id      dialog#d-task
+static/index.html:189  heading Informasi Tugas
+static/index.html:292  id      dialog#d-share
+static/index.html:294  heading Bagikan timeline
+static/index.html:307  id      dialog#d-set
+static/index.html:309  heading Pengaturan
+static/index.html:407  id      dialog#d-mail
+static/index.html:409  heading Pengaturan email pengingat
+static/index.html:439  id      dialog#d-io
+static/index.html:441  heading Ekspor &amp; Impor Data
+static/index.html:477  id      dialog#d-audit
+static/index.html:478  heading Riwayat perubahan
 ```
 
 ## 3. Tools
@@ -714,7 +722,7 @@ tests/test_alap_inactive.py:26  def     test_inactive_predecessor_ignored_and_no
 tests/test_alap_inactive.py:36  def     test_summary_leaves_out_inactive
 ```
 
-### `tests/test_api.py` — 232 lines
+### `tests/test_api.py` — 254 lines
 
 API tests against the milestone_test database (dropped and rebuilt per test module).
 
@@ -733,6 +741,7 @@ tests/test_api.py:161  def     test_recurring_task_ms_project_and_custom_repeat
 tests/test_api.py:177  def     test_task_chat_and_links
 tests/test_api.py:193  def     test_resource_calendar_and_leveling
 tests/test_api.py:217  def     test_split_task
+tests/test_api.py:235  def     test_my_day_and_move_to_timeline
 ```
 
 ### `tests/test_labels_repeat.py` — 20 lines

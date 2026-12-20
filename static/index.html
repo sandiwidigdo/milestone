@@ -198,6 +198,7 @@
         <label>Prioritas <select id="t-priority"></select></label>
         <label>Label <input id="t-labels" placeholder="mis. QC, Vendor" maxlength="200"></label>
         <label>Ulangi <select id="t-repeat"><option value="">Tidak berulang</option><option value="daily">Harian</option><option value="weekdays">Hari kerja</option><option value="weekly">Mingguan</option><option value="monthly">Bulanan</option><option value="yearly">Tahunan</option></select></label>
+        <label>Setiap <input id="t-repeatn" type="number" min="1" max="999" value="1" class="num-s"> <span class="small muted">(kustom)</span></label>
         <fieldset class="ti-sm"><legend>Mode penjadwalan</legend>
           <label class="inline"><input type="radio" name="t-sm" id="t-sm-man" value="man"> Dijadwalkan manual</label>
           <label class="inline"><input type="radio" name="t-sm" id="t-sm-auto" value="auto"> Dijadwalkan otomatis</label>
@@ -271,6 +272,7 @@
     <div class="bar">
       <button type="button" class="ghost" id="t-link">Salin tautan</button>
       <button type="button" class="ghost" id="t-dup">Duplikasi</button>
+      <button type="button" class="ghost" id="t-recur" title="MS Project: Recurring Task">Buat kejadian berulang…</button>
       <button type="button" class="ghost danger" id="t-del">Hapus</button>
       <span class="sp"></span>
       <button type="button" id="t-save">OK</button>

@@ -37,24 +37,49 @@ def _add_months(d, n):
     return d.replace(year=y, month=m, day=min(d.day, calendar.monthrange(y, m)[1]))
 
 
+def parse_repeat(rule):
+    """'weekly' or 'weekly:2' (every 2 weeks; Planner Repeat > Custom) -> (unit, interval); None when invalid."""
+    unit, _, n = (rule or "").partition(":")
+    if unit not in REPEATS:
+        return None
+    try:
+        n = int(n or 1)
+    except ValueError:
+        return None
+    return (unit, n) if 1 <= n <= 999 else None
+
+
+def step_date(f, unit, n=1):
+    """One repeat step from date f. Shared by Planner Repeat and MS Project Recurring task."""
+    if unit == "daily":
+        return f + dt.timedelta(days=n)
+    if unit == "weekdays":
+        for _ in range(n):
+            f += dt.timedelta(days=3 if f.weekday() == 4 else 2 if f.weekday() == 5 else 1)
+        return f
+    if unit == "weekly":
+        return f + dt.timedelta(days=7 * n)
+    return _add_months(f, n if unit == "monthly" else 12 * n)
+
+
+def occurrences(start, finish, rule, count):
+    """(start, finish) of the next `count` occurrences after the given one, keeping the task length."""
+    r = parse_repeat(rule)
+    if not r or not finish:
+        return []
+    f = dt.date.fromisoformat(finish[:10])
+    gap = f - (dt.date.fromisoformat(start[:10]) if start else f)
+    out, unit, n = [], *r
+    for k in range(1, max(0, min(count, 500)) + 1):  # counted from the first date, so 31 Jan -> 28 Feb -> 31 Mar (no drift)
+        nf = step_date(f, unit, n * k)
+        out.append(((nf - gap).isoformat(), nf.isoformat()))
+    return out
+
+
 def next_occurrence(t):
     """Planner Repeat: (start, finish) of the next occurrence, the due date moved by the rule; None when not recurring."""
-    rule = (t.get("custom") or {}).get("_repeat")
-    if rule not in REPEATS or not t.get("finish"):
-        return None
-    f = dt.date.fromisoformat(t["finish"][:10])
-    if rule == "daily":
-        nf = f + dt.timedelta(days=1)
-    elif rule == "weekdays":
-        nf = f + dt.timedelta(days=3 if f.weekday() == 4 else 2 if f.weekday() == 5 else 1)
-    elif rule == "weekly":
-        nf = f + dt.timedelta(days=7)
-    elif rule == "monthly":
-        nf = _add_months(f, 1)
-    else:
-        nf = _add_months(f, 12)
-    s = dt.date.fromisoformat(t["start"][:10]) if t.get("start") else f
-    return (nf - (f - s)).isoformat(), nf.isoformat()
+    o = occurrences(t.get("start"), t.get("finish"), (t.get("custom") or {}).get("_repeat"), 1)
+    return o[0] if o else None
 
 
 def is_done(t):

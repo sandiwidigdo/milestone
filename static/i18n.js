@@ -15,7 +15,7 @@ const EN = {
   "Cetak / PDF": "Print / PDF", "Ekspor / Impor": "Export / Import", "Ekspor & Impor Data": "Export & Import Data", "Perluas semua": "Expand all",
   "Ciutkan semua": "Collapse all", "Ke hari ini": "Scroll to today", "Hari ini": "Today", "Undo (Ctrl+Z)": "Undo (Ctrl+Z)", "Redo (Ctrl+Y)": "Redo (Ctrl+Y)",
   "Set Baseline (semua tugas)": "Set Baseline (all tasks)", "Set Baseline tugas ini": "Set Baseline for this task",
-  "Mark on Track (progres sampai hari ini)": "Mark on Track (progress up to the status date)", "Tandai selesai": "Mark complete", "Tandai belum selesai": "Mark incomplete",
+  "Mark on Track (progres sampai hari ini)": "Mark on Track (progress up to the status date)", "Tandai selesai": "Mark complete", "Tanpa tanggal": "No date", "Semua tugas sudah bertanggal.": "Every task has dates.", "Kejadian mendatang": "Future occurrence", "Minggu sebelumnya": "Previous week", "Minggu berikutnya": "Next week", "Tampilan kalender": "Calendar view", "Bulan": "Month", "Pekan": "Week", "Tampilkan tugas berulang mendatang": "Show future recurring tasks", "Setiap": "Every", "(kustom)": "(custom)", "Buat kejadian berulang…": "Make recurring…", "Pilih pola di Ulangi dulu": "Choose a pattern in Repeat first", "Jumlah kejadian (2–500)": "Number of occurrences (2–500)", "Tandai belum selesai": "Mark incomplete",
   "Arsipkan timeline": "Archive timeline", "Status koneksi real-time": "Live connection status", "Sedang dibuka orang lain": "Open by someone else",
   // filters, group, sort
   "Cari tugas / PIC": "Search tasks / assigned to", "Semua status": "All statuses", "Semua prioritas": "All priorities", "Semua PIC / resource": "All assignees / resources",

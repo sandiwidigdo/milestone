@@ -174,14 +174,21 @@ async function sidePins() {
 async function openMy(day) {
   S.myDay = day; show("my"); $("#crumb").textContent = ""; $("#online").textContent = "";
   $("#my-title").textContent = tr(day ? "Hari saya" : "Tugas saya");
-  const d = await api("/api/mytasks"), open = d.tasks.filter((t) => t.state !== "done");
-  const list = day ? open.filter((t) => (t.finish && t.finish <= d.today) || (t.start && t.start <= d.today)) : d.tasks;
+  const d = await api("/api/mytasks"), open = d.tasks.filter((t) => t.state !== "done"), q = ($("#my-q").value || "").trim().toLowerCase();
+  const list = (day ? open.filter((t) => t.myday || (t.assigned && ((t.finish && t.finish <= d.today) || (t.start && t.start <= d.today)))) : d.tasks.filter((t) => t.assigned))
+    .filter((t) => !q || `${t.name} ${t.timeline}`.toLowerCase().includes(q));
+  const h = new Date().getHours();  // Planner My day greeting
+  $("#my-greet").textContent = day ? `${tr(h < 11 ? "Selamat pagi" : h < 15 ? "Selamat siang" : h < 19 ? "Selamat sore" : "Selamat malam")}, ${S.me.name || S.me.username}` : "";
   $("#my-note").textContent = tr(day ? "Tugas yang ditugaskan ke Anda yang sedang berjalan, jatuh tempo hari ini atau terlambat." : "Ditugaskan ke saya: tugas dengan nama Anda (username, nama atau email) di kolom PIC, dari semua timeline yang bisa Anda buka. Tugas selesai dicoret di bawah.");
-  const row = (t) => `<tr class="${t.state === "done" ? "mydone" : ""}"><td><span class="ck" aria-hidden="true">${t.state === "done" ? "✔" : "○"}</span> <a href="#/t/${t.timeline_id}" data-task="${t.id}">${esc(t.name)}</a></td><td><span class="pav" aria-hidden="true">${esc(planInit(t.timeline))}</span> ${esc(t.timeline)}</td><td>${tglS(t.start)}</td><td>${tglS(t.finish)}</td><td>${pc(t.pct)}</td><td>${esc(t.priority)}</td><td class="st-${t.state}">${STATE[t.state]}</td></tr>`;
+  const row = (t) => `<tr class="${t.state === "done" ? "mydone" : ""}"><td><span class="ck" aria-hidden="true">${t.state === "done" ? "✔" : "○"}</span> <a href="#/t/${t.timeline_id}" data-task="${t.id}">${esc(t.name)}</a> <button type="button" class="link sun${t.myday ? " on" : ""}" data-myday="${t.id}" data-on="${t.myday ? 1 : ""}" aria-pressed="${!!t.myday}" title="${esc(tr(t.myday ? "Hapus dari Hari saya" : "Tambahkan ke Hari saya"))}" aria-label="${esc(tr(t.myday ? "Hapus dari Hari saya" : "Tambahkan ke Hari saya"))}">☀</button></td><td><span class="pav" aria-hidden="true">${esc(planInit(t.timeline))}</span> ${esc(t.timeline)}</td><td>${tglS(t.start)}</td><td>${tglS(t.finish)}</td><td>${pc(t.pct)}</td><td>${esc(t.priority)}</td><td class="st-${t.state}">${STATE[t.state]}</td></tr>`;
   const empty = `<tr><td colspan="7" class="muted">${tr("Tidak ada tugas yang ditugaskan ke Anda.")} ${esc(tr("Isi kolom PIC dengan username atau nama akun Anda:"))} <b>${esc(S.me.username)}</b>${S.me.name ? ` / <b>${esc(S.me.name)}</b>` : ""}.</td></tr>`;
   $("#my-table").innerHTML = `<thead><tr><th>${tr("Nama tugas")}</th><th>${tr("Sumber")}</th><th>Start</th><th>Finish</th><th>%</th><th>${tr("Prioritas")}</th><th>${tr("Status")}</th></tr></thead><tbody>`
     + (list.map(row).join("") || empty) + "</tbody>";
 }
+
+$("#my-q").addEventListener("input", () => openMy(S.myDay));
+$("#my-table").addEventListener("click", async (e) => { const b = e.target.closest("[data-myday]"); if (!b) return; e.preventDefault();
+  try { await api(`/api/myday/${b.dataset.myday}`, undefined, b.dataset.on ? "DELETE" : "POST"); await openMy(S.myDay); } catch (err) { toast(err.message, true); } });
 
 // ---- Dashboard Ringkasan (Gantt Studio): status donut, cost per project, cross-project table ---------------------------
 const ST_COL = [["planned", "Planned", "s_planned"], ["progress", "InProgress", "s_progress"], ["done", "Completed", "s_done"], ["late", "Overdue", "s_late"]].map(([k, l, c]) => [k, l, c]);
@@ -651,7 +658,9 @@ const BGROUP = {
   priority: (t) => [PRANK[t.priority] ?? 9, t.priority || tr("Tanpa prioritas")],
   resource: (t) => { const p = people(t)[0]; return [p || "~", p || tr("Tanpa PIC")]; },
   label: (t) => { const l = labels(t)[0]; return [l || "~", l || tr("Tanpa label")]; },
+  due: (t) => { const k = dueOf(t), o = ["late", "today", "tomorrow", "week", "next", "later", "past", "none"]; return [o.indexOf(k), tr(DUE_LBL[k])]; },
 };
+const DUE_LBL = {late: "Terlambat", today: "Hari ini", tomorrow: "Besok", week: "Minggu ini", next: "Minggu depan", later: "Nanti", past: "Sudah lewat", none: "Tanpa tanggal"};
 const labels = (t) => String(t.custom?._labels || "").split(",").map((x) => x.trim()).filter(Boolean);
 const labelHue = (l) => [...l].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 function card(t) {
@@ -677,6 +686,7 @@ function board() {
   leaves().forEach((t) => { const [k, label] = f(t); if (!cols.has(k)) cols.set(k, {label, val: k, items: []}); cols.get(k).items.push(t); });
   const order = [...cols.entries()]; if (key === "resource") order.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
   if (key === "bucket") order.sort((a, b) => (a[0] === 0) - (b[0] === 0));
+  if (key === "due" || key === "priority" || key === "state") order.sort((a, b) => a[0] - b[0]);
   const addB = key === "bucket" && canEdit() ? `<div class="bcol bcol-add"><button type="button" class="primary" data-addbucket="1">${tr("Tambah bucket baru")}</button></div>` : "";
   if (!order.length && !addB) return `<p class="muted pad">${tr("Tidak ada tugas yang cocok dengan filter.")}</p>`;
   return `<div class="board">${order.map(([, c]) => { const open = c.items.filter((t) => stateOf(t) !== "done"), done = c.items.filter((t) => stateOf(t) === "done");
@@ -793,7 +803,7 @@ function openTask(id, milestone, after) {
   const parent = !!t?.parent, ro = !canEdit();
   for (const k of ["start", "finish", "pct", "dur", "type"]) $("#t-" + k).disabled = parent || ro;
   document.querySelectorAll("#d-task input, #d-task select, #d-task textarea").forEach((el) => { if (ro) el.disabled = true; else if (!["t-start", "t-finish", "t-pct", "t-dur", "t-type"].includes(el.id)) el.disabled = false; });
-  $("#t-save").hidden = $("#t-del").hidden = $("#t-dup").hidden = $("#t-recur").hidden = $("#t-split").hidden = ro; if (!t) $("#t-del").hidden = $("#t-dup").hidden = $("#t-recur").hidden = $("#t-split").hidden = true;
+  $("#t-save").hidden = $("#t-del").hidden = $("#t-dup").hidden = $("#t-recur").hidden = $("#t-split").hidden = $("#t-moveto").hidden = ro; $("#t-myday").hidden = !t; if (!t) $("#t-del").hidden = $("#t-dup").hidden = $("#t-recur").hidden = $("#t-split").hidden = $("#t-moveto").hidden = true;
   $("#t-dep-task").innerHTML = `<option value="">-- Pilih predecessor --</option>` + S.tasks.filter((x) => x.id !== t?.id).map((x) => `<option value="${x.id}">${esc(x.wbs)} - ${esc(x.name)}</option>`).join("");
   const cx = t?.custom || {};
   for (const [id, k] of TI_FLAGS) $("#t-" + id).checked = !!cx[k];
@@ -1256,6 +1266,16 @@ $("#t-split").addEventListener("click", async () => {
   const days = after.trim() ? prompt(tr("Lama jeda (hari kerja)"), "1") : "0"; if (days === null) return;
   try { await api(`/api/timelines/${S.tl.id}/tasks/${t.id}/split`, {after: +after || 0, days: +days || 0}); closeTask(); await refresh(); } catch (err) { toast(err.message, true); }
 });
+// Planner Filter > Clear all
+$("#fclear").addEventListener("click", () => { for (const id of ["#q", "#state", "#prio", "#res", "#flabel", "#fbucket", "#fdue"]) { const e = $(id); if (e) e.value = ""; } render(); });
+// Planner task menu > Move task: to another timeline (with its subtasks)
+$("#t-moveto").addEventListener("click", async () => {
+  const tls = (await api("/api/timelines")).filter((x) => x.id !== S.tl.id && ["owner", "editor"].includes(x.role));
+  if (!tls.length) return toast(tr("Tidak ada timeline lain yang bisa Anda ubah"), true);
+  const pick = prompt(`${tr("Pindahkan ke timeline nomor:")}\n` + tls.map((x, i) => `${i + 1}. ${x.name}`).join("\n"), "1"); const tl = tls[(+pick || 0) - 1]; if (!tl) return;
+  try { await api(`/api/timelines/${S.tl.id}/tasks/${S.edit.id}/moveto`, {timeline: tl.id}); closeTask(); toast(`${tr("Dipindahkan ke")} ${tl.name}`); await refresh(); } catch (err) { toast(err.message, true); }
+});
+$("#t-myday").addEventListener("click", async () => { try { await api(`/api/myday/${S.edit.id}`); toast(tr("Ditambahkan ke Hari saya")); } catch (err) { toast(err.message, true); } });
 $("#t-dup").addEventListener("click", () => taskAction("dup"));
 $("#t-dep-add").addEventListener("click", () => { const id = +$("#t-dep-task").value; if (!id) return; S.edit.preds = S.edit.preds.filter((p) => p.id !== id).concat({id, type: $("#t-dep-type").value, lag: +$("#t-dep-lag").value || 0}); predList(); });
 $("#t-preds").addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (!b) return; S.edit.preds.splice(+b.dataset.rm, 1); predList(); });

@@ -64,3 +64,12 @@ task cannot be undone. Sort (click a column header: ascending, descending, off) 
 | Status date | Status Date (Project Information) |
 | Progress line | Progress Lines (Format > Gridlines > Progress Lines) |
 | Grup / Urutkan | Group by / Sort |
+
+## View modes (Microsoft Planner / Project for the web)
+
+| Milestone | Planner term | Notes |
+|---|---|---|
+| Grid / Gantt | Grid (+ Timeline) | the task table with the Gantt chart |
+| Board | Board, Group by Bucket / Progress / Priority / Assigned to | a top-level summary task is the bucket; drag a card to another status or priority column |
+| Kalender | Schedule / Calendar | month view, Monday first; bars coloured by status |
+| Grafik | Charts | Status donut (tasks left), stacked bars per priority, bucket and PIC |

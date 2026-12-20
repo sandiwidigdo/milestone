@@ -625,10 +625,20 @@ def routes(app):
                 if t["parent"]:  # dates and % of a parent come from its subtasks
                     for k in ("start", "finish", "pct", "duration", "milestone"):
                         fields.pop(k, None)
+                was = plan.is_done(t)
                 try:
                     plan.apply_patch(t, dict(fields), tl["calendar"])
                 except ValueError as e:
                     raise bad(e)
+                nxt = None if was or t["parent"] or not plan.is_done(t) else plan.next_occurrence(t)
+                if nxt:  # Planner Repeat: completing a recurring task creates the next one; the series moves to it
+                    n = {key: (list(v) if isinstance(v, list) else v) for key, v in t.items()}
+                    n["id"] = c.execute("insert into tasks(timeline_id, pos, name, rev) values (%s, 1e9, '', 0) returning id", (tid,)).fetchone()["id"]
+                    n.update(start=nxt[0], finish=nxt[1], pct=0, status="", preds=[], astart=None, afinish=None,
+                             cons="MSO" if t.get("cons") == "MSO" else t.get("cons"), cdate=nxt[0] if t.get("cons") == "MSO" else t.get("cdate"))
+                    n["custom"] = dict(t.get("custom") or {})
+                    t["custom"] = {k: v for k, v in (t.get("custom") or {}).items() if k != "_repeat"}
+                    ts.insert(find(ts, task_id) + 1, n)
             try:
                 mutate(c, tid, u, fn, "edit", {"task": task_id, "fields": sorted(fields)})
             except Conflict as e:

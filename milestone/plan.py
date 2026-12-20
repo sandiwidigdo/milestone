@@ -27,6 +27,40 @@ def _date(v, field):
         raise ValueError(f"Tanggal tidak valid di {field}: {v}")
 
 
+REPEATS = ("daily", "weekdays", "weekly", "monthly", "yearly")
+
+
+def _add_months(d, n):
+    import calendar
+    m = d.month - 1 + n
+    y, m = d.year + m // 12, m % 12 + 1
+    return d.replace(year=y, month=m, day=min(d.day, calendar.monthrange(y, m)[1]))
+
+
+def next_occurrence(t):
+    """Planner Repeat: (start, finish) of the next occurrence, the due date moved by the rule; None when not recurring."""
+    rule = (t.get("custom") or {}).get("_repeat")
+    if rule not in REPEATS or not t.get("finish"):
+        return None
+    f = dt.date.fromisoformat(t["finish"][:10])
+    if rule == "daily":
+        nf = f + dt.timedelta(days=1)
+    elif rule == "weekdays":
+        nf = f + dt.timedelta(days=3 if f.weekday() == 4 else 2 if f.weekday() == 5 else 1)
+    elif rule == "weekly":
+        nf = f + dt.timedelta(days=7)
+    elif rule == "monthly":
+        nf = _add_months(f, 1)
+    else:
+        nf = _add_months(f, 12)
+    s = dt.date.fromisoformat(t["start"][:10]) if t.get("start") else f
+    return (nf - (f - s)).isoformat(), nf.isoformat()
+
+
+def is_done(t):
+    return (t.get("pct") or 0) >= 100 or t.get("status") == "Completed"
+
+
 def clean_patch(patch):
     """Validate the editable fields of one task; returns a cleaned dict (unknown keys raise)."""
     out = {}

@@ -191,6 +191,7 @@ function paint(root) {
   root.querySelectorAll("[data-h]").forEach((e) => { e.style.height = e.dataset.h + "%"; });
   root.querySelectorAll("[data-bg]").forEach((e) => { e.style.background = e.dataset.bg; });
   root.querySelectorAll("[data-wpx]").forEach((e) => { e.style.width = e.dataset.wpx + "px"; });
+  root.querySelectorAll("[data-hue]").forEach((e) => { e.style.setProperty("--h", e.dataset.hue); });
   root.querySelectorAll(".cbar").forEach((e) => { const c = +e.dataset.col, n = +e.dataset.span; e.style.left = `calc(${c} * 100% / 7 + 3px)`; e.style.width = `calc(${n} * 100% / 7 - 6px)`; e.style.top = `${26 + 23 * +e.dataset.lane}px`; });
   root.querySelectorAll(".cw").forEach((e) => { e.querySelector(".cw-days").style.minHeight = `${Math.max(110, 52 + 23 * +e.dataset.lanes)}px`; });
 }
@@ -628,17 +629,21 @@ const BGROUP = {
   state: (t) => [ST_ORDER.indexOf(stateOf(t)), tr(ST_EN[stateOf(t)])],
   priority: (t) => [PRANK[t.priority] ?? 9, t.priority || tr("Tanpa prioritas")],
   resource: (t) => { const p = people(t)[0]; return [p || "~", p || tr("Tanpa PIC")]; },
+  label: (t) => { const l = labels(t)[0]; return [l || "~", l || tr("Tanpa label")]; },
 };
+const labels = (t) => String(t.custom?._labels || "").split(",").map((x) => x.trim()).filter(Boolean);
+const labelHue = (l) => [...l].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 function card(t) {
   const st = stateOf(t), w = warnOf(t), ps = people(t), b = bucketOf(t), cl = checklist(t), cld = cl.filter((k) => (k.pct || 0) >= 100).length;
   return `<article class="bcard st-${st}" draggable="${canEdit() && ["state", "priority"].includes(V.bgroup || "bucket")}" data-id="${t.id}" tabindex="0">
     <div class="bc-top"><span class="bc-chk st-${st}" title="${esc(tr(ST_EN[st]))}" aria-label="${esc(tr(ST_EN[st]))}">${st === "done" ? "✓" : ""}</span>
       <button type="button" class="link open bc-name" data-id="${t.id}">${t.milestone ? "◆ " : ""}${esc(t.name)}</button></div>
     ${b && (V.bgroup || "bucket") !== "bucket" ? `<div class="small muted bc-sub">${esc(b.name)}</div>` : ""}
+    ${labels(t).length ? `<div class="bc-labels">${labels(t).map((l) => `<span class="tlabel" data-hue="${labelHue(l)}">${esc(l)}</span>`).join("")}</div>` : ""}
     ${cl.length ? `<ul class="bc-cl">${cl.slice(0, 3).map((k) => `<li class="${(k.pct || 0) >= 100 ? "ok" : ""}"><span aria-hidden="true">${(k.pct || 0) >= 100 ? "✓" : "○"}</span> ${esc(k.name)}</li>`).join("")}</ul>` : ""}
     <div class="bc-meta">${t.priority && t.priority !== "NORMAL" ? `<span class="bc-prio p-${t.priority.toLowerCase()}" title="${esc(tr("Prioritas"))} ${esc(t.priority)}">${t.priority === "CRITICAL" ? "‼" : t.priority === "HIGH" ? "!" : "↓"}</span>` : ""}
       <span class="bc-pct"><i data-wpx="${Math.round((t.pct || 0) * 0.6)}"></i></span><span class="small">${Math.round(t.pct || 0)}%</span>
-      ${w.length ? `<span class="warn" title="${esc(w.join("; "))}">⚠</span>` : ""}${t.notes ? `<span class="small muted" title="${esc(tr("Catatan"))}">✎</span>` : ""}${cl.length ? `<span class="small" title="${esc(tr("Checklist"))}">☑ ${cld} / ${cl.length}</span>` : ""}</div>
+      ${w.length ? `<span class="warn" title="${esc(w.join("; "))}">⚠</span>` : ""}${t.notes ? `<span class="small muted" title="${esc(tr("Catatan"))}">✎</span>` : ""}${t.custom?._repeat ? `<span class="small" title="${esc(tr("Berulang"))}">🔁</span>` : ""}${cl.length ? `<span class="small" title="${esc(tr("Checklist"))}">☑ ${cld} / ${cl.length}</span>` : ""}</div>
     <div class="bc-foot"><span class="bc-date${st === "late" ? " late" : ""}">${t.finish ? "📅 " + tglS(t.finish) : ""}</span>
       <span class="bc-av">${ps.slice(0, 3).map((p) => `<span class="av" title="${esc(p)}">${esc(initials(p))}</span>`).join("")}${ps.length > 3 ? `<span class="av more">+${ps.length - 3}</span>` : ""}</span></div></article>`;
 }
@@ -738,7 +743,7 @@ function predList() {
 }
 // Task Information extras kept in custom under "_" keys (MS Project fields Milestone does not schedule with)
 const TI_FLAGS = [["est", "_est"], ["inactive", "_inactive"], ["ontl", "_ontl"], ["hidebar", "_hidebar"], ["rollup", "_rollup"], ["effort", "_effort"]];
-const TI_VALS = [["aowner", "_aowner", ""], ["units", "_units", ""], ["ttype", "_ttype", "FU"], ["cal", "_cal", ""], ["evm", "_evm", "pct"]];
+const TI_VALS = [["aowner", "_aowner", ""], ["units", "_units", ""], ["ttype", "_ttype", "FU"], ["cal", "_cal", ""], ["evm", "_evm", "pct"], ["labels", "_labels", ""], ["repeat", "_repeat", ""]];
 function smSync() {  // Manually Scheduled: constraint fields are not editable (as in MS Project)
   const man = $("#t-sm-man").checked, ro = !canEdit();
   $("#t-cons").disabled = $("#t-cdate").disabled = man || ro;

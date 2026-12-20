@@ -139,3 +139,20 @@ def test_websocket_receives_changes(app):
         assert msg["type"] == "rev" and msg["action"] == "add"
         ws.send_json({"focus": 1})
         assert ws.receive_json()["type"] == "presence"
+
+
+def test_repeat_creates_next_occurrence(app):
+    ana = client(app, "ana")
+    tid = ana.post("/api/timelines", json={"name": "Berulang"}, headers=H).json()["id"]
+    k = ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "Cek mingguan", "start": "2026-03-02", "duration": 2,
+                 "custom": {"_repeat": "weekly", "_labels": "QC"}}}, headers=H).json()["id"]
+    assert ana.patch(f"/api/timelines/{tid}/tasks/{k}", json={"fields": {"pct": 100}}, headers=H).status_code == 200
+    ts = ana.get(f"/api/timelines/{tid}").json()["tasks"]
+    assert len(ts) == 2
+    old, new = ts
+    assert old["pct"] == 100 and "_repeat" not in old["custom"]
+    assert (new["start"], new["finish"], new["pct"]) == ("2026-03-09", "2026-03-10", 0)
+    assert new["custom"] == {"_repeat": "weekly", "_labels": "QC"} and new["name"] == "Cek mingguan"
+    # completing it again creates one more; editing a done task does not
+    ana.patch(f"/api/timelines/{tid}/tasks/{old['id']}", json={"fields": {"notes": "x"}}, headers=H)
+    assert len(ana.get(f"/api/timelines/{tid}").json()["tasks"]) == 2

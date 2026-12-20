@@ -28,7 +28,7 @@ const EN = {
   // progress (Planner) and priority
   "Belum mulai": "Not started", "Berjalan": "In progress", "Terlambat": "Late", "Selesai": "Completed", "terlambat": "late",
   "Prioritas": "Priority", "Status": "Status", "Tugas selesai": "Completed tasks", "Tambah tugas": "Add task", "Tambah bucket baru": "Add a new bucket",
-  "Nama bucket baru": "New bucket name", "Nama tugas baru": "New task name", "Tanpa tugas induk": "No bucket", "Tanpa prioritas": "No priority", "Tanpa PIC": "Unassigned",
+  "Nama bucket baru": "New bucket name", "Nama tugas baru": "New task name", "Tanpa tugas induk": "No bucket", "Tanpa prioritas": "No priority", "Tanpa PIC": "Unassigned", "Tanpa label": "No label", "Berulang": "Repeats", "Label": "Label", "Ulangi": "Repeat", "Tidak berulang": "Does not repeat", "Harian": "Daily", "Hari kerja": "Weekdays", "Mingguan": "Weekly", "Bulanan": "Monthly", "Tahunan": "Yearly", "Board per: label": "Group by: Labels", "mis. QC, Vendor": "e.g. QC, Vendor",
   "Belum ditugaskan": "Unassigned", "PIC / anggota": "Assigned to", "Tugas induk (bucket)": "Bucket", "tugas tersisa": "tasks left", "lagi": "more",
   "Bulan sebelumnya": "Previous month", "Bulan berikutnya": "Next month", "Checklist": "Checklist", "Tidak ada tugas yang cocok dengan filter.": "No tasks match the filter.",
   "Status Terlambat mengikuti tanggal; ubah Finish atau %": "Late follows the dates; change Finish or % Complete",

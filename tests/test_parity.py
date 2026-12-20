@@ -76,3 +76,14 @@ def test_project_options_and_copy(app):  # noqa: F811
     new = ana.post(f"/api/timelines/{tid}/copy", headers=H).json()["timelines"][0]
     cp = ana.get(f"/api/timelines/{new}").json()
     assert cp["name"] == "Opsi (salinan)" and len(cp["tasks"]) == 3 and cp["opts"]["pct_mode"] == "simple"
+
+
+def test_set_baseline_and_critical_route(app):  # noqa: F811
+    ana = client(app, "ana")
+    tid = ana.post("/api/timelines", json={"name": "Base"}, headers=H).json()["id"]
+    ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "A", "start": "2026-03-02", "duration": 3, "fcost": 500}}, headers=H)
+    r = ana.post(f"/api/timelines/{tid}/baseline", json={}, headers=H).json()
+    t = ana.get(f"/api/timelines/{tid}").json()["tasks"][0]
+    assert r["count"] == 1 and (t["bstart"], t["bfinish"]) == ("2026-03-02", "2026-03-04") and float(t["bcost"]) == 500
+    crit = ana.get(f"/api/timelines/{tid}/critical").json()
+    assert crit[str(t["id"])] == {"slack": 0, "critical": True}

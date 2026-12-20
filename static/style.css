@@ -124,3 +124,7 @@ button.icon{padding:7px;line-height:0;min-width:34px;min-height:34px;display:inl
 .dep,.arr{pointer-events:none}
 .linkline{stroke:var(--c-dep);stroke-width:2;stroke-dasharray:4 3;pointer-events:none}
 #gantt svg{user-select:none;-webkit-user-select:none}
+
+/* U386: MS Project parity — critical path, quick % row */
+.plan.crit{fill:var(--c-critbar)}.k.crit{background:var(--c-critbar)}
+.rowmenu .mrow{display:flex;gap:4px;padding:4px 6px}.rowmenu .mrow button{flex:1;text-align:center;justify-content:center;border:1px solid var(--line);border-radius:6px;padding:3px 0;font-size:12px}

@@ -451,6 +451,35 @@ def routes(app):
             return {**tl, "role": role, "tasks": load_tasks(c, tid), "members": members, "today": today(),
                     "statuses": plan.STATUSES, "priorities": plan.PRIORITIES}
 
+    @app.get("/api/timelines/{tid}/critical")
+    def critical(tid: int, u=Depends(current_user)):
+        """Total slack and critical flag per task (computed, not stored), like MS Project's critical path."""
+        with db.pool.connection() as c:
+            need(c, tid, u, "viewer")
+            tl = row(c.execute("select calendar from timelines where id=%s", (tid,)).fetchone())
+            ts = [dict(t, uid=t["id"], preds=[{"uid": p["id"], "type": p["type"], "lag": p["lag"]} for p in t.get("preds") or []]) for t in load_tasks(c, tid)]
+            return {str(k): {"slack": v[0], "critical": v[1]} for k, v in schedule.slack(ts, tl["calendar"]).items()}
+
+    @app.post("/api/timelines/{tid}/baseline", dependencies=[Depends(write_guard)])
+    async def set_baseline(tid: int, request: Request, u=Depends(current_user)):
+        """Set Baseline (MS Project): copy Start, Finish and estimated cost into the baseline of all tasks or the given ids."""
+        b = await request.json()
+        ids = set(int(i) for i in b.get("ids") or [])
+        with db.pool.connection() as c:
+            need(c, tid, u, "editor")
+            def fn(ts, tl):
+                n = 0
+                for t in ts:
+                    if ids and t["id"] not in ids:
+                        continue
+                    t["bstart"], t["bfinish"] = t.get("start"), t.get("finish")
+                    if not t.get("parent"):
+                        t["bcost"] = plan.est_cost(t, tl) or None
+                    n += 1
+                return n
+            n = mutate(c, tid, u, fn, "baseline", {"count": len(ids) or "all"})
+            return {"ok": True, "count": n}
+
     @app.get("/api/timelines/{tid}/changes")
     def changes(tid: int, since: int, u=Depends(current_user)):
         with db.pool.connection() as c:

@@ -1,0 +1,82 @@
+# Milestone vs Microsoft Project — feature gap
+
+Scan of 21 Dec 2026 (owner's request U386). Terms: see `docs/GLOSSARY.md`. Status: **ada** = in Milestone,
+**baru** = added in this round, **belum** = not built (with a short reason or plan).
+
+## Tasks and outline
+| MS Project | Milestone | Status |
+|---|---|---|
+| Task, milestone, summary task, outline (WBS) | Tugas, Milestone, Tugas induk, WBS otomatis | ada |
+| Indent / Outdent, Move Up / Down | Menu ⋮ per tugas | ada |
+| Insert, copy (duplicate), delete task | + Tugas, Duplikasi, Hapus | ada |
+| Expand / collapse outline | Perluas / Ciutkan, ▼ per induk | ada |
+| Task Information dialog (double-click) | Form tugas (klik ganda bar / klik nama) | ada |
+| Notes, custom fields (Text1..), priority | Catatan, kolom kustom (20), prioritas | ada |
+| Inactive task | — | belum (tugas dibatalkan tanpa dihapus) |
+| Recurring task | — | belum |
+| Split task (interruption) | — | belum |
+| Manually vs Auto Scheduled mode | Tugas tanpa link = manual, dengan link/constraint = otomatis | sebagian |
+
+## Scheduling
+| MS Project | Milestone | Status |
+|---|---|---|
+| Links FS / SS / FF / SF with lag | Predecessor (form dan geser bar ke bar = FS) | ada |
+| Constraints ASAP, SNET, MSO | ada | ada |
+| Constraints FNET, MFO, SNLT, FNLT | form tugas | **baru** (SNLT/FNLT: dijadwal secepatnya, belum ada peringatan konflik) |
+| ALAP (As Late As Possible) | — | belum |
+| Deadline (marker) | — | belum |
+| Project calendar, working days, holidays, working hours | Pengaturan > Umum | ada |
+| Resource calendars | — | belum |
+| Critical path, Total Slack | Filter "Tugas kritis", kolom Total Slack / Kritis, warna bar kritis | **baru** |
+| Free Slack | — | belum |
+| Resource leveling, over-allocation | — | belum |
+| Effort-driven / task types (fixed work, units) | — | belum |
+
+## Tracking
+| MS Project | Milestone | Status |
+|---|---|---|
+| Actual Start / Finish, % Complete | ada (form, geser tepi kiri bar, menu ⋮) | ada |
+| Set Baseline (all / selected tasks) | Tombol Set Baseline, menu ⋮ "Set Baseline tugas ini" | **baru** |
+| Baseline 1–10, Interim plans | — | belum (1 baseline) |
+| Variance columns (Start Var., Finish Var., Cost Var.) | Kolom baru di tab Kolom | **baru** (varians dalam hari kalender) |
+| Update Tasks 0/25/50/75/100% | Menu ⋮ | **baru** |
+| Mark on Track | Menu ⋮ | **baru** |
+| Status date, progress lines | — | belum |
+| Tracking Gantt view | Tampilan Actual: Tracking Gantt / Satu baris | ada |
+
+## Views, tables, filters
+| MS Project | Milestone | Status |
+|---|---|---|
+| Gantt Chart, timescale zoom (hours..years) | Skala per jam..tahunan, lebar kolom | ada |
+| Drag bars (move, finish, % complete, link) | ada | ada |
+| Tables: show/hide/reorder columns | Pengaturan > Kolom | ada |
+| Filters, highlight, search | Status, kritis, prioritas, resource, cari | ada |
+| Group by (resource, priority) | — | belum |
+| Sort by column | — | belum |
+| Timeline view (summary strip) | — | belum |
+| Network Diagram, Calendar view, Resource Sheet / Usage | — | belum |
+| Bar styles / Gantt chart styles | Pengaturan > Tampilan (warna, teks bar) | ada |
+| Dashboards / reports | Dashboard Ringkasan | ada |
+
+## Costs and resources
+| MS Project | Milestone | Status |
+|---|---|---|
+| Fixed cost, resource standard rate, work, cost | Biaya tetap, tarif per jam, Work, Est. biaya | ada |
+| Baseline cost, actual cost, budget | ada | ada |
+| Resource assignments with units % | PIC teks bebas | belum |
+
+## File and collaboration
+| MS Project | Milestone | Status |
+|---|---|---|
+| Save / open, export Excel (CSV), print / PDF | Backup JSON, CSV, Cetak / PDF | ada |
+| Import / export .mpp or MS Project XML | — | belum (kandidat berikutnya) |
+| Undo (Ctrl+Z) | Riwayat per perubahan | belum (perlu desain karena banyak pengguna bersamaan) |
+| Keyboard shortcuts (Alt+Shift+→ indent, Insert, Del) | — | belum |
+| Multi-user editing, history | Real-time, Riwayat | ada (lebih dari MS Project desktop) |
+
+## Next candidates (owner decides)
+1. MS Project XML import/export (pindah data dari/ke MS Project).
+2. Undo / Redo dan shortcut keyboard.
+3. Sort dan Group by kolom.
+4. Deadline marker + peringatan konflik SNLT/FNLT.
+5. Status date dan progress line.

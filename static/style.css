@@ -122,3 +122,5 @@ button.icon{padding:7px;line-height:0;min-width:34px;min-height:34px;display:inl
 .dragtip[hidden]{display:none}
 .prog,text.in,text.out,.base{pointer-events:none}
 .dep,.arr{pointer-events:none}
+.linkline{stroke:var(--c-dep);stroke-width:2;stroke-dasharray:4 3;pointer-events:none}
+#gantt svg{user-select:none;-webkit-user-select:none}

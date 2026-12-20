@@ -90,3 +90,14 @@ Start and Finish, WBS, names, milestones and % complete. Notes:
 - **% complete of summary tasks** can differ by a few points: MS Project weights by duration in hours, Milestone by
   working days.
 - A **.mpp** file cannot be read directly; save it as XML in MS Project (File > Save As > XML Format).
+
+## Microsoft Planner (U395)
+
+Planner has **no file import** (only Plan options > Export as Excel), and no XML. Milestone reads that Excel export
+(Ekspor / Impor > Impor dari Planner, or the list-page import) and writes the same layout (Ekspor format Planner).
+Mapping: bucket = top-level summary task, task = level 1, checklist item = level-2 sub-task, Urgent/Important/Medium/Low =
+CRITICAL/HIGH/NORMAL/LOW, Labels kept as the last note line. Round trip on a real plan export (155 tasks, 10 buckets):
+bucket, status, priority, assigned, checklist, labels and notes all equal. Known differences: a task with only a start
+or only a due date gets the other date filled (Milestone needs both for the bar); the Excel export does not say which
+checklist items are done when only some are (a note says "Checklist selesai x/y"). To move tasks back into Planner,
+Planner itself would need Microsoft Graph sync (not built).

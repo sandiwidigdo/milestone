@@ -114,3 +114,14 @@ def test_deadline_and_status_date(app):  # noqa: F811
     assert d2["status_date"] == "2026-03-03" and d2["tasks"][0]["deadline"] == "2026-03-03"
     assert ana.patch(f"/api/timelines/{tid}", json={"status_date": ""}, headers=H).status_code == 200
     assert ana.get(f"/api/timelines/{tid}").json()["status_date"] is None
+
+
+def test_planner_routes(app):  # noqa: F811
+    ana = client(app, "ana")
+    tid = ana.post("/api/timelines", json={"name": "PL"}, headers=H).json()["id"]
+    ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "A", "start": "2026-03-02", "duration": 3}}, headers=H)
+    x = ana.get(f"/api/timelines/{tid}/planner").content
+    new = ana.post("/api/import/planner", content=x, headers={**H, "content-type": "application/octet-stream"}).json()["timelines"][0]
+    d = ana.get(f"/api/timelines/{new}").json()
+    assert d["name"] == "PL" and [(t["name"], t["start"], t["finish"]) for t in d["tasks"]] == [("A", "2026-03-02", "2026-03-04")]
+    assert ana.post("/api/import/planner", content=b"x", headers=H).status_code == 400

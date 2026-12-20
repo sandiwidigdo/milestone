@@ -124,7 +124,7 @@ milestone/mailer.py:130  def     digest
 milestone/mailer.py:157  def     run — Send today's digests once per person (mail_log guards against repeats and several workers…
 ```
 
-### `milestone/main.py` — 831 lines
+### `milestone/main.py` — 851 lines
 
 Milestone: shared project timelines that many accounts edit together.
 
@@ -230,19 +230,23 @@ milestone/main.py:690  route   GET /api/timelines/{tid}/msproject
 milestone/main.py:691  def·    msproject_export — Microsoft Project XML (MSPDI): open it in MS Project with File > Open.
 milestone/main.py:701  route   POST /api/import/msproject
 milestone/main.py:702  def·    msproject_import — Import a Microsoft Project XML file (MS Project: File > Save As > XML) as a new timeline.
-milestone/main.py:710  route   GET /api/backup
-milestone/main.py:711  def·    backup_all — JSON backup of every timeline the user can see (restore with Impor backup: each becomes a…
-milestone/main.py:718  route   GET /api/timelines/{tid}/backup
-milestone/main.py:719  def·    backup_one
-milestone/main.py:724  route   POST /api/import
-milestone/main.py:725  def·    import_backup — Import a LabtechDashboard Project Monitoring backup (kind labtech-project-backup); each p…
-milestone/main.py:729  def·    import_doc
-milestone/main.py:774  route   GET /api/plugin/summary
-milestone/main.py:775  def·    plugin_summary
-milestone/main.py:787  route   WEBSOCKET /ws/{tid}
-milestone/main.py:788  def·    ws
-milestone/main.py:819  def     _keep_owner
-milestone/main.py:827  def     get_app
+milestone/main.py:710  route   GET /api/timelines/{tid}/planner
+milestone/main.py:711  def·    planner_export — Excel in Microsoft Planner's export layout (bucket = top-level summary task, checklist = …
+milestone/main.py:721  route   POST /api/import/planner
+milestone/main.py:722  def·    planner_import — Import a Microsoft Planner Excel export (Plan options > Export as Excel) as a new timelin…
+milestone/main.py:730  route   GET /api/backup
+milestone/main.py:731  def·    backup_all — JSON backup of every timeline the user can see (restore with Impor backup: each becomes a…
+milestone/main.py:738  route   GET /api/timelines/{tid}/backup
+milestone/main.py:739  def·    backup_one
+milestone/main.py:744  route   POST /api/import
+milestone/main.py:745  def·    import_backup — Import a LabtechDashboard Project Monitoring backup (kind labtech-project-backup); each p…
+milestone/main.py:749  def·    import_doc
+milestone/main.py:794  route   GET /api/plugin/summary
+milestone/main.py:795  def·    plugin_summary
+milestone/main.py:807  route   WEBSOCKET /ws/{tid}
+milestone/main.py:808  def·    ws
+milestone/main.py:839  def     _keep_owner
+milestone/main.py:847  def     get_app
 ```
 
 ### `milestone/msproject.py` — 283 lines
@@ -325,6 +329,23 @@ milestone/plan.py:284  def     summary — Counts, %, costs and priorities of a 
 milestone/plan.py:301  def     task_state
 ```
 
+### `milestone/planner.py` — 205 lines
+
+Microsoft Planner Excel (Plan options > Export as Excel) <-> Milestone backup project dict.
+
+```text
+milestone/planner.py:25   def     _col
+milestone/planner.py:32   def     _sheets — {sheet name: [[cell text, ...], ...]} for a .xlsx file (inline and shared strings).
+milestone/planner.py:74   def     _d
+milestone/planner.py:78   def     from_xlsx — Planner Excel export bytes -> backup project dict (raises ValueError when it is not a Pla…
+milestone/planner.py:94   def·    add
+milestone/planner.py:131  def     _state
+milestone/planner.py:136  def     to_rows — Backup project dict -> Planner 'Consolidated Data' rows (header first).
+milestone/planner.py:170  def     _sheet_xml
+milestone/planner.py:171  def·    cell
+milestone/planner.py:183  def     to_xlsx — Backup project dict -> .xlsx bytes in Planner's export layout.
+```
+
 ### `milestone/schedule.py` — 247 lines
 
 Scheduling engine (from LabtechDashboard tahap 3, same owner): work calendar, holidays, dependencies, constraints.
@@ -350,7 +371,7 @@ milestone/schedule.py:205  def     slack — Total slack (working days) and crit
 
 ## 2. Web front-end
 
-### `static/app.js` — 1096 lines
+### `static/app.js` — 1105 lines
 
 Milestone browser app: timelines shared by many accounts, edited together.
 
@@ -423,54 +444,55 @@ static/app.js:460   fn      gantt
 static/app.js:466   fn      x
 static/app.js:473   fn      render
 static/app.js:492   fn      tr
-static/app.js:495   fn      leaves
-static/app.js:496   fn      bucketOf
-static/app.js:497   fn      initials
-static/app.js:498   fn      people
-static/app.js:505   fn      card
-static/app.js:517   fn      board
-static/app.js:530   fn      calendar
-static/app.js:533   fn      iso
-static/app.js:551   fn      stacked
-static/app.js:559   fn      charts
-static/app.js:561   fn      by
-static/app.js:571   fn      toToday
-static/app.js:575   fn      openTask
-static/app.js:598   fn      predList
-static/app.js:602   fn      formFields
-static/app.js:613   fn      saveTask
-static/app.js:626   fn      closeTask
-static/app.js:627   fn      taskAction
-static/app.js:636   fn      gridClick
-static/app.js:645   fn      gridChange
-static/app.js:654   fn      shareTable
-static/app.js:657   fn      share
-static/app.js:661   fn      setTab
-static/app.js:666   fn      openSettings
-static/app.js:679   fn      saveSettings
-static/app.js:690   fn      colsTable
-static/app.js:698   fn      colsSave
-static/app.js:702   fn      projTable
-static/app.js:707   fn      openAudit
-static/app.js:713   fn      openUsers
-static/app.js:830   fn      isoOf
-static/app.js:831   fn      zoneOf
-static/app.js:905   fn      download
-static/app.js:908   fn      fileName
-static/app.js:909   fn      backup
-static/app.js:912   fn      exportCsv
-static/app.js:922   fn      importFile
-static/app.js:946   fn      viewForm
-static/app.js:954   fn      viewSave
-static/app.js:971   fn      menuSet
-static/app.js:998   fn      mailForm
-static/app.js:1003  fn      mailAuthUI
-static/app.js:1023  fn      poll
-static/app.js:1053  fn      presetOf
-static/app.js:1071  fn      mailMsg
+static/app.js:497   fn      leaves
+static/app.js:498   fn      checklist
+static/app.js:499   fn      bucketOf
+static/app.js:500   fn      initials
+static/app.js:501   fn      people
+static/app.js:508   fn      card
+static/app.js:521   fn      board
+static/app.js:534   fn      calendar
+static/app.js:537   fn      iso
+static/app.js:555   fn      stacked
+static/app.js:563   fn      charts
+static/app.js:565   fn      by
+static/app.js:575   fn      toToday
+static/app.js:579   fn      openTask
+static/app.js:602   fn      predList
+static/app.js:606   fn      formFields
+static/app.js:617   fn      saveTask
+static/app.js:630   fn      closeTask
+static/app.js:631   fn      taskAction
+static/app.js:640   fn      gridClick
+static/app.js:649   fn      gridChange
+static/app.js:658   fn      shareTable
+static/app.js:661   fn      share
+static/app.js:665   fn      setTab
+static/app.js:670   fn      openSettings
+static/app.js:683   fn      saveSettings
+static/app.js:694   fn      colsTable
+static/app.js:702   fn      colsSave
+static/app.js:706   fn      projTable
+static/app.js:711   fn      openAudit
+static/app.js:717   fn      openUsers
+static/app.js:834   fn      isoOf
+static/app.js:835   fn      zoneOf
+static/app.js:909   fn      download
+static/app.js:912   fn      fileName
+static/app.js:913   fn      backup
+static/app.js:916   fn      exportCsv
+static/app.js:926   fn      importFile
+static/app.js:955   fn      viewForm
+static/app.js:963   fn      viewSave
+static/app.js:980   fn      menuSet
+static/app.js:1007  fn      mailForm
+static/app.js:1012  fn      mailAuthUI
+static/app.js:1032  fn      poll
+static/app.js:1062  fn      presetOf
+static/app.js:1080  fn      mailMsg
 ```
 
-### `static/index.html` — 380 lines
+### `static/index.html` — 382 lines
 
 Milestone
 
@@ -498,8 +520,8 @@ static/index.html:320  id      dialog#d-mail
 static/index.html:322  heading Pengaturan email pengingat
 static/index.html:352  id      dialog#d-io
 static/index.html:354  heading Ekspor &amp; Impor Data
-static/index.html:370  id      dialog#d-audit
-static/index.html:371  heading Riwayat perubahan
+static/index.html:372  id      dialog#d-audit
+static/index.html:373  heading Riwayat perubahan
 ```
 
 ## 3. Tools
@@ -612,7 +634,7 @@ tests/test_oauth.py:30  method  FakeSMTP.send_message
 tests/test_oauth.py:34  def     test_oauth
 ```
 
-### `tests/test_parity.py` — 116 lines
+### `tests/test_parity.py` — 127 lines
 
 Gantt Excel / Gantt Studio parity: project fields, resource cost, work and custom columns, JSON backup and restore.
 
@@ -624,6 +646,16 @@ tests/test_parity.py:56   def     test_project_options_and_copy
 tests/test_parity.py:81   def     test_set_baseline_and_critical_route
 tests/test_parity.py:92   def     test_msproject_routes
 tests/test_parity.py:103  def     test_deadline_and_status_date
+tests/test_parity.py:119  def     test_planner_routes
+```
+
+### `tests/test_planner_excel.py` — 37 lines
+
+Microsoft Planner Excel export: import -> export keeps buckets, tasks, checklist, labels; bad files refused.
+
+```text
+tests/test_planner_excel.py:18  def     test_round_trip
+tests/test_planner_excel.py:34  def     test_rejects_other_files
 ```
 
 ### `tests/test_tooling.py` — 25 lines

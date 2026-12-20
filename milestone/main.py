@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg.types.json import Jsonb
 
-from . import auth, config, db, mailer, msproject, oauth, plan, schedule
+from . import auth, config, db, mailer, msproject, oauth, plan, planner, schedule
 
 STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static")
 COOKIE = "ms_session"
@@ -703,6 +703,26 @@ def routes(app):
         """Import a Microsoft Project XML file (MS Project: File > Save As > XML) as a new timeline."""
         try:
             p = msproject.from_xml(await request.body())
+        except ValueError as e:
+            raise bad(e)
+        return await import_doc({"kind": "labtech-project-backup", "projects": [p]}, u)
+
+    @app.get("/api/timelines/{tid}/planner")
+    def planner_export(tid: int, u=Depends(current_user)):
+        """Excel in Microsoft Planner's export layout (bucket = top-level summary task, checklist = sub-tasks)."""
+        with db.pool.connection() as c:
+            need(c, tid, u, "viewer")
+            tl = row(c.execute("select * from timelines where id=%s and not archived", (tid,)).fetchone())
+            if not tl:
+                raise HTTPException(404, "Timeline tidak ditemukan")
+            p = backup_doc(c, [tl])["projects"][0]
+        return Response(planner.to_xlsx(p, today()), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+    @app.post("/api/import/planner", dependencies=[Depends(write_guard)])
+    async def planner_import(request: Request, u=Depends(current_user)):
+        """Import a Microsoft Planner Excel export (Plan options > Export as Excel) as a new timeline."""
+        try:
+            p = planner.from_xlsx(await request.body())
         except ValueError as e:
             raise bad(e)
         return await import_doc({"kind": "labtech-project-backup", "projects": [p]}, u)

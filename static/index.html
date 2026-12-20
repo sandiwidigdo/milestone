@@ -184,7 +184,7 @@
     <div class="ti-head"><h3 id="t-title">Informasi Tugas</h3><span class="sp"></span><button type="button" class="link ti-x" id="t-x" aria-label="Tutup">✕</button></div>
     <p class="ti-sub muted small" id="t-wbsname"></p>
     <div class="tabs ti-tabs" role="tablist">
-      <button type="button" class="tab on" data-ti="gen" role="tab">Umum</button><button type="button" class="tab" data-ti="pred" role="tab">Predecessor</button><button type="button" class="tab" data-ti="res" role="tab">Resource</button><button type="button" class="tab" data-ti="adv" role="tab">Lanjutan</button><button type="button" class="tab" data-ti="notes" role="tab">Catatan</button><button type="button" class="tab" data-ti="cf" role="tab">Kolom Kustom</button>
+      <button type="button" class="tab on" data-ti="gen" role="tab">Umum</button><button type="button" class="tab" data-ti="pred" role="tab">Predecessor</button><button type="button" class="tab" data-ti="res" role="tab">Resource</button><button type="button" class="tab" data-ti="adv" role="tab">Lanjutan</button><button type="button" class="tab" data-ti="notes" role="tab">Catatan</button><button type="button" class="tab" data-ti="cf" role="tab">Kolom Kustom</button><button type="button" class="tab" data-ti="att" role="tab">Lampiran</button><button type="button" class="tab" data-ti="chat" role="tab">Obrolan</button>
     </div>
     <p id="t-busy" class="warn" hidden></p>
     <div class="ti-top">
@@ -257,6 +257,15 @@
     </section>
     <section class="ti-pane" data-tp="cf" hidden>
       <div id="t-custom"></div>
+    </section>
+    <section class="ti-pane" data-tp="att" hidden>
+      <p class="muted small">Tambahkan tautan ke file atau situs (SharePoint, OneDrive, web). File tidak diunggah ke Milestone.</p>
+      <ul id="t-links" class="t-links"></ul>
+      <div class="row"><input id="t-link-url" type="url" placeholder="https://…" aria-label="Alamat tautan"><input id="t-link-name" placeholder="Nama (opsional)" aria-label="Nama tautan"><button type="button" class="ghost" id="t-link-add">Tambah lampiran</button></div>
+    </section>
+    <section class="ti-pane" data-tp="chat" hidden>
+      <ul id="t-chat" class="t-chat" aria-live="polite"></ul>
+      <div class="row"><textarea id="t-chat-in" rows="2" placeholder="Tulis pesan. Pakai @nama untuk menyebut anggota." aria-label="Pesan"></textarea><button type="button" id="t-chat-send">Kirim</button></div>
     </section>
     <p id="t-msg" class="err" aria-live="polite"></p>
     <div class="bar">

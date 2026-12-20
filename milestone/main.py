@@ -692,6 +692,37 @@ def routes(app):
                 return n
             return {"ok": True, "deleted": mutate(c, tid, u, fn, "delete", {"task": task_id})}
 
+    # Task chat (Planner): any member who can open the timeline may read and write; authors delete their own
+    @app.get("/api/timelines/{tid}/tasks/{task_id}/comments")
+    def comments(tid: int, task_id: int, u=Depends(current_user)):
+        with db.pool.connection() as c:
+            need(c, tid, u, "viewer")
+            return [row(r) for r in c.execute("select m.id, m.body, m.at, m.user_id, coalesce(nullif(u.name,''), u.username) as who from comments m "
+                                              "left join users u on u.id=m.user_id where m.timeline_id=%s and m.task_id=%s order by m.at", (tid, task_id))]
+
+    @app.post("/api/timelines/{tid}/tasks/{task_id}/comments", dependencies=[Depends(write_guard)])
+    async def add_comment(tid: int, task_id: int, request: Request, u=Depends(current_user)):
+        body = str((await request.json()).get("body") or "").strip()
+        if not body or len(body) > 4000:
+            raise bad(ValueError("Komentar wajib diisi, paling banyak 4000 karakter"))
+        with db.pool.connection() as c:
+            need(c, tid, u, "viewer")
+            if not c.execute("select 1 from tasks where id=%s and timeline_id=%s and not deleted", (task_id, tid)).fetchone():
+                raise HTTPException(404, "Tugas tidak ditemukan")
+            cid = c.execute("insert into comments(task_id, timeline_id, user_id, body) values (%s,%s,%s,%s) returning id",
+                            (task_id, tid, u["id"], body)).fetchone()["id"]
+            notify(c, tid, {"type": "comment", "task": task_id})
+            return {"ok": True, "id": cid}
+
+    @app.delete("/api/timelines/{tid}/tasks/{task_id}/comments/{cid}", dependencies=[Depends(write_guard)])
+    def del_comment(tid: int, task_id: int, cid: int, u=Depends(current_user)):
+        with db.pool.connection() as c:
+            need(c, tid, u, "viewer")
+            n = c.execute("delete from comments where id=%s and task_id=%s and timeline_id=%s and user_id=%s", (cid, task_id, tid, u["id"])).rowcount
+            if n:
+                notify(c, tid, {"type": "comment", "task": task_id})
+            return {"ok": bool(n)}
+
     @app.get("/api/timelines/{tid}/audit")
     def audit(tid: int, u=Depends(current_user)):
         with db.pool.connection() as c:

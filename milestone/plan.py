@@ -98,7 +98,7 @@ def clean_patch(patch):
         elif k == "custom":
             if not isinstance(v, dict) or len(v) > MAX_CUSTOM:
                 raise ValueError(f"Kolom kustom harus berupa daftar nama: nilai, paling banyak {MAX_CUSTOM}")
-            out[k] = {str(a).strip()[:60]: str(b or "").strip()[:500] for a, b in v.items() if str(a).strip() and str(b or "").strip()}
+            out[k] = {str(a).strip()[:60]: str(b or "").strip()[:4000 if str(a).strip() == "_links" else 500] for a, b in v.items() if str(a).strip() and str(b or "").strip()}
         elif k == "preds":
             preds = []
             for p in v or []:

@@ -249,6 +249,7 @@ function openWs(id) {
     }
     else if (m.type === "presence") { if (m.gone) S.peers.delete(m.cid); else S.peers.set(m.cid, m); peers(); }
     else if (m.type === "members") api(`/api/timelines/${id}`).then((d) => { S.tl.members = d.members; S.tl.role = d.role; render(); }).catch(() => {});
+    else if (m.type === "comment") { if ($("#d-task").open && S.edit?.id === m.task && !document.querySelector('#d-task [data-tp="chat"]').hidden) chatLoad().catch(() => {}); }
     else if (m.type === "archived") { toast("Timeline ini diarsipkan"); location.hash = "#/"; }
   };
 }
@@ -725,7 +726,7 @@ function toToday() { const g = $("#gantt"); g.scrollLeft = Math.max(0, (S.todayX
 const FIELDS = ["name", "resource", "priority", "status", "pct", "start", "finish", "astart", "afinish", "bstart", "bfinish", "cons", "cdate", "deadline", "bcost", "fcost", "acost", "notes", "work"];
 function openTask(id, milestone, after) {
   const t = id ? S.tasks.find((x) => x.id === id) : null;
-  S.edit = {id: t?.id ?? null, version: t?.version, preds: (t?.preds || []).map((p) => ({...p})), after: after ?? S.focus};
+  S.edit = {id: t?.id ?? null, version: t?.version, preds: (t?.preds || []).map((p) => ({...p})), links: linksOf(t?.custom), after: after ?? S.focus};
   $("#t-title").textContent = tr("Informasi Tugas"); $("#t-wbsname").textContent = t ? `${t.wbs} ${t.name}` : tr(milestone ? "Tambah milestone" : "Tambah tugas"); tiTab("gen");
   $("#t-priority").innerHTML = S.tl.priorities.map((p) => `<option value="${esc(p)}">${esc(p || "(tanpa prioritas)")}</option>`).join("");
   $("#t-status").innerHTML = S.tl.statuses.map((p) => `<option value="${esc(p)}">${esc(p || "(otomatis)")}</option>`).join("");
@@ -742,7 +743,7 @@ function openTask(id, milestone, after) {
   for (const [id, k, d] of TI_VALS) $("#t-" + id).value = cx[k] ?? d;
   $("#t-wbs").value = t?.wbs || ""; $("#t-ms").checked = $("#t-type").value === "M"; $("#t-ms").disabled = $("#t-type").disabled;
   $(t?.cons === "MSO" ? "#t-sm-man" : "#t-sm-auto").checked = true; $("#t-sm-man").disabled = $("#t-sm-auto").disabled = parent || ro; smSync();
-  predList(); picList(); $("#t-msg").textContent = "";
+  predList(); linkList(); picList(); $("#t-msg").textContent = "";
   const cols = S.tl.custom_cols || [];
   $("#t-custom").innerHTML = cols.length ? `<table class="ti-table"><thead><tr><th>${tr("Nama kolom kustom")}</th><th>${tr("Nilai")}</th></tr></thead><tbody>` + cols.map((c, i) => `<tr><td>${esc(c)}</td><td><input data-col="${esc(c)}" id="t-cx${i}" aria-label="${esc(c)}" value="${esc((t?.custom || {})[c] || "")}"${ro ? " disabled" : ""}></td></tr>`).join("") + "</tbody></table>" : `<p class="muted small">${tr("Belum ada kolom kustom. Tambahkan di Pengaturan > Kolom.")}</p>`;
   const su = t ? succOf(t.id) : []; $("#t-succ").textContent = su.length ? "Penerus (dependents): " + su.map((x) => `${x.wbs} ${x.name}`).join(", ") : "";
@@ -764,7 +765,23 @@ function smSync() {  // Manually Scheduled: constraint fields are not editable (
   $("#t-cons").disabled = $("#t-cdate").disabled = man || ro;
   $("#t-advnote").textContent = man ? tr("Sebagian kolom di atas tidak bisa diubah karena tugas dijadwalkan manual.") : "";
 }
+// Attachments (links only, Planner "Add attachment > Link") in custom._links: one "url name" per line
+const linksOf = (cx) => String(cx?._links || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.indexOf(" "); return i < 0 ? {url: l, name: ""} : {url: l.slice(0, i), name: l.slice(i + 1)}; });
+function linkList() {
+  const ro = !canEdit();
+  $("#t-links").innerHTML = S.edit.links.map((l, i) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.name || l.url)}</a>${ro ? "" : ` <button type="button" class="link" data-rml="${i}" aria-label="${tr("Hapus")}">✕</button>`}</li>`).join("") || `<li class="muted small">${tr("Belum ada lampiran")}</li>`;
+  $("#t-link-add").disabled = $("#t-link-url").disabled = $("#t-link-name").disabled = ro;
+}
+// Task chat (Planner): comments with @mentions
+async function chatLoad() {
+  const id = S.edit?.id; if (!id) { $("#t-chat").innerHTML = `<li class="muted small">${tr("Simpan tugas dulu untuk mengobrol.")}</li>`; return; }
+  const cs = await api(`/api/timelines/${S.tl.id}/tasks/${id}/comments`);
+  const mention = (b) => esc(b).replace(/(^|\s)@([\w.-]+)/g, '$1<b class="mention">@$2</b>');
+  $("#t-chat").innerHTML = cs.map((c) => `<li><div class="small muted">${esc(c.who || "?")} · ${esc(new Date(c.at).toLocaleString(document.documentElement.lang === "en" ? "en-GB" : "id-ID", {day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"}))}${c.user_id === S.me.id ? ` <button type="button" class="link" data-rmc="${c.id}" aria-label="${tr("Hapus")}">✕</button>` : ""}</div><div class="chat-b">${mention(c.body)}</div></li>`).join("") || `<li class="muted small">${tr("Mulai percakapan")}</li>`;
+  const ul = $("#t-chat"); ul.scrollTop = ul.scrollHeight;
+}
 function tiTab(k) {
+  if (k === "chat") chatLoad().catch((e) => { $("#t-msg").textContent = e.message; });
   document.querySelectorAll("#d-task [data-ti]").forEach((b) => { b.classList.toggle("on", b.dataset.ti === k); b.setAttribute("aria-selected", b.dataset.ti === k); });
   document.querySelectorAll("#d-task [data-tp]").forEach((p) => { p.hidden = p.dataset.tp !== k; });
 }
@@ -780,7 +797,8 @@ function formFields() {
   }
   if (canEdit()) { f.custom = {...(t?.custom || {})};
     for (const [id, k] of TI_FLAGS) { if ($("#t-" + id).checked) f.custom[k] = "1"; else delete f.custom[k]; }
-    for (const [id, k, d] of TI_VALS) { const v = String($("#t-" + id).value || "").trim(); if (v && v !== d) f.custom[k] = v; else delete f.custom[k]; } document.querySelectorAll("#t-custom [data-col]").forEach((el) => { if (el.value.trim()) f.custom[el.dataset.col] = el.value.trim(); else delete f.custom[el.dataset.col]; }); }
+    for (const [id, k, d] of TI_VALS) { const v = String($("#t-" + id).value || "").trim(); if (v && v !== d) f.custom[k] = v; else delete f.custom[k]; }
+    const lk = S.edit.links.map((l) => (l.url + " " + l.name).trim()).join("\n"); if (lk) f.custom._links = lk; else delete f.custom._links; document.querySelectorAll("#t-custom [data-col]").forEach((el) => { if (el.value.trim()) f.custom[el.dataset.col] = el.value.trim(); else delete f.custom[el.dataset.col]; }); }
   if (t) for (const k of Object.keys(f)) if (JSON.stringify(f[k] ?? null) === JSON.stringify(t[k] ?? null) && k !== "duration") delete f[k];  // send only what changed
   if (t && f.duration === t.duration) delete f.duration;
   return f;
@@ -1088,6 +1106,17 @@ $("#addm").addEventListener("click", () => openTask(null, true));
 $("#t-save").addEventListener("click", saveTask);
 $("#t-cancel").addEventListener("click", closeTask);
 $("#t-x").addEventListener("click", closeTask);
+$("#t-link-add").addEventListener("click", () => {
+  const url = $("#t-link-url").value.trim(); if (!/^https?:\/\/\S+$/i.test(url)) { $("#t-msg").textContent = tr("Tautan harus diawali http:// atau https://"); return; }
+  S.edit.links.push({url, name: $("#t-link-name").value.trim().replace(/\s+/g, " ")}); $("#t-link-url").value = $("#t-link-name").value = ""; $("#t-msg").textContent = ""; linkList();
+});
+$("#t-links").addEventListener("click", (e) => { const b = e.target.closest("[data-rml]"); if (b) { S.edit.links.splice(+b.dataset.rml, 1); linkList(); } });
+$("#t-chat-send").addEventListener("click", async () => {
+  const body = $("#t-chat-in").value.trim(); if (!body || !S.edit?.id) return;
+  try { await api(`/api/timelines/${S.tl.id}/tasks/${S.edit.id}/comments`, {body}); $("#t-chat-in").value = ""; await chatLoad(); } catch (err) { $("#t-msg").textContent = err.message; }
+});
+$("#t-chat-in").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#t-chat-send").click(); } });
+$("#t-chat").addEventListener("click", async (e) => { const b = e.target.closest("[data-rmc]"); if (!b) return; await api(`/api/timelines/${S.tl.id}/tasks/${S.edit.id}/comments/${b.dataset.rmc}`, undefined, "DELETE"); chatLoad(); });
 $("#d-task .ti-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-ti]"); if (b) tiTab(b.dataset.ti); });
 $("#t-ms").addEventListener("change", () => { $("#t-type").value = $("#t-ms").checked ? "M" : "T"; });
 $("#t-sm-man").addEventListener("change", smSync); $("#t-sm-auto").addEventListener("change", smSync);

@@ -95,6 +95,16 @@ const EN = {
   "Sebagian kolom di atas tidak bisa diubah karena tugas dijadwalkan manual.": "Some of the fields above are not editable because the task is Manually Scheduled.",
   "Belum ada kolom kustom. Tambahkan di Pengaturan > Kolom.": "No custom fields yet. Add them in Settings > Columns.", "Predecessor tidak dikenal": "Unknown predecessor",
   "Tambah tugas": "Add task", "Tambah milestone": "Add milestone", "OK": "OK", "Jeda": "Lag", "ID": "ID", "Resource": "Resources",
+  // navigation pane (Microsoft Planner names)
+  "Buat timeline": "Create a plan", "Hari saya": "My day", "Tugas saya": "My tasks", "Disematkan": "Pinned", "Terakhir": "Recent", "Dibagikan": "Shared",
+  "Pribadi": "Personal", "Direkomendasikan": "Recommended", "Cari timeline": "Search timelines", "Diakses oleh Anda": "Accessed by you", "Privasi": "Privacy",
+  "Dibagikan dengan": "Shared with", "Hanya Anda": "Only you", "Progres": "Progress", "Sematkan": "Pin", "Lepas sematan": "Unpin", "baru saja": "just now",
+  "mnt lalu": "m ago", "jam lalu": "h ago", "Tidak ada timeline di sini.": "No timelines here.", "Tidak ada tugas.": "No tasks.", "Navigasi": "Navigation",
+  "Ciutkan / buka panel navigasi": "Collapse / expand the navigation pane", "Sematkan timeline dengan 📌 di daftar Timeline saya.": "Pin a timeline with 📌 in My timelines.",
+  "Timeline yang punya tugas belum selesai dengan nama Anda di kolom PIC, dan belum disematkan.": "Timelines with unfinished tasks assigned to you that you have not pinned.",
+  "Tugas dengan nama Anda di kolom PIC yang sedang berjalan atau jatuh tempo hari ini / terlambat.": "Tasks assigned to you that are in progress, due today or late.",
+  "Semua tugas belum selesai dengan nama Anda (username, nama atau email) di kolom PIC, dari semua timeline yang bisa Anda buka.": "All unfinished tasks assigned to you (username, name or email) in every timeline you can open.",
+  "Filter timeline": "Filter timelines",
   // messages
   "Tersimpan": "Saved", "Dihapus": "Deleted", "Diarsipkan": "Archived", "Tugas diperbarui": "Task updated", "Pengaturan disimpan": "Settings saved",
   "Baseline tugas disimpan": "Task baseline saved", "Backup JSON diunduh": "JSON backup downloaded", "File CSV diunduh": "CSV file downloaded",

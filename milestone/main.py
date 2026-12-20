@@ -425,8 +425,31 @@ def routes(app):
             tls = [row(r) for r in c.execute(q, () if u["is_admin"] else (u["id"],))]
             for t in tls:
                 t["summary"] = plan.summary(load_tasks(c, t["id"]), today(), t)
-                t["members"] = c.execute("select count(*) n from members where timeline_id=%s", (t["id"],)).fetchone()["n"]
+                names = [r["n"] for r in c.execute("select coalesce(nullif(u.name, ''), u.username) n from members m join users u on u.id=m.user_id"
+                                                   " where m.timeline_id=%s order by n", (t["id"],))]
+                t["members"], t["member_names"] = len(names), names
         return {"timelines": tls, "today": today()}
+
+    @app.get("/api/mytasks")
+    def my_tasks(u=Depends(current_user)):
+        """Planner "My tasks": unfinished tasks whose PIC names this user (username, name or email), in every
+        timeline the user can open. "My day" is the subset due today or late, filtered in the browser."""
+        with db.pool.connection() as c:
+            me = c.execute("select username, name, email from users where id=%s", (u["id"],)).fetchone()
+            keys = {str(x).strip().lower() for x in (me["username"], me["name"], me.get("email")) if x and str(x).strip()}
+            q = ("select id, name from timelines where not archived" if u["is_admin"] else
+                 "select t.id, t.name from timelines t join members m on m.timeline_id=t.id and m.user_id=%s where not archived")
+            out = []
+            for tl in c.execute(q, () if u["is_admin"] else (u["id"],)).fetchall():
+                for t in load_tasks(c, tl["id"]):
+                    names = {p.strip().lower() for p in (t.get("resource") or "").replace(";", ",").split(",") if p.strip()}
+                    if t.get("parent") or (t.get("custom") or {}).get("_inactive") or not names & keys or plan.task_state(t, today()) == "done":
+                        continue
+                    out.append({"timeline_id": tl["id"], "timeline": tl["name"], "id": t["id"], "wbs": t["wbs"], "name": t["name"],
+                                "start": t["start"], "finish": t["finish"], "pct": t.get("pct"), "priority": t.get("priority") or "",
+                                "state": plan.task_state(t, today())})
+        out.sort(key=lambda x: (x["finish"] or "9999", x["timeline"]))
+        return {"tasks": out, "today": today()}
 
     @app.post("/api/timelines", dependencies=[Depends(write_guard)])
     async def new_timeline(request: Request, u=Depends(current_user)):

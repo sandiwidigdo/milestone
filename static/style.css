@@ -194,3 +194,28 @@ dialog.ti .bar button#t-save{min-width:90px}
 #gantt tr.inactive td{color:var(--c-muted)!important;text-decoration:line-through}
 .ti-tabs .tab{padding:4px 10px;font-size:13px;white-space:nowrap;min-height:0}
 dialog.ti form{max-height:88vh;overflow:auto}
+/* Planner-style collapsible navigation pane */
+.shell{display:flex;align-items:stretch;min-height:calc(100vh - 56px)}
+.shell>main{flex:1;min-width:0}
+.side{flex:0 0 250px;width:250px;border-right:1px solid var(--c-line);background:var(--c-bg,#fff);padding:12px 10px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;align-self:flex-start;height:calc(100vh - 56px);overflow:auto}
+.side.mini{flex-basis:58px;width:58px}
+.side.mini .lbl{display:none}
+.side-tog{align-self:flex-start}
+.side-new{display:flex;align-items:center;gap:8px;justify-content:center;font-weight:600;margin:6px 0 10px}
+.side.mini .side-new{padding:8px 0}
+.side-nav{display:flex;flex-direction:column;gap:2px}
+.side-nav a,.side-pins a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--c-text);text-decoration:none}
+.side-nav a:hover,.side-pins a:hover{background:var(--c-soft,#f1f5f9)}
+.side-nav a.on,.side-pins a.on{background:var(--c-soft,#eef2ff);font-weight:600;box-shadow:inset 3px 0 0 var(--c-accent,#0ea5e9)}
+.side-h{font-size:13px;font-weight:500;color:var(--c-muted);margin:14px 10px 4px}
+.side-pins .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pav{display:inline-grid;place-items:center;flex:0 0 26px;width:26px;height:26px;border-radius:6px;background:#7c3aed;color:#fff;font-size:11px;font-weight:700}
+.plan-tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 12px}
+.plan-tabs .pill{border:1px solid var(--c-line);border-radius:999px;padding:6px 16px;background:var(--c-bg,#fff);color:var(--c-text)}
+.plan-tabs .pill.on{border:2px solid var(--c-accent,#0ea5e9);font-weight:600}
+.plan-tabs input{max-width:220px}
+.plantable td,.mytable td{vertical-align:middle}
+.pname{display:inline-flex;align-items:center;gap:10px;font-weight:600;color:var(--c-text)}
+.pinb{opacity:.3;filter:grayscale(1)}.pinb.on{opacity:1;filter:none}
+#v-tl>.bar .modes{margin:0 8px}
+@media (max-width:800px){.side{display:none}}

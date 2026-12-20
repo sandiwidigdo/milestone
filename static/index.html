@@ -25,6 +25,18 @@
   <button type="button" class="ghost icon" id="logout" title="Keluar" aria-label="Keluar" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button>
 </header>
 
+<div class="shell">
+<aside id="side" class="side" hidden aria-label="Navigasi">
+  <button type="button" class="ghost icon side-tog" id="side-tog" title="Ciutkan / buka panel navigasi" aria-label="Ciutkan / buka panel navigasi" aria-expanded="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 10l-2 2 2 2"/></svg></button>
+  <button type="button" class="side-new" id="side-new" title="Buat timeline"><span aria-hidden="true">＋</span><span class="lbl">Buat timeline</span></button>
+  <nav class="side-nav">
+    <a href="#/myday" data-nav="myday" title="Hari saya"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="lbl">Hari saya</span></a>
+    <a href="#/mytasks" data-nav="mytasks" title="Tugas saya"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l8-3 8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9z"/><path d="M9 12l2 2 4-4"/></svg><span class="lbl">Tugas saya</span></a>
+    <a href="#/" data-nav="plans" title="Timeline saya"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span class="lbl">Timeline saya</span></a>
+  </nav>
+  <h2 class="side-h lbl">Disematkan</h2>
+  <div id="side-pins" class="side-pins"></div>
+</aside>
 <main>
   <section id="v-login" class="view login" hidden>
     <div class="login-form">
@@ -80,7 +92,12 @@
       <label class="btn ghost">Impor (JSON / MS Project / Planner)<input type="file" id="import" accept=".json,.xml,.xlsx" hidden></label>
       <button type="button" id="new-tl">+ Timeline baru</button>
     </div>
-    <div class="grid" id="tl-cards"></div>
+    <div class="plan-tabs" id="plan-tabs" role="tablist" aria-label="Filter timeline">
+      <button type="button" class="pill on" data-pf="recent" role="tab">Terakhir</button><button type="button" class="pill" data-pf="shared" role="tab">Dibagikan</button><button type="button" class="pill" data-pf="personal" role="tab">Pribadi</button><button type="button" class="pill" data-pf="pinned" role="tab">Disematkan</button><button type="button" class="pill" data-pf="recommended" role="tab">Direkomendasikan</button>
+      <input id="plan-q" type="search" placeholder="Cari timeline" aria-label="Cari timeline">
+    </div>
+    <div class="scroll" id="plan-wrap"><table class="dtable plantable" id="plan-table"></table></div>
+    <div class="grid" id="tl-cards" hidden></div>
     <div id="dash" hidden>
       <div class="dash2">
         <div class="card"><h2>Distribusi Status Tugas (Semua Proyek)</h2><div id="dash-donut"></div></div>
@@ -94,7 +111,14 @@
     <div class="bar wrap">
       <button type="button" class="ghost icon" id="back" title="Semua timeline" aria-label="Semua timeline"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
       <h1 id="tl-name" class="sr-only"></h1>
-      <span id="tl-role" class="chip"></span><span id="tl-lead" class="muted small"></span>
+      <div class="modes" id="modes" role="tablist" aria-label="Mode tampilan">
+        <button type="button" role="tab" data-mode="gantt" aria-selected="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg> Grid / Gantt</button>
+        <button type="button" role="tab" data-mode="board" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg> Board</button>
+        <button type="button" role="tab" data-mode="calendar" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg> Kalender</button>
+        <button type="button" role="tab" data-mode="charts" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg> Grafik</button>
+        <select id="bgroup" aria-label="Kelompokkan board" hidden><option value="bucket">Board per: tugas induk (bucket)</option><option value="state">Board per: status</option><option value="priority">Board per: prioritas</option><option value="resource">Board per: PIC</option></select>
+      </div>
+      <span id="tl-role" hidden></span><button type="button" class="link pinb" id="pin-btn" title="Sematkan" aria-label="Sematkan" aria-pressed="false">📌</button><span id="tl-lead" class="muted small"></span>
       <span class="sp"></span>
       <button type="button" class="ghost icon" id="share-btn" title="Bagikan" aria-label="Bagikan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
       <button type="button" class="ghost icon" id="set-btn" title="Pengaturan timeline" aria-label="Pengaturan timeline"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -104,13 +128,6 @@
     </div>
     <div class="kpis" id="kpis"></div>
     <div class="card">
-            <div class="modes" id="modes" role="tablist" aria-label="Mode tampilan">
-        <button type="button" role="tab" data-mode="gantt" aria-selected="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg> Grid / Gantt</button>
-        <button type="button" role="tab" data-mode="board" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg> Board</button>
-        <button type="button" role="tab" data-mode="calendar" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg> Kalender</button>
-        <button type="button" role="tab" data-mode="charts" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg> Grafik</button>
-        <select id="bgroup" aria-label="Kelompokkan board" hidden><option value="bucket">Board per: tugas induk (bucket)</option><option value="state">Board per: status</option><option value="priority">Board per: prioritas</option><option value="resource">Board per: PIC</option></select>
-      </div>
 <div class="bar wrap">
         <span id="edit-tools">
           <button type="button" id="add">+ Tugas</button>
@@ -151,7 +168,13 @@
     <input id="u-q" type="search" placeholder="Cari akun" aria-label="Cari akun">
     <div class="scroll"><table id="u-table"></table></div>
   </section>
+  <section id="v-my" class="view" hidden>
+    <div class="bar"><h1 id="my-title">Tugas saya</h1><span class="sp"></span></div>
+    <p class="muted small" id="my-note"></p>
+    <div class="scroll"><table class="dtable mytable" id="my-table"></table></div>
+  </section>
 </main>
+</div>
 
 <dialog id="d-task" class="dlg ti" aria-labelledby="t-title">
   <form method="dialog">

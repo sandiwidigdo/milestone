@@ -83,7 +83,7 @@ Successors, Est. cost) and summary-task dates, duration and % stay read only.
 |---|---|---|
 | Buat timeline | Create a plan | new timeline |
 | Hari saya | My day | my tasks that are in progress, due today or late |
-| Tugas saya | My tasks | every unfinished, active task whose PIC names me (username, name or email), across the timelines I can open |
+| Tugas saya | My tasks > Assigned to me | every active task whose PIC names me (username, name, email or the part before @), across the timelines I can open; completed ones struck through at the bottom, with the Source timeline; a click opens the task. PIC suggests timeline members and resources (U405) |
 | Timeline saya | My plans | table: Name, Progress, Accessed by you, Privacy, Shared with; filters Recent, Shared, Personal, Pinned, Recommended |
 | Disematkan | Pinned | pinned timelines (📌 in the table or next to the view tabs) |
 

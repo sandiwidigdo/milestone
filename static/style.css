@@ -219,3 +219,4 @@ dialog.ti form{max-height:88vh;overflow:auto}
 .pinb{opacity:.3;filter:grayscale(1)}.pinb.on{opacity:1;filter:none}
 #v-tl>.bar .modes{margin:0 8px}
 @media (max-width:800px){.side{display:none}}
+.mydone td{color:var(--c-muted)}.mydone a{text-decoration:line-through;color:var(--c-muted)}.mytable .ck{color:#7c3aed}

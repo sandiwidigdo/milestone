@@ -174,11 +174,13 @@ async function sidePins() {
 async function openMy(day) {
   S.myDay = day; show("my"); $("#crumb").textContent = ""; $("#online").textContent = "";
   $("#my-title").textContent = tr(day ? "Hari saya" : "Tugas saya");
-  const d = await api("/api/mytasks"), list = day ? d.tasks.filter((t) => t.finish && t.finish <= d.today || (t.start && t.start <= d.today && t.state !== "done")) : d.tasks;
-  $("#my-note").textContent = tr(day ? "Tugas dengan nama Anda di kolom PIC yang sedang berjalan atau jatuh tempo hari ini / terlambat." : "Semua tugas belum selesai dengan nama Anda (username, nama atau email) di kolom PIC, dari semua timeline yang bisa Anda buka.");
-  $("#my-table").innerHTML = `<thead><tr><th>${tr("Tugas")}</th><th>${tr("Timeline")}</th><th>Start</th><th>Finish</th><th>%</th><th>${tr("Prioritas")}</th><th>${tr("Status")}</th></tr></thead><tbody>`
-    + (list.map((t) => `<tr><td><a href="#/t/${t.timeline_id}" data-task="${t.id}">${esc(t.wbs)} ${esc(t.name)}</a></td><td>${esc(t.timeline)}</td><td>${tglS(t.start)}</td><td>${tglS(t.finish)}</td><td>${pc(t.pct)}</td><td>${esc(t.priority)}</td><td class="st-${t.state}">${STATE[t.state]}</td></tr>`).join("")
-    || `<tr><td colspan="7" class="muted">${tr("Tidak ada tugas.")}</td></tr>`) + "</tbody>";
+  const d = await api("/api/mytasks"), open = d.tasks.filter((t) => t.state !== "done");
+  const list = day ? open.filter((t) => (t.finish && t.finish <= d.today) || (t.start && t.start <= d.today)) : d.tasks;
+  $("#my-note").textContent = tr(day ? "Tugas yang ditugaskan ke Anda yang sedang berjalan, jatuh tempo hari ini atau terlambat." : "Ditugaskan ke saya: tugas dengan nama Anda (username, nama atau email) di kolom PIC, dari semua timeline yang bisa Anda buka. Tugas selesai dicoret di bawah.");
+  const row = (t) => `<tr class="${t.state === "done" ? "mydone" : ""}"><td><span class="ck" aria-hidden="true">${t.state === "done" ? "✔" : "○"}</span> <a href="#/t/${t.timeline_id}" data-task="${t.id}">${esc(t.name)}</a></td><td><span class="pav" aria-hidden="true">${esc(planInit(t.timeline))}</span> ${esc(t.timeline)}</td><td>${tglS(t.start)}</td><td>${tglS(t.finish)}</td><td>${pc(t.pct)}</td><td>${esc(t.priority)}</td><td class="st-${t.state}">${STATE[t.state]}</td></tr>`;
+  const empty = `<tr><td colspan="7" class="muted">${tr("Tidak ada tugas yang ditugaskan ke Anda.")} ${esc(tr("Isi kolom PIC dengan username atau nama akun Anda:"))} <b>${esc(S.me.username)}</b>${S.me.name ? ` / <b>${esc(S.me.name)}</b>` : ""}.</td></tr>`;
+  $("#my-table").innerHTML = `<thead><tr><th>${tr("Nama tugas")}</th><th>${tr("Sumber")}</th><th>Start</th><th>Finish</th><th>%</th><th>${tr("Prioritas")}</th><th>${tr("Status")}</th></tr></thead><tbody>`
+    + (list.map(row).join("") || empty) + "</tbody>";
 }
 
 // ---- Dashboard Ringkasan (Gantt Studio): status donut, cost per project, cross-project table ---------------------------
@@ -214,6 +216,7 @@ async function openTimeline(id) {
   const d = await api(`/api/timelines/${id}`);
   S.tl = d; S.tasks = d.tasks; S.rev = d.rev; S.peers.clear(); S.fold.clear();
   show("tl"); render(); toToday(); openWs(id);
+  if (S.openAfter) { const t = S.openAfter; S.openAfter = null; if (S.tasks.some((x) => x.id === t)) { selectTask(t); openTask(t); } }
   recent()[id] = Date.now(); localStorage.setItem("ms-recent", JSON.stringify(S.recent)); pinBtn(); sidePins();
 }
 
@@ -556,10 +559,11 @@ function cellFields(t, c, v) {
 }
 function cellEdit(td, id, c) {
   const t = S.tasks.find((x) => x.id === id), kind = cellKind(t, c); if (!kind || S.cell) return;
-  const old = String(cellRaw(t, c));
+  const old = String(cellRaw(t, c)); if (c === "resource") picList();
   const el = kind === "select" ? document.createElement("select") : document.createElement("input");
   if (kind === "select") el.innerHTML = S.tl.priorities.map((p) => `<option value="${esc(p)}">${esc(p || tr("(tanpa prioritas)"))}</option>`).join("");
   else el.type = kind === "date" ? "date" : kind === "num" ? "number" : "text";
+  if (c === "resource") el.setAttribute("list", "pic-list");
   el.value = old; el.className = "cell-ed"; el.setAttribute("aria-label", c);
   S.cell = {id, c}; td.classList.add("editing"); td.dataset.html = td.innerHTML; td.textContent = ""; td.append(el); el.focus(); el.select?.();
   let done = false;
@@ -718,7 +722,7 @@ function openTask(id, milestone, after) {
   for (const [id, k, d] of TI_VALS) $("#t-" + id).value = cx[k] ?? d;
   $("#t-wbs").value = t?.wbs || ""; $("#t-ms").checked = $("#t-type").value === "M"; $("#t-ms").disabled = $("#t-type").disabled;
   $(t?.cons === "MSO" ? "#t-sm-man" : "#t-sm-auto").checked = true; $("#t-sm-man").disabled = $("#t-sm-auto").disabled = parent || ro; smSync();
-  predList(); $("#t-msg").textContent = "";
+  predList(); picList(); $("#t-msg").textContent = "";
   const cols = S.tl.custom_cols || [];
   $("#t-custom").innerHTML = cols.length ? `<table class="ti-table"><thead><tr><th>${tr("Nama kolom kustom")}</th><th>${tr("Nilai")}</th></tr></thead><tbody>` + cols.map((c, i) => `<tr><td>${esc(c)}</td><td><input data-col="${esc(c)}" id="t-cx${i}" aria-label="${esc(c)}" value="${esc((t?.custom || {})[c] || "")}"${ro ? " disabled" : ""}></td></tr>`).join("") + "</tbody></table>" : `<p class="muted small">${tr("Belum ada kolom kustom. Tambahkan di Pengaturan > Kolom.")}</p>`;
   const su = t ? succOf(t.id) : []; $("#t-succ").textContent = su.length ? "Penerus (dependents): " + su.map((x) => `${x.wbs} ${x.name}`).join(", ") : "";
@@ -909,6 +913,13 @@ $("#side-tog").addEventListener("click", () => { const mini = !$("#side").classL
 $("#side-new").addEventListener("click", () => $("#new-tl").click());
 $("#plan-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-pf]"); if (b) { S.planFilter = b.dataset.pf; planTable(); } });
 $("#plan-q").addEventListener("input", () => planTable());
+$("#my-table").addEventListener("click", (e) => { const a = e.target.closest("a[data-task]"); if (a) S.openAfter = +a.dataset.task; });
+// PIC suggestions: timeline members (username and name), so "Tugas saya" finds the task (Planner assigns people, not text)
+function picList() {
+  const o = new Set(); (S.tl?.members || []).forEach((m) => { if (m.username) o.add(m.username); if (m.name) o.add(m.name); });
+  (S.tl?.resources || []).forEach((r) => r.name && o.add(r.name));
+  $("#pic-list").innerHTML = [...o].map((x) => `<option value="${esc(x)}">`).join("");
+}
 $("#plan-table").addEventListener("click", (e) => { const b = e.target.closest("[data-pin]"); if (b) pinToggle(+b.dataset.pin); });
 $("#pin-btn").addEventListener("click", () => S.tl && pinToggle(S.tl.id));
 $("#new-tl").addEventListener("click", async () => { const n = prompt("Nama timeline"); if (!n) return; try { const r = await api("/api/timelines", {name: n}); location.hash = `#/t/${r.id}`; } catch (err) { toast(err.message, true); } });

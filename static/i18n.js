@@ -105,6 +105,9 @@ const EN = {
   "Tugas dengan nama Anda di kolom PIC yang sedang berjalan atau jatuh tempo hari ini / terlambat.": "Tasks assigned to you that are in progress, due today or late.",
   "Semua tugas belum selesai dengan nama Anda (username, nama atau email) di kolom PIC, dari semua timeline yang bisa Anda buka.": "All unfinished tasks assigned to you (username, name or email) in every timeline you can open.",
   "Filter timeline": "Filter timelines",
+  "Sumber": "Source", "Tidak ada tugas yang ditugaskan ke Anda.": "No tasks are assigned to you.", "Isi kolom PIC dengan username atau nama akun Anda:": "Put your username or account name in the PIC column:",
+  "Tugas yang ditugaskan ke Anda yang sedang berjalan, jatuh tempo hari ini atau terlambat.": "Tasks assigned to you that are in progress, due today or late.",
+  "Ditugaskan ke saya: tugas dengan nama Anda (username, nama atau email) di kolom PIC, dari semua timeline yang bisa Anda buka. Tugas selesai dicoret di bawah.": "Assigned to me: tasks with your username, name or email in the PIC column, from every timeline you can open. Completed tasks are struck through below.",
   // messages
   "Tersimpan": "Saved", "Dihapus": "Deleted", "Diarsipkan": "Archived", "Tugas diperbarui": "Task updated", "Pengaturan disimpan": "Settings saved",
   "Baseline tugas disimpan": "Task baseline saved", "Backup JSON diunduh": "JSON backup downloaded", "File CSV diunduh": "CSV file downloaded",

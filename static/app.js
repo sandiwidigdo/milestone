@@ -31,7 +31,7 @@ const THEMES = {
   mono: {...STUDIO, plan: "#94a3b8", prog: "#334155", act: "#cbd5e1", par: "#64748b", parprog: "#1e293b", ms: "#0f172a", parrow: "#f1f5f9", plantag: "#334155", acttag: "#475569", accent: "#334155", pct: "#334155"},
 };
 const VDEF = {theme: "studio", colors: {...STUDIO}, rh: 22, act: true, base: true, prog: true, late: true, deps: true, today: true,
-  text: "pct-name", label: "inside", tsize: 10, tchars: 50, tbold: true, we: true, hol: true, ws: 1, wn: "month", df: "short", cols: ["start", "finish", "dur", "pct"], kpis: []};
+  text: "pct-name", label: "inside", tsize: 10, tchars: 50, tbold: true, we: true, hol: true, ws: 1, wn: "month", df: "short", cols: ["start", "finish", "dur", "pct"], kpis: [], actmode: "tracking"};
 let V = (() => { try { const o = JSON.parse(localStorage.getItem("ms-view") || "{}"); const cols = Array.isArray(o.cols) ? (o.cols.some((c) => ["start", "finish", "dur", "pct"].includes(c)) ? o.cols : ["start", "finish", "dur", "pct", ...o.cols]) : VDEF.cols;
     return {...VDEF, ...o, cols, colors: {...STUDIO, ...(THEMES[o.theme] || {}), ...(o.theme === "custom" ? o.colors : {})}}; } catch { return {...VDEF}; } })();
 function applyView() {
@@ -244,8 +244,8 @@ function header(lo, hi, x, scale, W) {
 }
 
 function body(tasks, lo, hi, x, scale, W) {
-  const label = V.label, H = tasks.length * 2 * RH, ppd = SCALE[scale], cal = S.tl.calendar || {days: [0, 1, 2, 3, 4], holidays: []}, hol = new Set(cal.holidays || []); let g = "";
-  tasks.forEach((t, i) => { if (t.parent) g += `<rect y="${i * 2 * RH}" width="${W}" height="${2 * RH}" class="parbg"/>`; g += `<line x1="0" y1="${(i + 1) * 2 * RH}" x2="${W}" y2="${(i + 1) * 2 * RH}" class="gl"/>`; });
+  const label = V.label, R = ROWH(), sp = split(), H = tasks.length * R, ppd = SCALE[scale], cal = S.tl.calendar || {days: [0, 1, 2, 3, 4], holidays: []}, hol = new Set(cal.holidays || []); let g = "";
+  tasks.forEach((t, i) => { if (t.parent) g += `<rect y="${i * R}" width="${W}" height="${R}" class="parbg"/>`; g += `<line x1="0" y1="${(i + 1) * R}" x2="${W}" y2="${(i + 1) * R}" class="gl"/>`; });
   for (let t = lo; t < hi; t += DAY) {
     const d = new Date(t), xx = x(d.toISOString().slice(0, 10));
     const iso = d.toISOString().slice(0, 10), wd = (d.getUTCDay() + 6) % 7;  // calendar days: 0 = Monday
@@ -256,7 +256,7 @@ function body(tasks, lo, hi, x, scale, W) {
       g += `<line x1="${xx}" y1="0" x2="${xx}" y2="${H}" class="gl v"/>`;
   }
   tasks.forEach((t, i) => {
-    const y = i * 2 * RH, pct = Math.max(0, Math.min(100, t.pct || 0)), late = V.late && stateOf(t) === "late", bh = RH - 6, ty = y + RH / 2 + 4;
+    const y = i * R, pct = Math.max(0, Math.min(100, t.pct || 0)), late = V.late && stateOf(t) === "late", bh = sp || !V.act ? RH - 6 : Math.round((RH - 6) * 0.62), ty = y + 3 + bh / 2 + 4;
     if (t.start && t.finish) {
       const x0 = x(t.start), w = Math.max(4, x(t.finish, 1) - x0), tip = `${esc(t.wbs)} ${esc(t.name)}: ${tgl(t.start)} – ${tgl(t.finish)} · ${pc(t.pct)}`;
       if (t.milestone) { const r = Math.min(8, RH / 2 - 2); g += `<path d="M${x0 + 2} ${y + RH / 2 - r}l${r} ${r}-${r} ${r}-${r}-${r}z" class="ms"><title>${tip}</title></path>`; }
@@ -273,14 +273,14 @@ function body(tasks, lo, hi, x, scale, W) {
     if (V.base && t.bstart && t.bfinish && !t.milestone) { const x0 = x(t.bstart); g += `<rect x="${x0}" y="${y + RH - 3}" width="${Math.max(3, x(t.bfinish, 1) - x0)}" height="3" class="base"><title>Baseline ${tgl(t.bstart)} – ${tgl(t.bfinish)}</title></rect>`; }
     if (t.astart && V.act) {
       const ae = t.afinish || (pct >= 100 ? t.finish : S.tl.today), x0 = x(t.astart), w = Math.max(4, x(ae, 1) - x0);
-      g += `<rect x="${x0}" y="${y + RH + 4}" width="${w}" height="${Math.max(4, RH - 8)}" rx="2" class="act${t.afinish && t.finish && t.afinish > t.finish ? " late" : ""}"><title>ACTUAL ${tgl(t.astart)} – ${t.afinish ? tgl(t.afinish) : "berjalan"}</title></rect>`;
-      if (label === "inside" && w > 44 && RH >= 20) g += `<text x="${x0 + 4}" y="${y + RH + RH / 2 + 3}" class="in a">ACTUAL</text>`;
+      g += `<rect x="${x0}" y="${sp ? y + RH + 4 : y + 4 + bh}" width="${w}" height="${sp ? Math.max(4, RH - 8) : Math.max(3, RH - 7 - bh)}" rx="2" class="act${t.afinish && t.finish && t.afinish > t.finish ? " late" : ""}"><title>ACTUAL ${tgl(t.astart)} – ${t.afinish ? tgl(t.afinish) : "berjalan"}</title></rect>`;
+      if (sp && label === "inside" && w > 44 && RH >= 20) g += `<text x="${x0 + 4}" y="${y + RH + RH / 2 + 3}" class="in a">ACTUAL</text>`;
     }
   });
-  const row = new Map(tasks.map((t, i) => [t.id, i]));
+  const row = new Map(tasks.map((t, i) => [t.id, i])), bh0 = sp || !V.act ? RH - 6 : Math.round((RH - 6) * 0.62);
   if (V.deps) tasks.forEach((t, i) => (t.preds || []).forEach((q) => {
     const j = row.get(q.id), a = tasks[j]; if (j == null || !a.start || !t.start) return;
-    const x1 = q.type[0] === "F" ? x(a.finish, 1) : x(a.start), y1 = j * 2 * RH + RH / 2, toS = q.type[1] === "S", x2 = toS ? x(t.start) : x(t.finish, 1), y2 = i * 2 * RH + RH / 2;
+    const x1 = q.type[0] === "F" ? x(a.finish, 1) : x(a.start), y1 = j * R + (sp ? RH / 2 : 3 + bh0 / 2), toS = q.type[1] === "S", x2 = toS ? x(t.start) : x(t.finish, 1), y2 = i * R + (sp ? RH / 2 : 3 + bh0 / 2);
     const mx = toS ? Math.min(x1 + 6, x2 - 6) : Math.max(x1 + 6, x2 + 6);
     g += `<path d="M${x1} ${y1}H${mx}V${y2}H${toS ? x2 - 6 : x2 + 6}" class="dep"/><path d="M${x2} ${y2}l${toS ? -5 : 5} -3v6z" class="arr"/>`;
   }));
@@ -292,6 +292,7 @@ function body(tasks, lo, hi, x, scale, W) {
 const costOn = () => (S.tl?.opts?.costs ?? true) !== false;
 const COLDEF = {
   start: ["Start", 74, (t) => tglS(t.start), (t) => tglS(t.astart)], finish: ["End", 74, (t) => tglS(t.finish), (t) => tglS(t.afinish)],
+  astart: ["Actual Start", 88, (t) => t.astart ? tglS(t.astart) : ""], afinish: ["Actual Finish", 88, (t) => t.afinish ? tglS(t.afinish) : ""],
   dur: ["HK", 40, (t) => t.duration ?? "–"], pct: ["%", 46, (t) => t.pct == null ? "–" : Math.round(t.pct) + "%"],
   resource: ["PIC", 96, (t) => t.resource || ""], priority: ["Prioritas", 80, (t) => t.priority || ""], status: ["Status", 86, (t) => t.parent ? "" : STATE[stateOf(t)]],
   bstart: ["Baseline start", 80, (t) => t.bstart ? tglS(t.bstart) : ""], bfinish: ["Baseline end", 80, (t) => t.bfinish ? tglS(t.bfinish) : ""],
@@ -306,24 +307,50 @@ function colDef(c) {
 }
 function xcols() { return V.cols.filter((c) => colDef(c)); }
 function succOf(id) { return S.tasks.filter((x) => (x.preds || []).some((p) => p.id === id)); }
-const ACTW = 142, BASEW = 230 + 56;
-function leftW() { return BASEW + xcols().reduce((a, c) => a + colDef(c)[1], 0) + (canEdit() ? ACTW : 0); }
+// Actual display (names follow MS Project, see docs/GLOSSARY.md): "tracking" = Plan and Actual on two lines per task
+// (Tracking Gantt); "columns" = one line per task, Actual Start / Actual Finish as table columns
+const split = () => V.actmode !== "columns", ROWH = () => (split() ? 2 : 1) * RH;
+const MENUW = 30, BASEW = () => 230 + (split() ? 56 : 0);
+function leftW() { return BASEW() + xcols().reduce((a, c) => a + colDef(c)[1], 0); }
 function left(tasks) {
-  const ed = canEdit(), xs = xcols(), sty = `data-wpx="${leftW()}"`;
-  const cg = `<colgroup><col data-wpx="230"><col data-wpx="56">${xs.map((c) => `<col data-wpx="${colDef(c)[1]}">`).join("")}${ed ? `<col data-wpx="${ACTW}">` : ""}</colgroup>`;
-  const head = `<table class="lt" ${sty}>${cg}<thead><tr><th class="c-n">WBS / Tugas</th><th class="c-t">Tipe</th>${xs.map((c) => `<th class="c-x" title="${esc(colDef(c)[0])}">${esc(colDef(c)[0])}</th>`).join("")}${ed ? `<th class="c-a">Aksi</th>` : ""}</tr></thead></table>`;
+  const xs = xcols(), sty = `data-wpx="${leftW()}"`, sp = split(), rs = sp ? ' rowspan="2"' : "";
+  const cg = `<colgroup><col data-wpx="230">${sp ? '<col data-wpx="56">' : ""}${xs.map((c) => `<col data-wpx="${colDef(c)[1]}">`).join("")}</colgroup>`;
+  const head = `<table class="lt" ${sty}>${cg}<thead><tr><th class="c-n">WBS / Tugas</th>${sp ? '<th class="c-t">Tipe</th>' : ""}${xs.map((c) => `<th class="c-x" title="${esc(colDef(c)[0])}">${esc(colDef(c)[0])}</th>`).join("")}</tr></thead></table>`;
   const rows = tasks.map((t) => {
     const chev = t.parent ? `<button type="button" class="link tog" data-id="${t.id}" aria-label="Lipat / buka">${S.fold.has(t.id) ? "▶" : "▼"}</button>` : `<span class="tsp"></span>`;
-    const act = ed ? `<td class="c-a" rowspan="2">${[["out", "←", "Naikkan level"], ["in", "→", "Turunkan level"], ["up", "↑", "Pindah ke atas"], ["down", "↓", "Pindah ke bawah"]].map(([k, s, l]) => `<button type="button" class="link rop" data-op="${k}" data-id="${t.id}" title="${l}" aria-label="${l}">${s}</button>`).join("")}`
-      + (t.parent ? "" : `<label class="chk" title="Tandai selesai"><input type="checkbox" class="done" data-id="${t.id}"${(t.pct || 0) >= 100 ? " checked" : ""} aria-label="Tandai selesai ${esc(t.wbs)}"></label>`) + "</td>" : "";
+    const dots = canEdit() ? `<button type="button" class="link dots" data-id="${t.id}" title="Aksi tugas" aria-label="Aksi tugas ${esc(t.wbs)}" aria-haspopup="true">⋮</button>` : "";
     const cls = `row-${t.id} ${t.parent ? "par" : ""}`, st = stateOf(t);
     const cell = (c) => { const d = colDef(c), v = String(d[2](t)); const extra = c === "pct" ? (st === "late" ? " bad" : st === "done" ? " good" : "") : c === "priority" && t.priority ? ` pr-${t.priority.toLowerCase()}` : c === "status" && !t.parent ? ` st-${st}` : "";
-      return d[3] ? `<td class="c-x${extra}">${esc(v)}</td>` : `<td class="c-x${extra}" rowspan="2" title="${esc(v)}">${esc(v)}</td>`; };
-    return `<tr class="r1 ${cls}"><td class="c-n l${Math.min(5, t.level)}" rowspan="2">${chev}<span class="wbs">${esc(t.wbs)}</span>${t.milestone ? "◆ " : ""}<button type="button" class="link open" data-id="${t.id}" title="${esc(t.name)}">${esc(t.name)}</button></td>`
-      + `<td class="c-t plan">PLAN</td>${xs.map(cell).join("")}${act}</tr>`
+      return sp && d[3] ? `<td class="c-x${extra}">${esc(v)}</td>` : `<td class="c-x${extra}"${rs} title="${esc(v)}">${esc(v)}</td>`; };
+    const name = `<td class="c-n l${Math.min(5, t.level)}"${rs}><span class="nm">${chev}<span class="wbs">${esc(t.wbs)}</span>${t.milestone ? "◆ " : ""}<button type="button" class="link open" data-id="${t.id}" title="${esc(t.name)}">${esc(t.name)}</button></span>${dots}</td>`;
+    if (!sp) return `<tr class="r1 one ${cls}">${name}${xs.map(cell).join("")}</tr>`;
+    return `<tr class="r1 ${cls}">${name}<td class="c-t plan">PLAN</td>${xs.map(cell).join("")}</tr>`
       + `<tr class="r2 ${cls}"><td class="c-t act">ACTUAL</td>${xs.filter((c) => colDef(c)[3]).map((c) => `<td class="c-x muted">${esc(String(colDef(c)[3](t)))}</td>`).join("")}</tr>`;
   }).join("");
   return [head, `<table class="lt" ${sty}>${cg}<tbody>${rows}</tbody></table>`];
+}
+
+// row menu (⋮): Outdent / Indent / Move Up / Move Down / mark complete (MS Project names in docs/GLOSSARY.md)
+const ROWOPS = [["out", "←", "Outdent — naikkan level (jadi induk)"], ["in", "→", "Indent — turunkan level (jadi sub-tugas)"], ["up", "↑", "Pindah ke atas"], ["down", "↓", "Pindah ke bawah"]];
+function rowMenu(btn) {
+  const t = S.tasks.find((x) => x.id === +btn.dataset.id), m = $("#row-menu");
+  m.innerHTML = ROWOPS.map(([k, i, l]) => `<button type="button" role="menuitem" data-op="${k}" data-id="${t.id}"><span class="mi">${i}</span>${l}</button>`).join("")
+    + (t.parent ? "" : `<button type="button" role="menuitem" data-done="${t.id}"><span class="mi">✓</span>${(t.pct || 0) >= 100 ? "Tandai belum selesai" : "Tandai selesai"}</button>`)
+    + `<button type="button" role="menuitem" data-edit="${t.id}"><span class="mi">✎</span>Ubah tugas…</button>`;
+  const r = btn.getBoundingClientRect(); m.style.top = (Math.min(innerHeight - 230, r.bottom + 2) + scrollY) + "px"; m.style.left = Math.min(innerWidth - 270, r.left + scrollX) + "px";
+  m.hidden = false; m.querySelector("button").focus();
+}
+async function rowMenuClick(e) {
+  const b = e.target.closest("button"); if (!b) return; $("#row-menu").hidden = true;
+  try {
+    if (b.dataset.op) { const r = await api(`/api/timelines/${S.tl.id}/tasks/${b.dataset.id}/move`, {op: b.dataset.op}); if (r.ok) await refresh(); }
+    if (b.dataset.edit) openTask(+b.dataset.edit);
+    if (b.dataset.done) {
+      const t = S.tasks.find((x) => x.id === +b.dataset.done), on = (t.pct || 0) < 100;
+      const fields = on ? {pct: 100, status: "Completed", astart: t.astart || t.start, afinish: t.afinish || (S.tl.today < t.finish ? S.tl.today : t.finish)} : {pct: 0, status: "", afinish: null};
+      await api(`/api/timelines/${S.tl.id}/tasks/${t.id}`, {version: t.version, fields}, "PATCH"); await refresh();
+    }
+  } catch (err) { toast(err.message, true); if (err.status === 409) refresh(); }
 }
 
 function gantt() {
@@ -332,7 +359,7 @@ function gantt() {
   const dates = S.tasks.flatMap((t) => [t.start, t.finish, t.astart, t.afinish]).filter(Boolean).concat(S.tl.today);
   const pad = {hour: 2, day: 7, week: 14, month: 31, quarter: 92, year: 366}[scale];
   const lo = Math.min(...dates.map(ms)) - pad * DAY, hi = Math.max(...dates.map(ms)) + 2 * pad * DAY;
-  const x = (iso, end) => ((ms(iso) - lo) / DAY + (end ? 1 : 0)) * ppd, W = Math.round((hi - lo) / DAY * ppd) + 320, H = tasks.length * 2 * RH;
+  const x = (iso, end) => ((ms(iso) - lo) / DAY + (end ? 1 : 0)) * ppd, W = Math.round((hi - lo) / DAY * ppd) + 320, H = tasks.length * ROWH();
   S.todayX = x(S.tl.today); S.leftW = leftW();
   const [lh, lb] = left(tasks);
   return `<div class="g"><div class="hrow"><div class="lh">${lh}</div><div><svg width="${W}" height="${HEAD}" aria-hidden="true">${header(lo, hi, x, scale, W)}</svg></div></div>`
@@ -422,7 +449,7 @@ async function gridClick(e) {
   const id = +b.dataset.id;
   if (b.classList.contains("tog")) { S.fold.has(id) ? S.fold.delete(id) : S.fold.add(id); return render(); }
   if (b.classList.contains("open")) return openTask(id);
-  if (b.classList.contains("rop")) { try { const r = await api(`/api/timelines/${S.tl.id}/tasks/${id}/move`, {op: b.dataset.op}); if (r.ok) await refresh(); } catch (err) { toast(err.message, true); } }
+  if (b.classList.contains("dots")) { e.stopPropagation(); return rowMenu(b); }
 }
 async function gridChange(e) {
   const cb = e.target.closest(".done"); if (!cb) return;
@@ -597,7 +624,7 @@ $("#io-json").addEventListener("click", () => backup(`/api/timelines/${S.tl.id}/
 $("#io-all").addEventListener("click", () => backup("/api/backup", "Milestone_backup"));
 $("#io-import").addEventListener("change", importFile);
 $("#print-btn").addEventListener("click", () => window.print());
-const VCHK = ["act", "base", "prog", "late", "deps", "today", "we", "hol", "tbold"], VSEL = {theme: "v-theme", rh: "v-rh", text: "v-text", label: "v-label", tsize: "v-tsize", tchars: "v-tchars", ws: "v-ws", wn: "v-wn", df: "v-df"};
+const VCHK = ["act", "base", "prog", "late", "deps", "today", "we", "hol", "tbold"], VSEL = {actmode: "v-actmode", theme: "v-theme", rh: "v-rh", text: "v-text", label: "v-label", tsize: "v-tsize", tchars: "v-tchars", ws: "v-ws", wn: "v-wn", df: "v-df"};
 const KPIS = [["tasks", "Total tugas"], ["done", "Selesai"], ["pct", "Progres proyek"], ["left", "Sisa waktu"], ["ecost", "Estimasi biaya"], ["acost", "Aktual biaya"], ["budget", "Anggaran"], ["prio", "Prioritas"]];
 function viewForm() {
   $("#v-kpis").innerHTML = KPIS.map(([k, l]) => `<label class="inline"><input type="checkbox" data-kpi="${k}"${(V.kpis || []).includes(k) ? " checked" : ""}> ${l}</label>`).join("");
@@ -614,11 +641,15 @@ function viewSave(e) {
   else if (id.startsWith("v-c-")) { V.colors = {...V.colors, [id.slice(4)]: e.target.value}; $("#v-theme").value = "custom"; }
   for (const k of VCHK) { const el = $("#v-" + k); if (el) V[k] = el.checked; }
   for (const [k, sid] of Object.entries(VSEL)) V[k] = ["rh", "ws", "tsize", "tchars"].includes(k) ? +$("#" + sid).value : $("#" + sid).value;
+  if (id === "v-actmode" && V.actmode === "columns") { const i = V.cols.indexOf("finish"); for (const c of ["afinish", "astart"]) if (!V.cols.includes(c)) V.cols.splice(i + 1, 0, c); }
   V.kpis = [...document.querySelectorAll("#v-kpis [data-kpi]:checked")].map((x) => x.dataset.kpi);
   V.colw = Object.fromEntries(Object.keys(COLW).map((k) => [k, Math.max(4, Math.min(400, +$("#v-w-" + k).value || COLW[k]))]));
   $("#label").value = V.label;
   localStorage.setItem("ms-view", JSON.stringify(V)); applyView(); viewForm(); render();
 }
+$("#row-menu").addEventListener("click", rowMenuClick);
+document.addEventListener("click", (e) => { if (!$("#row-menu").hidden && !e.target.closest("#row-menu")) $("#row-menu").hidden = true; });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#row-menu").hidden = true; });
 const menuBtn = $("#acct-menu-btn"), menu = $("#acct-menu");
 const menuSet = (open) => { menu.hidden = !open; menuBtn.setAttribute("aria-expanded", String(open)); };
 menuBtn.addEventListener("click", (e) => { e.stopPropagation(); menuSet(menu.hidden); });

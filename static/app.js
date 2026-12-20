@@ -580,6 +580,14 @@ $("#gantt").addEventListener("pointermove", (ev) => {
   const d = DRAG, dx = ev.clientX - d.x0, days = Math.round(dx / S.ppd), tip = $("#drag-tip");
   if (Math.abs(dx) > 3) d.moved = true; if (!d.moved) return;
   const t = d.t, el2 = d.el;
+  if (d.zone === "move" && Math.abs(ev.clientY - d.y0) > RH * 0.8) d.zone = "link";  // MS Project: drag up/down onto another bar = link
+  if (d.zone === "link") {
+    el2.removeAttribute("transform"); const svg = el2.ownerSVGElement, pt = svg.getBoundingClientRect();
+    let ln = svg.querySelector(".linkline"); if (!ln) { ln = document.createElementNS("http://www.w3.org/2000/svg", "line"); ln.setAttribute("class", "linkline"); svg.appendChild(ln); }
+    const b = el2.getBoundingClientRect(); ln.setAttribute("x1", b.left + b.width / 2 - pt.left); ln.setAttribute("y1", b.top + b.height / 2 - pt.top); ln.setAttribute("x2", ev.clientX - pt.left); ln.setAttribute("y2", ev.clientY - pt.top);
+    const tg = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.(".drag"), to = tg && +tg.dataset.id !== t.id ? S.tasks.find((x) => x.id === +tg.dataset.id) : null;
+    d.to = to; tip.textContent = to ? `Tautkan: ${t.wbs} → ${to.wbs} ${to.name} (Finish-to-Start)` : "Lepas di atas bar tugas lain untuk menautkan";
+  }
   if (d.zone === "move") { el2.setAttribute("transform", `translate(${days * S.ppd} 0)`); d.start = isoOf(ms(t.start) + days * DAY); d.finish = isoOf(ms(t.finish) + days * DAY); tip.textContent = `Mulai ${tgl(d.start)} · Selesai ${tgl(d.finish)}`; }
   if (d.zone === "finish") { const f = Math.max(ms(t.start), ms(t.finish) + days * DAY); el2.setAttribute("width", Math.max(4, (f - ms(t.start)) / DAY * S.ppd + S.ppd)); d.finish = isoOf(f); tip.textContent = `Selesai ${tgl(d.finish)}`; }
   if (d.zone === "pct") { const w = +el2.getAttribute("width"); d.pct = Math.max(0, Math.min(100, Math.round((ev.clientX - el2.getBoundingClientRect().left) / w * 100 / 5) * 5)); tip.textContent = `% Complete ${d.pct}%`; }
@@ -589,11 +597,19 @@ $("#gantt").addEventListener("dblclick", (ev) => { const el = ev.target.closest?
 $("#gantt").addEventListener("pointerdown", (ev) => {
   const el = ev.target.closest?.(".drag"); if (!el || !canEdit() || ev.button !== 0) return;
   const t = S.tasks.find((x) => x.id === +el.dataset.id); if (!t?.start) return;
-  DRAG = {el, t, zone: zoneOf(el, ev), x0: ev.clientX, moved: false}; el.setPointerCapture(ev.pointerId); ev.preventDefault();
+  DRAG = {el, t, zone: zoneOf(el, ev), x0: ev.clientX, y0: ev.clientY, moved: false}; el.setPointerCapture(ev.pointerId); ev.preventDefault();
 });
 $("#gantt").addEventListener("pointerup", async () => {
   const d = DRAG; DRAG = null; $("#drag-tip").hidden = true; if (!d) return;
   if (!d.moved) return;
+  d.el.ownerSVGElement?.querySelector(".linkline")?.remove();
+  if (d.zone === "link") {
+    const to = d.to; if (!to) return render();
+    if ((to.preds || []).some((p) => p.id === d.t.id)) { toast("Link ini sudah ada"); return render(); }
+    try { await api(`/api/timelines/${S.tl.id}/tasks/${to.id}`, {version: to.version, fields: {preds: [...(to.preds || []), {id: d.t.id, type: "FS", lag: 0}]}}, "PATCH"); await refresh(); toast(`Link ${d.t.wbs} → ${to.wbs} dibuat`); }
+    catch (err) { toast(err.message, true); render(); }
+    return;
+  }
   const t = d.t, fields = d.zone === "move" ? {start: d.start, duration: t.milestone ? undefined : t.duration} : d.zone === "finish" ? {finish: d.finish} : {pct: d.pct};
   if (d.zone === "move" && (t.preds || []).length) Object.assign(fields, {cons: "SNET", cdate: d.start});
   if (d.zone === "move" && t.start === d.start) return render();

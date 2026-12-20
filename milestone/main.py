@@ -659,6 +659,34 @@ def routes(app):
                     raise bad(e)
             return {"ok": mutate(c, tid, u, fn, "move", {"task": task_id, "op": kind})}
 
+    @app.post("/api/timelines/{tid}/tasks/{task_id}/recur", dependencies=[Depends(write_guard)])
+    async def recur_task(tid: int, task_id: int, request: Request, u=Depends(current_user)):
+        """MS Project Recurring Task: the task becomes a summary with `count` occurrences (same repeat engine as Planner Repeat)."""
+        b = await request.json()
+        rule, count = str(b.get("rule") or ""), int(b.get("count") or 0)
+        if not plan.parse_repeat(rule) or not 2 <= count <= 500:
+            raise bad(ValueError("Pola berulang atau jumlah kejadian (2–500) tidak valid"))
+        with db.pool.connection() as c:
+            need(c, tid, u, "editor")
+
+            def fn(ts, tl):
+                i = find(ts, task_id)
+                t = ts[i]
+                if t["parent"] or not t.get("finish"):
+                    raise bad(ValueError("Hanya tugas bertanggal tanpa sub-tugas yang bisa dijadikan berulang"))
+                dates = [(t.get("start") or t["finish"], t["finish"])] + plan.occurrences(t.get("start"), t["finish"], rule, count - 1)
+                kids = []
+                for k, (s0, f0) in enumerate(dates):
+                    n = {key: (list(v) if isinstance(v, list) else v) for key, v in t.items()}
+                    n["id"] = c.execute("insert into tasks(timeline_id, pos, name, rev) values (%s, 1e9, '', 0) returning id", (tid,)).fetchone()["id"]
+                    n.update(name=f"{t['name']} {k + 1}"[:300], level=t["level"] + 1, start=s0, finish=f0, pct=0, status="", preds=[],
+                             astart=None, afinish=None, cons="SNET", cdate=s0, parent=False, custom={})
+                    kids.append(n)
+                t["custom"] = {**{k: v for k, v in (t.get("custom") or {}).items() if k != "_repeat"}, "_recurring": f"{rule}x{count}"}
+                ts[i + 1:i + 1] = kids
+            mutate(c, tid, u, fn, "recur", {"task": task_id, "rule": rule, "count": count})
+            return {"ok": True}
+
     @app.post("/api/timelines/{tid}/tasks/{task_id}/duplicate", dependencies=[Depends(write_guard)])
     def duplicate(tid: int, task_id: int, u=Depends(current_user)):
         with db.pool.connection() as c:

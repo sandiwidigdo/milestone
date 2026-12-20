@@ -158,6 +158,22 @@ def test_repeat_creates_next_occurrence(app):
     assert len(ana.get(f"/api/timelines/{tid}").json()["tasks"]) == 2
 
 
+def test_recurring_task_ms_project_and_custom_repeat(app):
+    from milestone import plan
+    assert plan.occurrences("2026-01-30", "2026-01-31", "monthly", 2) == [("2026-02-27", "2026-02-28"), ("2026-03-30", "2026-03-31")]
+    assert plan.occurrences("2026-03-02", "2026-03-02", "weekly:2", 1) == [("2026-03-16", "2026-03-16")]
+    assert plan.parse_repeat("weekly:0") is None and plan.parse_repeat("x") is None
+    ana = client(app, "ana")
+    tid = ana.post("/api/timelines", json={"name": "Rapat"}, headers=H).json()["id"]
+    k = ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "Rapat", "start": "2026-03-02", "duration": 1}}, headers=H).json()["id"]
+    assert ana.post(f"/api/timelines/{tid}/tasks/{k}/recur", json={"rule": "weekly", "count": 1}, headers=H).status_code == 400
+    assert ana.post(f"/api/timelines/{tid}/tasks/{k}/recur", json={"rule": "weekly:2", "count": 3}, headers=H).json()["ok"]
+    ts = ana.get(f"/api/timelines/{tid}").json()["tasks"]
+    assert [(t["name"], t["level"], t["start"]) for t in ts] == [("Rapat", 0, "2026-03-02"), ("Rapat 1", 1, "2026-03-02"),
+                                                                 ("Rapat 2", 1, "2026-03-16"), ("Rapat 3", 1, "2026-03-30")]
+    assert ts[0]["parent"] and ts[0]["custom"]["_recurring"] == "weekly:2x3"
+
+
 def test_task_chat_and_links(app):
     ana, budi = client(app, "ana"), client(app, "budi")
     tid = ana.post("/api/timelines", json={"name": "Obrolan"}, headers=H).json()["id"]

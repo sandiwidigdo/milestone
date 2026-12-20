@@ -681,27 +681,53 @@ function board() {
       <div class="bcol-scroll"><div class="bcol-list">${(key === "state" ? c.items : open).map(card).join("")}</div>
       ${key !== "state" && done.length ? `<details class="bdone"><summary>${tr("Tugas selesai")} <span class="muted">${done.length}</span></summary>${done.map(card).join("")}</details>` : ""}</div></section>`; }).join("")}${addB}</div>`;
 }
+// Planner repeat engine, mirrored from plan.occurrences (server) for the calendar preview of future occurrences
+function occurrences(start, finish, rule, from, to) {
+  const [unit, n0] = String(rule || "").split(":"), n = +n0 || 1, out = []; if (!unit || !finish) return out;
+  const p = (x) => new Date(x + "T00:00:00Z"), iso = (d) => d.toISOString().slice(0, 10), f = p(finish), gap = f - p(start || finish);
+  const step = (k) => { const d = new Date(f);
+    if (unit === "daily") d.setUTCDate(d.getUTCDate() + n * k); else if (unit === "weekly") d.setUTCDate(d.getUTCDate() + 7 * n * k);
+    else if (unit === "weekdays") { for (let i = 0; i < n * k; i++) { d.setUTCDate(d.getUTCDate() + 1); while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1); } }
+    else { const months = n * k * (unit === "yearly" ? 12 : 1), day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + months); d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate())); }
+    return d; };
+  for (let k = 1; k <= 400; k++) { const nf = step(k), ns = new Date(nf - gap); if (iso(ns) > to) break; if (iso(nf) >= from) out.push([iso(ns), iso(nf)]); }
+  return out;
+}
 function calendar() {
-  const ym = S.calMonth || (S.tl.today || "").slice(0, 7), [y, m] = ym.split("-").map(Number), first = new Date(Date.UTC(y, m - 1, 1));
-  const start = new Date(first); start.setUTCDate(1 - ((first.getUTCDay() + 6) % 7));  // weeks start Monday
-  const iso = (d) => d.toISOString().slice(0, 10), items = leaves().filter((t) => t.start && t.finish), hol = new Set(S.tl.calendar?.holidays || []);
+  const week = V.calweek, today = S.tl.today || "", iso = (d) => d.toISOString().slice(0, 10);
+  const anchor = S.calDay || today, ad = new Date(anchor + "T00:00:00Z"), ym = anchor.slice(0, 7), [y, m] = ym.split("-").map(Number);
+  const first = week ? ad : new Date(Date.UTC(y, m - 1, 1));
+  const start = new Date(first); start.setUTCDate(start.getUTCDate() - ((first.getUTCDay() + 6) % 7));  // weeks start Monday
+  const real = leaves().filter((t) => t.start && t.finish), hol = new Set(S.tl.calendar?.holidays || []);
+  const span0 = iso(start), end = new Date(start); end.setUTCDate(end.getUTCDate() + (week ? 6 : 41)); const span1 = iso(end);
+  const ghosts = V.calfuture === false ? [] : real.filter((t) => t.custom?._repeat && stateOf(t) !== "done")
+    .flatMap((t) => occurrences(t.start, t.finish, t.custom._repeat, span0, span1).map(([s0, f0]) => ({...t, start: s0, finish: f0, ghost: true})));
+  const items = real.concat(ghosts), MAX = week ? 12 : 4;
   let weeks = "";
-  for (let w = 0; w < 6; w++) {
+  for (let w = 0; w < (week ? 1 : 6); w++) {
     const days = [...Array(7)].map((_, i) => { const d = new Date(start); d.setUTCDate(start.getUTCDate() + w * 7 + i); return iso(d); });
-    if (w && days[0].slice(0, 7) !== ym) break;
+    if (!week && w && days[0].slice(0, 7) !== ym) break;
     const lo = days[0], hi = days[6], lanes = [];
     const bars = items.filter((t) => t.start <= hi && t.finish >= lo).sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0)).map((t) => {
       const a = Math.max(0, days.indexOf(t.start < lo ? lo : t.start)), z = days.indexOf(t.finish > hi ? hi : t.finish);
-      let lane = lanes.findIndex((end) => end < a); if (lane < 0) { lane = lanes.length; lanes.push(-1); } lanes[lane] = z;
+      let lane = lanes.findIndex((e) => e < a); if (lane < 0) { lane = lanes.length; lanes.push(-1); } lanes[lane] = z;
       return {t, a, z, lane};
     });
-    const MAX = 4, more = days.map((_, i) => bars.filter((b) => b.lane >= MAX && b.a <= i && b.z >= i).length);
-    weeks += `<div class="cw" data-lanes="${Math.min(lanes.length, MAX)}"><div class="cw-days">${days.map((d, i) => `<div class="cd${d.slice(0, 7) !== ym ? " out" : ""}${d === S.tl.today ? " now" : ""}${hol.has(d) ? " hol" : ""}"><span class="cdn">${+d.slice(8)}</span>${more[i] ? `<span class="small muted cmore">+${more[i]} ${tr("lagi")}</span>` : ""}</div>`).join("")}</div>
-      ${bars.filter((b) => b.lane < MAX).map(({t, a, z, lane}) => `<button type="button" class="link open cbar st-${stateOf(t)}${t.milestone ? " ms" : ""}" data-id="${t.id}" data-col="${a}" data-span="${z - a + 1}" data-lane="${lane}" title="${esc(t.name)} · ${tgl(t.start)} – ${tgl(t.finish)}">${t.milestone ? "◆ " : ""}${esc(t.name)}</button>`).join("")}</div>`;
+    const more = days.map((_, i) => bars.filter((b) => b.lane >= MAX && b.a <= i && b.z >= i).length);
+    weeks += `<div class="cw${week ? " cw-week" : ""}" data-lanes="${Math.min(lanes.length, MAX)}"><div class="cw-days">${days.map((d, i) => `<div class="cd${!week && d.slice(0, 7) !== ym ? " out" : ""}${d === today ? " now" : ""}${hol.has(d) ? " hol" : ""}"><span class="cdn">${week ? `${tr(["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"][i])} ` : ""}${+d.slice(8)}</span>${more[i] ? `<span class="small muted cmore">+${more[i]} ${tr("lagi")}</span>` : ""}</div>`).join("")}</div>
+      ${bars.filter((b) => b.lane < MAX).map(({t, a, z, lane}) => `<button type="button" class="link open cbar st-${t.ghost ? "planned" : stateOf(t)}${t.milestone ? " ms" : ""}${t.ghost ? " cghost" : ""}" data-id="${t.id}" data-col="${a}" data-span="${z - a + 1}" data-lane="${lane}" title="${esc(t.name)} · ${tgl(t.start)} – ${tgl(t.finish)}${t.ghost ? ` · ${tr("Kejadian mendatang")}` : ""}">${t.ghost ? "🔁 " : t.milestone ? "◆ " : ""}${esc(t.name)}</button>`).join("")}</div>`;
   }
-  const dn = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((d) => `<div>${tr(d)}</div>`).join("");
-  return `<div class="cal"><div class="cal-bar"><button type="button" class="ghost" data-cal="today">${tr("Hari ini")}</button><button type="button" class="ghost icon" data-cal="-1" aria-label="${tr("Bulan sebelumnya")}">‹</button><button type="button" class="ghost icon" data-cal="1" aria-label="${tr("Bulan berikutnya")}">›</button><strong>${BLN[m - 1]} ${y}</strong></div><div class="cal-head">${dn}</div>${weeks}</div>`;
+  const dn = week ? "" : `<div class="cal-head">${["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((d) => `<div>${tr(d)}</div>`).join("")}</div>`;
+  const title = week ? `${tgl(lo0(start))} – ${tgl(span1)}` : `${BLN[m - 1]} ${y}`;
+  const nodate = leaves().filter((t) => !t.start && !t.finish);
+  const side = `<aside class="cal-nodate" aria-label="${esc(tr("Tanpa tanggal"))}"><h3>${tr("Tanpa tanggal")} <span class="muted">(${nodate.length})</span></h3>
+    ${canEdit() ? `<button type="button" class="link addtask" data-addtask="" data-nodate="1">＋ ${tr("Tambah tugas")}</button>` : ""}
+    <div class="bcol-list">${nodate.map((t) => `<button type="button" class="link open cnd" data-id="${t.id}">${esc(t.name)}</button>`).join("") || `<p class="small muted">${tr("Semua tugas sudah bertanggal.")}</p>`}</div></aside>`;
+  return `<div class="cal-wrap"><div class="cal"><div class="cal-bar"><button type="button" class="ghost" data-cal="today">${tr("Hari ini")}</button><button type="button" class="ghost icon" data-cal="-1" aria-label="${tr(week ? "Minggu sebelumnya" : "Bulan sebelumnya")}">‹</button><button type="button" class="ghost icon" data-cal="1" aria-label="${tr(week ? "Minggu berikutnya" : "Bulan berikutnya")}">›</button><strong>${title}</strong>
+    <span class="seg cal-seg" role="group" aria-label="${esc(tr("Tampilan kalender"))}"><button type="button" class="ghost${week ? "" : " on"}" data-calmode="month" aria-pressed="${!week}">${tr("Bulan")}</button><button type="button" class="ghost${week ? " on" : ""}" data-calmode="week" aria-pressed="${!!week}">${tr("Pekan")}</button></span>
+    <label class="small"><input type="checkbox" data-calfuture ${V.calfuture === false ? "" : "checked"}> ${tr("Tampilkan tugas berulang mendatang")}</label></div>${dn}${weeks}</div>${side}</div>`;
 }
+function lo0(d) { return d.toISOString().slice(0, 10); }
 function stacked(title, rows) {  // rows: [[label, {planned, progress, late, done}]]
   const max = Math.max(1, ...rows.map(([, c]) => ST_ORDER.reduce((s, k) => s + c[k], 0))), H = 180, bw = 34, gap = 22, W = Math.max(320, rows.length * (bw + gap) + 50);
   let g = ""; for (let i = 0; i <= 4; i++) { const v = Math.round(max * i / 4), yy = H - (H * v / max) + 10; g += `<line x1="36" x2="${W}" y1="${yy}" y2="${yy}" class="cg"/><text x="30" y="${yy + 4}" class="ct" text-anchor="end">${v}</text>`; }
@@ -738,11 +764,12 @@ function openTask(id, milestone, after) {
   const parent = !!t?.parent, ro = !canEdit();
   for (const k of ["start", "finish", "pct", "dur", "type"]) $("#t-" + k).disabled = parent || ro;
   document.querySelectorAll("#d-task input, #d-task select, #d-task textarea").forEach((el) => { if (ro) el.disabled = true; else if (!["t-start", "t-finish", "t-pct", "t-dur", "t-type"].includes(el.id)) el.disabled = false; });
-  $("#t-save").hidden = $("#t-del").hidden = $("#t-dup").hidden = ro; if (!t) $("#t-del").hidden = $("#t-dup").hidden = true;
+  $("#t-save").hidden = $("#t-del").hidden = $("#t-dup").hidden = $("#t-recur").hidden = ro; if (!t) $("#t-del").hidden = $("#t-dup").hidden = $("#t-recur").hidden = true;
   $("#t-dep-task").innerHTML = `<option value="">-- Pilih predecessor --</option>` + S.tasks.filter((x) => x.id !== t?.id).map((x) => `<option value="${x.id}">${esc(x.wbs)} - ${esc(x.name)}</option>`).join("");
   const cx = t?.custom || {};
   for (const [id, k] of TI_FLAGS) $("#t-" + id).checked = !!cx[k];
   for (const [id, k, d] of TI_VALS) $("#t-" + id).value = cx[k] ?? d;
+  { const [u, n] = String(cx._repeat || "").split(":"); $("#t-repeat").value = u || ""; $("#t-repeatn").value = n || 1; }
   $("#t-wbs").value = t?.wbs || ""; $("#t-ms").checked = $("#t-type").value === "M"; $("#t-ms").disabled = $("#t-type").disabled;
   $(t?.cons === "MSO" ? "#t-sm-man" : "#t-sm-auto").checked = true; $("#t-sm-man").disabled = $("#t-sm-auto").disabled = parent || ro; smSync();
   predList(); linkList(); picList(); $("#t-msg").textContent = "";
@@ -761,7 +788,7 @@ function predList() {
 }
 // Task Information extras kept in custom under "_" keys (MS Project fields Milestone does not schedule with)
 const TI_FLAGS = [["est", "_est"], ["inactive", "_inactive"], ["ontl", "_ontl"], ["hidebar", "_hidebar"], ["rollup", "_rollup"], ["effort", "_effort"]];
-const TI_VALS = [["aowner", "_aowner", ""], ["units", "_units", ""], ["ttype", "_ttype", "FU"], ["cal", "_cal", ""], ["evm", "_evm", "pct"], ["labels", "_labels", ""], ["repeat", "_repeat", ""]];
+const TI_VALS = [["aowner", "_aowner", ""], ["units", "_units", ""], ["ttype", "_ttype", "FU"], ["cal", "_cal", ""], ["evm", "_evm", "pct"], ["labels", "_labels", ""]];
 function smSync() {  // Manually Scheduled: constraint fields are not editable (as in MS Project)
   const man = $("#t-sm-man").checked, ro = !canEdit();
   $("#t-cons").disabled = $("#t-cdate").disabled = man || ro;
@@ -800,6 +827,7 @@ function formFields() {
   if (canEdit()) { f.custom = {...(t?.custom || {})};
     for (const [id, k] of TI_FLAGS) { if ($("#t-" + id).checked) f.custom[k] = "1"; else delete f.custom[k]; }
     for (const [id, k, d] of TI_VALS) { const v = String($("#t-" + id).value || "").trim(); if (v && v !== d) f.custom[k] = v; else delete f.custom[k]; }
+    { const u = $("#t-repeat").value, n = Math.max(1, Math.min(999, +$("#t-repeatn").value || 1)); if (u) f.custom._repeat = n > 1 ? `${u}:${n}` : u; else delete f.custom._repeat; }
     const lk = S.edit.links.map((l) => (l.url + " " + l.name).trim()).join("\n"); if (lk) f.custom._links = lk; else delete f.custom._links; document.querySelectorAll("#t-custom [data-col]").forEach((el) => { if (el.value.trim()) f.custom[el.dataset.col] = el.value.trim(); else delete f.custom[el.dataset.col]; }); }
   if (t) for (const k of Object.keys(f)) if (JSON.stringify(f[k] ?? null) === JSON.stringify(t[k] ?? null) && k !== "duration") delete f[k];  // send only what changed
   if (t && f.duration === t.duration) delete f.duration;
@@ -985,13 +1013,16 @@ $("#modes").addEventListener("click", (e) => { const b = e.target.closest("[data
 $("#bgroup").value = V.bgroup || "bucket";
 $("#bgroup").addEventListener("change", () => { V.bgroup = $("#bgroup").value; localStorage.setItem("ms-view", JSON.stringify(V)); render(); });
 $("#gantt").addEventListener("click", (e) => {
-  const c = e.target.closest("[data-cal]"); if (c) { const k = c.dataset.cal, [y, m] = (S.calMonth || S.tl.today.slice(0, 7)).split("-").map(Number), d = new Date(Date.UTC(y, m - 1 + (+k || 0), 1));
-    S.calMonth = k === "today" ? null : d.toISOString().slice(0, 7); return render(); }
+  const c = e.target.closest("[data-cal]"); if (c) { const k = c.dataset.cal, d = new Date((S.calDay || S.tl.today) + "T00:00:00Z");
+    if (V.calweek) d.setUTCDate(d.getUTCDate() + 7 * (+k || 0)); else { d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + (+k || 0)); }
+    S.calDay = k === "today" ? null : d.toISOString().slice(0, 10); return render(); }
+  const cm = e.target.closest("[data-calmode]"); if (cm) { V.calweek = cm.dataset.calmode === "week"; localStorage.setItem("ms-view", JSON.stringify(V)); return render(); }
+  const cf = e.target.closest("[data-calfuture]"); if (cf) { V.calfuture = cf.checked; localStorage.setItem("ms-view", JSON.stringify(V)); return render(); }
   const ab = e.target.closest("[data-addbucket]"), at = e.target.closest("[data-addtask]");
   if (ab || at) {  // Planner: "Add a new bucket" / "Add task" in a bucket
     const name = prompt(ab ? tr("Nama bucket baru") : tr("Nama tugas baru")); if (!name || !name.trim()) return;
     const after = ab ? S.tasks.filter((t) => t.level === 0).at(-1)?.id : +at.dataset.addtask || undefined;
-    const body = ab ? {after, level: 0, fields: {name: name.trim(), custom: {_bucket: "1"}}} : {after, level: after ? 1 : 0, fields: {name: name.trim(), start: S.tl.today, finish: S.tl.today}};
+    const body = ab ? {after, level: 0, fields: {name: name.trim(), custom: {_bucket: "1"}}} : {after, level: after ? 1 : 0, fields: at.dataset.nodate ? {name: name.trim()} : {name: name.trim(), start: S.tl.today, finish: S.tl.today}};
     api(`/api/timelines/${S.tl.id}/tasks`, body).then(refresh, (err) => toast(err.message, true)); return;
   }
   const dn = e.target.closest("[data-done]");
@@ -1174,6 +1205,13 @@ $("#t-ms").addEventListener("change", () => { $("#t-type").value = $("#t-ms").ch
 $("#t-sm-man").addEventListener("change", smSync); $("#t-sm-auto").addEventListener("change", smSync);
 $("#d-task").addEventListener("cancel", () => { S.focus = null; sendFocus(); });
 $("#t-del").addEventListener("click", () => taskAction("del"));
+// MS Project Recurring Task: the open task becomes a summary of N occurrences, using the Repeat pattern above
+$("#t-recur").addEventListener("click", async () => {
+  const u = $("#t-repeat").value, n = Math.max(1, +$("#t-repeatn").value || 1);
+  if (!u) return toast(tr("Pilih pola di Ulangi dulu"), true);
+  const cnt = +prompt(tr("Jumlah kejadian (2–500)"), "4"); if (!cnt) return;
+  try { await api(`/api/timelines/${S.tl.id}/tasks/${S.edit.id}/recur`, {rule: n > 1 ? `${u}:${n}` : u, count: cnt}); closeTask(); await refresh(); } catch (err) { toast(err.message, true); }
+});
 $("#t-dup").addEventListener("click", () => taskAction("dup"));
 $("#t-dep-add").addEventListener("click", () => { const id = +$("#t-dep-task").value; if (!id) return; S.edit.preds = S.edit.preds.filter((p) => p.id !== id).concat({id, type: $("#t-dep-type").value, lag: +$("#t-dep-lag").value || 0}); predList(); });
 $("#t-preds").addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (!b) return; S.edit.preds.splice(+b.dataset.rm, 1); predList(); });

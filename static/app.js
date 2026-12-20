@@ -69,7 +69,7 @@ async function api(path, body, method) {
 }
 let toastT;
 function toast(msg, bad) { const t = $("#toast"); t.textContent = msg; t.className = "toast" + (bad ? " bad" : ""); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3500); }
-function show(v) { document.querySelectorAll(".view").forEach((x) => { x.hidden = x.id !== "v-" + v; }); for (const id of ["logout", "pw-btn"]) $("#" + id).hidden = v === "login"; $("#users-btn").hidden = $("#mail-btn").hidden = !S.me?.is_admin || v === "login"; $("#me-mail").hidden = v === "login"; }
+function show(v) { document.querySelectorAll(".view").forEach((x) => { x.hidden = x.id !== "v-" + v; }); for (const id of ["logout", "pw-btn", "acct-menu-btn"]) $("#" + id).hidden = v === "login"; $("#users-btn").hidden = $("#mail-btn").hidden = !S.me?.is_admin || v === "login"; $("#me-mail").hidden = v === "login"; }
 const canEdit = () => S.tl && ["owner", "editor"].includes(S.tl.role);
 
 // ---- routing: #/ list, #/t/<id> timeline, #/users ------------------------------------------------------------------
@@ -619,7 +619,12 @@ function viewSave(e) {
   $("#label").value = V.label;
   localStorage.setItem("ms-view", JSON.stringify(V)); applyView(); viewForm(); render();
 }
-$("#view-btn").addEventListener("click", () => openSettings("disp"));
+const menuBtn = $("#acct-menu-btn"), menu = $("#acct-menu");
+const menuSet = (open) => { menu.hidden = !open; menuBtn.setAttribute("aria-expanded", String(open)); };
+menuBtn.addEventListener("click", (e) => { e.stopPropagation(); menuSet(menu.hidden); });
+menu.addEventListener("click", () => menuSet(false));
+document.addEventListener("click", (e) => { if (!menu.hidden && !e.target.closest(".menuwrap")) menuSet(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) { menuSet(false); menuBtn.focus(); } });
 $("#d-set").addEventListener("change", (e) => { if (e.target.closest('[data-pane="disp"]')) viewSave(e); else if (e.target.closest('[data-pane="cols"]')) colsSave(); });
 $("#d-set .set-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) setTab(b.dataset.tab); });
 $("#c-table").addEventListener("click", (e) => { const b = e.target.closest("[data-mv]"); if (!b) return; const i = +b.dataset.mv, j = i + +b.dataset.d, o = S.colOrder; [o[i], o[j]] = [o[j], o[i]]; colsSave(); });

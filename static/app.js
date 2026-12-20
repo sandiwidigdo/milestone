@@ -104,7 +104,7 @@ async function api(path, body, method) {
 }
 let toastT;
 function toast(msg, bad) { const t = $("#toast"); t.textContent = msg; t.className = "toast" + (bad ? " bad" : ""); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3500); }
-function show(v) { document.querySelectorAll(".view").forEach((x) => { x.hidden = x.id !== "v-" + v; }); for (const id of ["logout", "pw-btn", "acct-menu-btn"]) $("#" + id).hidden = v === "login"; $("#users-btn").hidden = $("#mail-btn").hidden = !S.me?.is_admin || v === "login"; $("#me-mail").hidden = v === "login"; }
+function show(v) { document.querySelectorAll(".view").forEach((x) => { x.hidden = x.id !== "v-" + v; }); sideShow(v); for (const id of ["logout", "pw-btn", "acct-menu-btn"]) $("#" + id).hidden = v === "login"; $("#users-btn").hidden = $("#mail-btn").hidden = !S.me?.is_admin || v === "login"; $("#me-mail").hidden = v === "login"; }
 const canEdit = () => S.tl && ["owner", "editor"].includes(S.tl.role);
 
 // ---- routing: #/ list, #/t/<id> timeline, #/users ------------------------------------------------------------------
@@ -115,21 +115,70 @@ async function route() {
   if (h.startsWith("#/t/")) return openTimeline(+h.slice(4));
   if (h === "#/users" && S.me.is_admin) return openUsers();
   if (h === "#/dashboard") return openList(true);
+  if (h === "#/myday" || h === "#/mytasks") return openMy(h === "#/myday");
   return openList();
 }
 
 async function openList(dash) {
   show("list"); $("#crumb").textContent = dash ? "› Dashboard Ringkasan" : ""; $("#online").textContent = "";
   for (const [id, on] of [["tab-list", !dash], ["tab-dash", !!dash]]) { $("#" + id).classList.toggle("on", on); $("#" + id).setAttribute("aria-selected", on); }
-  $("#tl-cards").hidden = !!dash; $("#dash").hidden = !dash;
+  $("#dash").hidden = !dash; $("#plan-tabs").hidden = $("#plan-wrap").hidden = !!dash;
   const d = await api("/api/timelines");
   if (dash) return dashboard(d.timelines);
-  $("#tl-cards").innerHTML = d.timelines.map((t) => { const s = t.summary;
-    return `<a class="card tl" href="#/t/${t.id}"><h2>${esc(t.name)}</h2><div class="big">${pc(s.pct)}</div>
-      <div class="pbar"><span data-w="${Math.round(s.pct || 0)}"></span></div>
-      <p class="muted small">${s.tasks} tugas · ${s.done} selesai · ${s.late} terlambat<br>${tgl(s.start)} – ${tgl(s.finish)}<br>${t.members} anggota · peran ${esc(t.role)}</p></a>`; }).join("")
-    || `<p class="muted">Belum ada timeline. Buat baru atau impor backup Project Monitoring dari dashboard.</p>`;
-  document.querySelectorAll(".pbar span").forEach((b) => { b.style.width = b.dataset.w + "%"; });
+  S.tls = d.timelines; $("#plan-tabs").hidden = $("#plan-wrap").hidden = false; planTable(); sidePins();
+}
+
+// ---- Planner-style navigation: sidebar (My day, My tasks, My plans, Pinned) and the plans table ------------------------
+// Pins and "accessed by you" are kept in this browser (localStorage), like a personal view.
+const pins = () => (S.pins ??= JSON.parse(localStorage.getItem("ms-pins") || "[]"));
+const recent = () => (S.recent ??= JSON.parse(localStorage.getItem("ms-recent") || "{}"));
+function pinToggle(id) {
+  const p = pins(), i = p.indexOf(id); if (i < 0) p.push(id); else p.splice(i, 1);
+  localStorage.setItem("ms-pins", JSON.stringify(p)); sidePins(); if (!$("#v-list").hidden) planTable(); pinBtn();
+}
+function pinBtn() { const b = $("#pin-btn"); if (!b || !S.tl) return; const on = pins().includes(S.tl.id); b.classList.toggle("on", on); b.title = tr(on ? "Lepas sematan" : "Sematkan"); b.setAttribute("aria-pressed", on); }
+function ago(ms) {
+  if (!ms) return "–"; const m = Math.round((Date.now() - ms) / 60000);
+  return m < 1 ? tr("baru saja") : m < 60 ? `${m} ${tr("mnt lalu")}` : m < 1440 ? `${Math.round(m / 60)} ${tr("jam lalu")}` : tgl(new Date(ms).toISOString().slice(0, 10));
+}
+async function planTable() {
+  const f = S.planFilter || "recent", q = ($("#plan-q").value || "").trim().toLowerCase(), rc = recent();
+  document.querySelectorAll("#plan-tabs [data-pf]").forEach((b) => { b.classList.toggle("on", b.dataset.pf === f); b.setAttribute("aria-selected", b.dataset.pf === f); });
+  let mine = null;
+  if (f === "recommended") { try { mine = new Set((await api("/api/mytasks")).tasks.map((t) => t.timeline_id)); } catch { mine = new Set(); } }
+  let ts = (S.tls || []).filter((t) => !q || t.name.toLowerCase().includes(q));
+  ts = ts.filter((t) => ({shared: t.members > 1, personal: t.members <= 1, pinned: pins().includes(t.id), recommended: mine?.has(t.id) && !pins().includes(t.id)}[f] ?? true));
+  if (f === "recent") ts.sort((a, b) => (rc[b.id] || 0) - (rc[a.id] || 0) || a.name.localeCompare(b.name));
+  const note = f === "recommended" ? `<caption class="muted small">${tr("Timeline yang punya tugas belum selesai dengan nama Anda di kolom PIC, dan belum disematkan.")}</caption>` : "";
+  $("#plan-table").innerHTML = note + `<thead><tr><th>${tr("Nama")}</th><th></th><th>${tr("Progres")}</th><th>${tr("Diakses oleh Anda")}</th><th>${tr("Privasi")}</th><th>${tr("Dibagikan dengan")}</th></tr></thead><tbody>`
+    + (ts.map((t) => { const s = t.summary, on = pins().includes(t.id), sh = t.members > 1;
+      return `<tr><td><a href="#/t/${t.id}" class="pname"><span class="pav" aria-hidden="true">${esc(planInit(t.name))}</span>${esc(t.name)}</a><div class="muted small">${s.tasks} ${tr("tugas")} · ${s.done} ${tr("selesai")} · ${s.late} ${tr("terlambat")}</div></td>
+        <td><button type="button" class="link pinb${on ? " on" : ""}" data-pin="${t.id}" title="${tr(on ? "Lepas sematan" : "Sematkan")}" aria-label="${tr(on ? "Lepas sematan" : "Sematkan")} ${esc(t.name)}" aria-pressed="${on}">📌</button></td>
+        <td>${pc(s.pct)}</td><td>${ago(rc[t.id])}</td><td>${sh ? `👥 ${tr("Dibagikan")}` : `🔒 ${tr("Hanya Anda")}`}</td><td class="small">${sh ? esc((t.member_names || []).join(", ")) : ""}</td></tr>`; }).join("")
+    || `<tr><td colspan="6" class="muted">${tr("Tidak ada timeline di sini.")}</td></tr>`) + "</tbody>";
+}
+const planInit = (n) => String(n).split(/[\s_\-&]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+function sideShow(v) {
+  const side = $("#side"); side.hidden = v === "login";
+  side.classList.toggle("mini", localStorage.getItem("ms-side") === "mini"); $("#side-tog").setAttribute("aria-expanded", !side.classList.contains("mini"));
+  const nav = v === "my" ? (S.myDay ? "myday" : "mytasks") : v === "list" ? "plans" : "";
+  document.querySelectorAll("#side [data-nav]").forEach((a) => a.classList.toggle("on", a.dataset.nav === nav));
+}
+async function sidePins() {
+  if (!S.tls) { try { S.tls = (await api("/api/timelines")).timelines; } catch { return; } }
+  const by = new Map(S.tls.map((t) => [t.id, t]));
+  $("#side-pins").innerHTML = pins().filter((id) => by.has(id)).map((id) => { const t = by.get(id);
+    return `<a href="#/t/${id}" class="${S.tl?.id === id && !$("#v-tl").hidden ? "on" : ""}" title="${esc(t.name)}"><span class="pav" aria-hidden="true">${esc(planInit(t.name))}</span><span class="lbl">${esc(t.name)}</span></a>`; }).join("")
+    || `<p class="muted small lbl">${tr("Sematkan timeline dengan 📌 di daftar Timeline saya.")}</p>`;
+}
+async function openMy(day) {
+  S.myDay = day; show("my"); $("#crumb").textContent = ""; $("#online").textContent = "";
+  $("#my-title").textContent = tr(day ? "Hari saya" : "Tugas saya");
+  const d = await api("/api/mytasks"), list = day ? d.tasks.filter((t) => t.finish && t.finish <= d.today || (t.start && t.start <= d.today && t.state !== "done")) : d.tasks;
+  $("#my-note").textContent = tr(day ? "Tugas dengan nama Anda di kolom PIC yang sedang berjalan atau jatuh tempo hari ini / terlambat." : "Semua tugas belum selesai dengan nama Anda (username, nama atau email) di kolom PIC, dari semua timeline yang bisa Anda buka.");
+  $("#my-table").innerHTML = `<thead><tr><th>${tr("Tugas")}</th><th>${tr("Timeline")}</th><th>Start</th><th>Finish</th><th>%</th><th>${tr("Prioritas")}</th><th>${tr("Status")}</th></tr></thead><tbody>`
+    + (list.map((t) => `<tr><td><a href="#/t/${t.timeline_id}" data-task="${t.id}">${esc(t.wbs)} ${esc(t.name)}</a></td><td>${esc(t.timeline)}</td><td>${tglS(t.start)}</td><td>${tglS(t.finish)}</td><td>${pc(t.pct)}</td><td>${esc(t.priority)}</td><td class="st-${t.state}">${STATE[t.state]}</td></tr>`).join("")
+    || `<tr><td colspan="7" class="muted">${tr("Tidak ada tugas.")}</td></tr>`) + "</tbody>";
 }
 
 // ---- Dashboard Ringkasan (Gantt Studio): status donut, cost per project, cross-project table ---------------------------
@@ -165,6 +214,7 @@ async function openTimeline(id) {
   const d = await api(`/api/timelines/${id}`);
   S.tl = d; S.tasks = d.tasks; S.rev = d.rev; S.peers.clear(); S.fold.clear();
   show("tl"); render(); toToday(); openWs(id);
+  recent()[id] = Date.now(); localStorage.setItem("ms-recent", JSON.stringify(S.recent)); pinBtn(); sidePins();
 }
 
 function applyChanges(d) {
@@ -542,7 +592,7 @@ function render() {
   if (S.cell) return;  // a cell is being edited: the refresh after saving draws the new state
   if (!S.tl) return;
   $("#tl-name").textContent = S.tl.name; $("#crumb").textContent = "› " + S.tl.name;
-  $("#tl-role").textContent = {owner: "Owner", editor: "Editor", viewer: "Viewer (lihat saja)"}[S.tl.role];
+  $("#tl-role").textContent = S.tl.role;
   $("#edit-tools").hidden = $("#baseline-btn").hidden = $("#undo-btn").hidden = $("#redo-btn").hidden = !canEdit(); $("#share-btn").hidden = S.tl.role !== "owner";
   $("#tl-lead").textContent = S.tl.lead ? `Lead: ${S.tl.lead}` : "";
   const names = new Set((S.tl.resources || []).map((r) => r.name)); S.tasks.forEach((t) => (t.resource || "").split(/[,;]/).forEach((x) => { if (x.trim()) names.add(x.trim()); }));
@@ -855,6 +905,12 @@ $("#u-table").addEventListener("click", async (e) => {
     openUsers();
   } catch (err) { toast(err.message, true); }
 });
+$("#side-tog").addEventListener("click", () => { const mini = !$("#side").classList.contains("mini"); localStorage.setItem("ms-side", mini ? "mini" : ""); $("#side").classList.toggle("mini", mini); $("#side-tog").setAttribute("aria-expanded", !mini); });
+$("#side-new").addEventListener("click", () => $("#new-tl").click());
+$("#plan-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-pf]"); if (b) { S.planFilter = b.dataset.pf; planTable(); } });
+$("#plan-q").addEventListener("input", () => planTable());
+$("#plan-table").addEventListener("click", (e) => { const b = e.target.closest("[data-pin]"); if (b) pinToggle(+b.dataset.pin); });
+$("#pin-btn").addEventListener("click", () => S.tl && pinToggle(S.tl.id));
 $("#new-tl").addEventListener("click", async () => { const n = prompt("Nama timeline"); if (!n) return; try { const r = await api("/api/timelines", {name: n}); location.hash = `#/t/${r.id}`; } catch (err) { toast(err.message, true); } });
 $("#import").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;

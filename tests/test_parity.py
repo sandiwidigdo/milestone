@@ -146,3 +146,18 @@ def test_task_info_extras(app):  # noqa: F811
     assert r.status_code == 200, r.text
     t = ana.get(f"/api/timelines/{tid}").json()["tasks"][0]
     assert t["custom"] == cu and t["cons"] == "MSO"
+
+
+def test_my_tasks_and_member_names(app):  # noqa: F811
+    """Planner "My tasks": unfinished, active leaf tasks whose PIC names the user; timeline list carries member names."""
+    ana = client(app, "ana")
+    tid = ana.post("/api/timelines", json={"name": "MY"}, headers=H).json()["id"]
+    B = f"/api/timelines/{tid}/tasks"
+    ana.post(B, json={"fields": {"name": "mine", "resource": "Ana, Budi", "start": "2026-03-02", "finish": "2026-03-03"}}, headers=H)
+    ana.post(B, json={"fields": {"name": "done", "resource": "ana", "pct": 100, "start": "2026-03-02", "finish": "2026-03-03"}}, headers=H)
+    ana.post(B, json={"fields": {"name": "off", "resource": "ana", "custom": {"_inactive": "1"}, "start": "2026-03-02", "finish": "2026-03-03"}}, headers=H)
+    ana.post(B, json={"fields": {"name": "other", "resource": "Budi", "start": "2026-03-02", "finish": "2026-03-03"}}, headers=H)
+    got = [t["name"] for t in ana.get("/api/mytasks").json()["tasks"] if t["timeline_id"] == tid]
+    assert got == ["mine"]
+    tl = [t for t in ana.get("/api/timelines").json()["timelines"] if t["id"] == tid][0]
+    assert tl["members"] == 1 and len(tl["member_names"]) == 1

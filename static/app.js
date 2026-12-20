@@ -575,7 +575,12 @@ $("#u-table").addEventListener("click", async (e) => {
 $("#new-tl").addEventListener("click", async () => { const n = prompt("Nama timeline"); if (!n) return; try { const r = await api("/api/timelines", {name: n}); location.hash = `#/t/${r.id}`; } catch (err) { toast(err.message, true); } });
 $("#import").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  try { const r = await api("/api/import", JSON.parse(await f.text())); toast(`${r.timelines.length} timeline diimpor`); openList(); } catch (err) { toast(err.message, true); }
+  try {
+    let r;
+    if (/\.xml$/i.test(f.name)) {  // Microsoft Project XML
+      const res = await fetch("/api/import/msproject", {method: "POST", headers: {"x-milestone": "1", "content-type": "application/xml"}, body: await f.arrayBuffer()});
+      r = await res.json().catch(() => ({})); if (!res.ok) throw new Error(r.error || `Gagal (${res.status})`);
+    } else r = await api("/api/import", JSON.parse(await f.text())); toast(`${r.timelines.length} timeline diimpor`); openList(); } catch (err) { toast(err.message, true); }
 });
 $("#back").addEventListener("click", () => { location.hash = "#/"; });
 $("#state").addEventListener("change", render);
@@ -684,7 +689,12 @@ function exportCsv() {
 }
 async function importFile(e) {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  try { const r = await api("/api/import", JSON.parse(await f.text())); toast(`${r.timelines.length} timeline diimpor sebagai timeline baru`); $("#d-io").close(); location.hash = r.timelines.length === 1 ? `#/t/${r.timelines[0]}` : "#/"; route(); } catch (err) { toast(err.message, true); }
+  try {
+    let r;
+    if (/\.xml$/i.test(f.name)) {  // Microsoft Project XML
+      const res = await fetch("/api/import/msproject", {method: "POST", headers: {"x-milestone": "1", "content-type": "application/xml"}, body: await f.arrayBuffer()});
+      r = await res.json().catch(() => ({})); if (!res.ok) throw new Error(r.error || `Gagal (${res.status})`);
+    } else r = await api("/api/import", JSON.parse(await f.text())); toast(`${r.timelines.length} timeline diimpor sebagai timeline baru`); $("#d-io").close(); location.hash = r.timelines.length === 1 ? `#/t/${r.timelines[0]}` : "#/"; route(); } catch (err) { toast(err.message, true); }
 }
 $("#backup-all").addEventListener("click", () => backup("/api/backup", "Milestone_backup"));
 $("#io-btn").addEventListener("click", () => $("#d-io").showModal());
@@ -693,6 +703,11 @@ $("#io-csv").addEventListener("click", exportCsv);
 $("#io-json").addEventListener("click", () => backup(`/api/timelines/${S.tl.id}/backup`, S.tl.name));
 $("#io-all").addEventListener("click", () => backup("/api/backup", "Milestone_backup"));
 $("#io-import").addEventListener("change", importFile);
+$("#io-msp-import").addEventListener("change", importFile);
+$("#io-msp").addEventListener("click", async () => {
+  try { const r = await fetch(`/api/timelines/${S.tl.id}/msproject`); if (!r.ok) throw new Error(`Gagal (${r.status})`); download(`${fileName(S.tl.name)}.xml`, await r.blob(), "application/xml"); toast("File MS Project XML diunduh"); }
+  catch (err) { toast(err.message, true); }
+});
 $("#print-btn").addEventListener("click", () => window.print());
 const VCHK = ["act", "base", "prog", "late", "deps", "today", "we", "hol", "tbold", "crit"], VSEL = {actmode: "v-actmode", theme: "v-theme", rh: "v-rh", text: "v-text", label: "v-label", tsize: "v-tsize", tchars: "v-tchars", ws: "v-ws", wn: "v-wn", df: "v-df"};
 const KPIS = [["tasks", "Total tugas"], ["done", "Selesai"], ["pct", "Progres proyek"], ["left", "Sisa waktu"], ["ecost", "Estimasi biaya"], ["acost", "Aktual biaya"], ["budget", "Anggaran"], ["prio", "Prioritas"]];

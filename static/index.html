@@ -77,7 +77,7 @@
       <span class="tabs" role="tablist"><button type="button" class="tab on" id="tab-list" role="tab" aria-selected="true">Timeline</button><button type="button" class="tab" id="tab-dash" role="tab" aria-selected="false">Dashboard Ringkasan</button></span>
       <span class="sp"></span>
       <button type="button" class="ghost" id="backup-all">Backup JSON (semua)</button>
-      <label class="btn ghost">Impor backup (JSON)<input type="file" id="import" accept=".json" hidden></label>
+      <label class="btn ghost">Impor (JSON / MS Project XML)<input type="file" id="import" accept=".json,.xml" hidden></label>
       <button type="button" id="new-tl">+ Timeline baru</button>
     </div>
     <div class="grid" id="tl-cards"></div>
@@ -298,7 +298,7 @@
       <div class="scroll"><table id="p-table" class="dtable"></table></div>
       <div class="row iogrid">
         <button type="button" class="ghost" id="p-all">Backup JSON (semua proyek)</button>
-        <label class="btn ghost">Impor / restore backup JSON<input type="file" id="p-import" accept=".json" hidden></label>
+        <label class="btn ghost">Impor (JSON / MS Project XML)<input type="file" id="p-import" accept=".json,.xml" hidden></label>
       </div>
       <p class="small muted">Duplikasi membuat timeline baru milik Anda. Proyek tidak dihapus permanen: arsipkan bila tidak dipakai lagi (data tetap tersimpan).</p>
     </section>
@@ -345,7 +345,10 @@
       <button type="button" class="ghost" id="io-json">Backup JSON (proyek ini)</button>
       <button type="button" class="ghost" id="io-all">Backup JSON (semua proyek)</button>
       <label class="btn ghost">Impor / restore backup JSON<input type="file" id="io-import" accept=".json" hidden></label>
+      <button type="button" class="ghost" id="io-msp">Ekspor ke MS Project (XML)</button>
+      <label class="btn ghost">Impor dari MS Project (XML)<input type="file" id="io-msp-import" accept=".xml" hidden></label>
     </div>
+    <p class="small muted">MS Project: buka file XML dengan File &gt; Open. Dari MS Project: File &gt; Save As &gt; XML Format (*.xml), lalu impor di sini.</p>
     <p class="small muted">Impor selalu membuat timeline baru; data yang ada tidak ditimpa. File backup juga bisa dibuka di card Project Monitoring LabtechDashboard.</p>
     <div class="bar"><span class="sp"></span><button type="button" class="ghost" id="io-close">Tutup</button></div>
   </form>

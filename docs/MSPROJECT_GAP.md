@@ -69,13 +69,13 @@ Scan of 21 Dec 2026 (owner's request U386). Terms: see `docs/GLOSSARY.md`. Statu
 | MS Project | Milestone | Status |
 |---|---|---|
 | Save / open, export Excel (CSV), print / PDF | Backup JSON, CSV, Cetak / PDF | ada |
-| Import / export .mpp or MS Project XML | — | belum (kandidat berikutnya) |
+| Import / export MS Project XML (MSPDI) | Ekspor / Impor > MS Project (XML) | **baru** (U387); file .mpp langsung belum: simpan sebagai XML di MS Project |
 | Undo (Ctrl+Z) | Riwayat per perubahan | belum (perlu desain karena banyak pengguna bersamaan) |
 | Keyboard shortcuts (Alt+Shift+→ indent, Insert, Del) | — | belum |
 | Multi-user editing, history | Real-time, Riwayat | ada (lebih dari MS Project desktop) |
 
 ## Next candidates (owner decides)
-1. MS Project XML import/export (pindah data dari/ke MS Project).
+1. ~~MS Project XML import/export~~ (selesai U387).
 2. Undo / Redo dan shortcut keyboard.
 3. Sort dan Group by kolom.
 4. Deadline marker + peringatan konflik SNLT/FNLT.

@@ -51,3 +51,28 @@ def test_settings_backup_restore(app):  # noqa: F811
     t2 = next(x for x in back["tasks"] if x["name"] == "Task 1")
     assert new != tid and back["lead"] == "Ana" and back["resources"][0]["rate"] == 1000 and t2["work"] == 10 and t2["custom"] == {"PO": "PO-1"}
     assert len(ana.get("/api/backup").json()["projects"]) >= 2
+
+
+def test_project_options_and_copy(app):  # noqa: F811
+    ana = client(app, "ana")
+    tid = ana.post("/api/timelines", json={"name": "Opsi"}, headers=H).json()["id"]
+    d0 = dt.date(2026, 3, 2).isoformat()  # a Monday
+    base = f"/api/timelines/{tid}/tasks"
+    p = ana.post(base, json={"fields": {"name": "Induk", "start": d0, "duration": 1}}, headers=H).json()
+    tasks = ana.get(f"/api/timelines/{tid}").json()["tasks"]
+    pid = tasks[0]["id"]
+    for name, dur, pct in (("A", 1, 100), ("B", 9, 0)):
+        ana.post(base, json={"after": pid, "fields": {"name": name, "start": d0, "duration": dur, "pct": pct}}, headers=H)
+    ts = ana.get(f"/api/timelines/{tid}").json()["tasks"]
+    for t in ts[1:]:
+        if t["level"] == 0:
+            ana.post(f"{base}/{t['id']}/move", json={"op": "in"}, headers=H)
+    get = lambda: {t["name"]: t for t in ana.get(f"/api/timelines/{tid}").json()["tasks"]}  # noqa: E731
+    assert get()["Induk"]["parent"] and get()["Induk"]["pct"] < 50  # weighted by days
+    ana.patch(f"/api/timelines/{tid}", json={"opts": {"pct_mode": "simple", "parent_dur": "sum", "auto_cost": False, "bad": 1}}, headers=H)
+    g = get()
+    assert g["Induk"]["pct"] == 50 and g["Induk"]["duration"] == 10 and p["ok"]
+    assert ana.get(f"/api/timelines/{tid}").json()["opts"] == {"pct_mode": "simple", "parent_dur": "sum", "costs": True, "auto_cost": False}
+    new = ana.post(f"/api/timelines/{tid}/copy", headers=H).json()["timelines"][0]
+    cp = ana.get(f"/api/timelines/{new}").json()
+    assert cp["name"] == "Opsi (salinan)" and len(cp["tasks"]) == 3 and cp["opts"]["pct_mode"] == "simple"

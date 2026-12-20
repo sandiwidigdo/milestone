@@ -202,22 +202,82 @@
   </form>
 </dialog>
 
-<dialog id="d-set" class="dlg" aria-labelledby="g-title">
-  <form method="dialog" class="form2">
-    <h3 id="g-title" class="full">Pengaturan timeline</h3>
-    <label class="full">Nama timeline <input id="g-name" maxlength="120"></label>
-    <label>Simbol mata uang <input id="g-cur" maxlength="8"></label>
-    <label>Lead proyek <input id="g-lead" maxlength="120"></label>
-    <label>Anggaran proyek <input id="g-budget" type="number" min="0" step="1000"></label>
-    <span></span>
-    <label>Jam kerja mulai <input id="g-ws" type="time"></label>
-    <label>Jam kerja selesai <input id="g-we" type="time"></label>
-    <label class="full">Resource (1 per baris: nama ; tarif per jam ; departemen) <textarea id="g-res" rows="4" placeholder="Teknisi A ; 50000 ; Lab Tech"></textarea></label>
-    <label class="full">Kolom kustom (1 nama per baris, paling banyak 20) <textarea id="g-cols" rows="3" placeholder="Nomor PO"></textarea></label>
-    <div class="full"><span class="small">Hari kerja aktif</span><div id="g-days" class="days"></div></div>
-    <label class="full">Tanggal libur (1 per baris, YYYY-MM-DD) <textarea id="g-hol" rows="4"></textarea></label>
-    <p id="g-msg" class="err full" aria-live="polite"></p>
-    <div class="full bar"><button type="button" class="ghost danger" id="g-archive">Arsipkan timeline</button><span class="sp"></span><button type="button" class="ghost" id="g-cancel">Batal</button><button type="button" id="g-save">Simpan</button></div>
+<dialog id="d-set" class="dlg wide" aria-labelledby="g-title">
+  <form method="dialog">
+    <div class="bar"><h3 id="g-title">Pengaturan</h3><span class="sp"></span><button type="button" class="link" id="g-x" aria-label="Tutup">✕</button></div>
+    <div class="tabs set-tabs" role="tablist">
+      <button type="button" class="tab on" data-tab="disp" role="tab">Tampilan</button><button type="button" class="tab" data-tab="gen" role="tab">Umum</button><button type="button" class="tab" data-tab="cols" role="tab">Kolom</button><button type="button" class="tab" data-tab="proj" role="tab">Proyek</button>
+    </div>
+
+    <section class="pane" data-pane="disp">
+      <fieldset class="box"><legend>Atur Gantt Chart <span class="small muted">(tersimpan di browser ini)</span></legend>
+        <div class="row"><span class="sp"></span><label class="inline">Tema <select id="v-theme"><option value="studio">Gantt Studio</option><option value="milestone">Milestone</option><option value="ocean">Ocean</option><option value="mono">Monokrom</option><option value="custom">Kustom</option></select></label>
+          <label class="inline">Tinggi baris <select id="v-rh"><option value="18">Ringkas (18)</option><option value="22">Normal (22)</option><option value="28">Lega (28)</option><option value="34">Besar (34)</option></select></label></div>
+        <div class="colors" id="v-colors"></div>
+      </fieldset>
+      <fieldset class="box"><legend>Teks di bar Gantt</legend>
+        <div class="row">
+          <label class="inline">Tampilkan <select id="v-label"><option value="inside">di dalam bar</option><option value="outside">di luar bar</option><option value="off">tidak</option></select></label>
+          <label class="inline">Isi <select id="v-text"><option value="pct-name">% — nama tugas</option><option value="name">Nama tugas</option><option value="pct">% saja</option><option value="pic">PIC / resource</option><option value="wbs">WBS + nama</option></select></label>
+          <label class="inline">Ukuran <select id="v-tsize"><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option></select></label>
+          <label class="inline">Maks. karakter <select id="v-tchars"><option>20</option><option>30</option><option>50</option><option>80</option><option>120</option></select></label>
+          <label class="inline"><input type="checkbox" id="v-tbold"> Tebal</label>
+        </div>
+      </fieldset>
+      <fieldset class="box"><legend>Tanggal dan minggu</legend>
+        <div class="row">
+          <label class="inline">Format tanggal <select id="v-df"><option value="short">21 Des 26</option><option value="day">Sen 21 Des 26</option><option value="dmy">21/12/2026</option><option value="iso">2026-12-21</option></select></label>
+          <label class="inline">Minggu mulai <select id="v-ws"><option value="1">Senin</option><option value="0">Minggu</option></select></label>
+          <label class="inline">Nomor minggu <select id="v-wn"><option value="month">W1–W5 dalam bulan</option><option value="iso">ISO W1–W53</option></select></label>
+        </div>
+      </fieldset>
+      <div class="bar"><button type="button" class="ghost" id="v-reset">Kembalikan bawaan</button><span class="sp"></span><button type="button" id="v-close">Selesai</button></div>
+    </section>
+
+    <section class="pane form2" data-pane="gen" hidden>
+      <p class="full small muted" id="g-ro" hidden>Hanya owner timeline yang bisa mengubah tab ini.</p>
+      <fieldset class="box full form2"><legend>Proyek</legend>
+        <label class="full">Nama timeline <input id="g-name" maxlength="120"></label>
+        <label>Lead proyek <input id="g-lead" maxlength="120"></label>
+        <label>Anggaran proyek <input id="g-budget" type="number" min="0" step="1000"></label>
+      </fieldset>
+      <fieldset class="box full form2"><legend>Tanggal dan kalender</legend>
+        <div class="full"><span class="small">Hari kerja aktif</span><div id="g-days" class="days"></div></div>
+        <label>Jam kerja mulai <input id="g-ws" type="time"></label>
+        <label>Jam kerja selesai <input id="g-we" type="time"></label>
+        <label class="full">Tanggal libur (1 per baris, YYYY-MM-DD) <textarea id="g-hol" rows="3"></textarea></label>
+        <span class="full small">Durasi (HK) tugas induk:
+          <label class="inline"><input type="radio" name="g-pdur" value="span"> selisih tanggal mulai dan selesai</label>
+          <label class="inline"><input type="radio" name="g-pdur" value="sum"> jumlah durasi sub-tugas</label></span>
+      </fieldset>
+      <fieldset class="box full form2"><legend>Biaya</legend>
+        <label class="inline"><input type="checkbox" id="g-costs"> Aktifkan biaya</label>
+        <label>Simbol mata uang <input id="g-cur" maxlength="8"></label>
+        <label class="inline"><input type="checkbox" id="g-autocost"> Hitung biaya resource otomatis (tarif × jam)</label><span></span>
+        <label class="full">Resource (1 per baris: nama ; tarif per jam ; departemen) <textarea id="g-res" rows="3" placeholder="Teknisi A ; 50000 ; Lab Tech"></textarea></label>
+      </fieldset>
+      <fieldset class="box full"><legend>% selesai tugas induk</legend>
+        <label class="inline"><input type="radio" name="g-pct" value="simple"> Rata-rata sederhana</label>
+        <label class="inline"><input type="radio" name="g-pct" value="weighted"> Berbobot durasi</label>
+      </fieldset>
+      <label class="full">Kolom kustom (1 nama per baris, paling banyak 20; tampilkan di tab Kolom) <textarea id="g-cols" rows="3" placeholder="Nomor PO"></textarea></label>
+      <p id="g-msg" class="err full" aria-live="polite"></p>
+      <div class="full bar"><button type="button" class="ghost danger" id="g-archive">Arsipkan timeline</button><span class="sp"></span><button type="button" id="g-save">Simpan</button></div>
+    </section>
+
+    <section class="pane" data-pane="cols" hidden>
+      <p class="small muted">Pilih kolom tabel tugas dan urutannya (tersimpan di browser ini). Kolom WBS / Tugas dan Tipe selalu tampil.</p>
+      <div class="scroll tall"><table id="c-table" class="dtable"></table></div>
+    </section>
+
+    <section class="pane" data-pane="proj" hidden>
+      <div class="scroll"><table id="p-table" class="dtable"></table></div>
+      <div class="row iogrid">
+        <button type="button" class="ghost" id="p-all">Backup JSON (semua proyek)</button>
+        <label class="btn ghost">Impor / restore backup JSON<input type="file" id="p-import" accept=".json" hidden></label>
+      </div>
+      <p class="small muted">Duplikasi membuat timeline baru milik Anda. Proyek tidak dihapus permanen: arsipkan bila tidak dipakai lagi (data tetap tersimpan).</p>
+    </section>
   </form>
 </dialog>
 
@@ -267,31 +327,6 @@
   </form>
 </dialog>
 
-<dialog id="d-view" class="dlg" aria-labelledby="v-title">
-  <form method="dialog" class="form2">
-    <h3 id="v-title" class="full">Tampilan Gantt <span class="small muted">(tersimpan di browser ini)</span></h3>
-    <label>Tema warna <select id="v-theme"><option value="studio">Gantt Studio</option><option value="milestone">Milestone</option><option value="ocean">Ocean</option><option value="mono">Monokrom</option><option value="custom">Kustom</option></select></label>
-    <label>Tinggi baris <select id="v-rh"><option value="18">Ringkas (18)</option><option value="22">Normal (22)</option><option value="28">Lega (28)</option><option value="34">Besar (34)</option></select></label>
-    <div class="full colors"><label>PLAN <input type="color" id="v-c-plan"></label><label>Progres <input type="color" id="v-c-prog"></label><label>ACTUAL <input type="color" id="v-c-act"></label><label>Induk <input type="color" id="v-c-par"></label><label>Milestone <input type="color" id="v-c-ms"></label><label>Terlambat <input type="color" id="v-c-late"></label></div>
-    <h4 class="full">Bar</h4>
-    <label class="inline"><input type="checkbox" id="v-act"> Bar ACTUAL</label>
-    <label class="inline"><input type="checkbox" id="v-base"> Bar baseline</label>
-    <label class="inline"><input type="checkbox" id="v-prog"> Isi progres %</label>
-    <label class="inline"><input type="checkbox" id="v-late"> Garis merah tugas terlambat</label>
-    <label class="inline"><input type="checkbox" id="v-deps"> Panah dependency</label>
-    <label class="inline"><input type="checkbox" id="v-today"> Garis hari ini</label>
-    <label class="full">Teks di dalam bar <select id="v-text"><option value="pct-name">% — nama tugas</option><option value="name">Nama tugas</option><option value="pct">% saja</option><option value="pic">PIC / resource</option><option value="wbs">WBS + nama</option></select></label>
-    <h4 class="full">Kalender</h4>
-    <label class="inline"><input type="checkbox" id="v-we"> Sorot hari libur mingguan</label>
-    <label class="inline"><input type="checkbox" id="v-hol"> Sorot tanggal libur</label>
-    <label>Minggu mulai hari <select id="v-ws"><option value="1">Senin</option><option value="0">Minggu</option></select></label>
-    <label>Nomor minggu <select id="v-wn"><option value="month">Minggu ke- dalam bulan (W1–W5)</option><option value="iso">Nomor minggu ISO (W1–W53)</option></select></label>
-    <label class="full">Format tanggal <select id="v-df"><option value="short">21 Des 26</option><option value="dmy">21/12/2026</option><option value="iso">2026-12-21</option></select></label>
-    <h4 class="full">Kolom tambahan di tabel</h4>
-    <div class="full colsel" id="v-cols"></div>
-    <div class="full bar"><button type="button" class="ghost" id="v-reset">Kembalikan bawaan</button><span class="sp"></span><button type="button" id="v-close">Selesai</button></div>
-  </form>
-</dialog>
 
 <dialog id="d-audit" class="dlg" aria-labelledby="a-title">
   <form method="dialog"><h3 id="a-title">Riwayat perubahan</h3><div class="scroll tall"><table id="a-table"></table></div>

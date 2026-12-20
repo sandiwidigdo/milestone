@@ -73,3 +73,28 @@ table{border-collapse:collapse}#s-table,#a-table,#u-table{width:100%;font-size:1
 @media (max-width:900px){.dash2{grid-template-columns:1fr}}
 @media print{@page{size:A3 landscape;margin:8mm}.top,.bar button,.bar select,.bar input,.bar label.btn,#edit-tools,.legend+.gwrap+p,dialog{display:none!important}
   main{padding:0;max-width:none}.card{border:0;padding:0}.gwrap{max-height:none;overflow:visible;border:0}.lb{box-shadow:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
+/* U376: every colour is a variable (--c-<key>, set from the Tampilan dialog; defaults = Gantt Studio sample colours) */
+:root{--c-plan:#00b0f0;--c-prog:#0284c7;--c-act:#b4f244;--c-par:#00b0f0;--c-parprog:#0284c7;--c-ms:#f59e0b;--c-base:#475569;--c-late:#f43f5e;--c-today:#f43f5e;--c-dep:#64748b;
+  --c-bartext:#fff;--c-acttext:#0f172a;--c-head:#e2e8f0;--c-headtxt:#334155;--c-nowtxt:#e11d48;--c-grid:#e2e8f0;--c-row:#fff;--c-parrow:#fdf1e4;--c-actrow:#fbfcfd;--c-we:#f1f5f9;--c-hol:#ffe4e6;
+  --c-plantag:#0284c7;--c-acttag:#059669;--c-text:#0f172a;--c-nav:#0f172a;--c-navtxt:#f8fafc;--c-accent:#0ea5e9;--c-bg:#f8fafc;--c-card:#fff;--c-pct:#0284c7;--c-good:#059669;--c-warn:#d97706;--c-bad:#e11d48;
+  --bg:var(--c-bg);--card:var(--c-card);--fg:var(--c-text);--accent:var(--c-accent);--good:var(--c-good);--warn:var(--c-warn);--bad:var(--c-bad);--nav:var(--c-nav);--nav-fg:var(--c-navtxt);--line:var(--c-grid)}
+.plan{fill:var(--c-plan)}.prog{fill:var(--c-prog)}.plan.par{fill:var(--c-par)}.plan.par+.prog{fill:var(--c-parprog)}.act{fill:var(--c-act)}.ms{fill:var(--c-ms)}.base{fill:var(--c-base)}
+.plan.late,.act.late{stroke:var(--c-late)}.nowl{stroke:var(--c-today)}.dep{stroke:var(--c-dep)}.arr{fill:var(--c-dep)}.in{fill:var(--c-bartext)}.in.a{fill:var(--c-acttext);stroke:none}
+.lh,.hbg{background:var(--c-head);fill:var(--c-head)}.lh th{color:var(--c-headtxt)}.h,.h.b{fill:var(--c-headtxt)}.h.now{fill:var(--c-nowtxt)}.gl{stroke:var(--c-grid)}.gl.m{stroke:color-mix(in srgb,var(--c-headtxt) 45%,transparent)}
+.lb,.lt td{background:var(--c-row)}.lt tr.r2 td{background:var(--c-actrow)}.lt tr.par td{background:var(--c-parrow)}.parbg{fill:var(--c-parrow)}.we{fill:var(--c-we);opacity:1}.hol{fill:var(--c-hol);opacity:1}
+.c-t.plan{color:var(--c-plantag)}.c-t.act{color:var(--c-acttag)}.lt td,.lt .open{color:var(--c-text)}.top{background:var(--c-nav);color:var(--c-navtxt)}
+.k.plan{background:var(--c-plan);box-shadow:none}.k.act{background:var(--c-act)}.k.par{background:var(--c-parrow);border:1px solid var(--c-par)}.k.ms{background:var(--c-ms)}.k.now{background:var(--c-today)}.k.late{border-color:var(--c-late)}.k.base{background:var(--c-base)}
+.kpi .val.pct{color:var(--c-pct)}.tl .big{color:var(--c-pct)}.pbar span{background:var(--c-accent)}
+.colors{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.colors fieldset{border:1px solid var(--line);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:4px}.colors legend{font-weight:700;font-size:12px}
+.colors input[type=color]{width:36px;height:24px;padding:1px}
+@media (max-width:760px){.colors{grid-template-columns:1fr}}
+/* U377: tabbed settings dialog like Gantt Excel (Tampilan / Umum / Kolom / Proyek) */
+.dlg.wide{width:min(1100px,96vw)}.set-tabs{margin:6px 0 10px}.pane{display:block}.pane[hidden]{display:none}
+.box{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0 0 10px}.box legend{font-weight:700;padding:0 4px}
+.colors .crow{display:flex;align-items:center;gap:8px;min-height:28px}.colors .crow span,.colors .crow label{font-size:13px}
+.dtable{border-collapse:collapse;width:100%}.dtable th,.dtable td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:left}.scroll.tall{max-height:60vh;overflow:auto}
+.in{font-size:var(--tsize,10px);font-weight:var(--tweight,700)}
+.pr-critical{color:var(--c-p_critical)}.pr-high{color:var(--c-p_high)}.pr-normal{color:var(--c-p_normal)}.pr-low{color:var(--c-p_low)}
+.st-done{color:var(--c-s_done)}.st-progress{color:var(--c-s_progress)}.st-planned{color:var(--c-s_planned)}.st-late{color:var(--c-s_late)}
+.colors .crow input[type=checkbox],.box input[type=checkbox],.box input[type=radio],.dtable input[type=checkbox]{width:16px;height:16px;flex:none;margin:0}.colors .crow label{display:flex;align-items:center;gap:6px}

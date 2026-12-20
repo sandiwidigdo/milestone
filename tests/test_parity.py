@@ -158,6 +158,6 @@ def test_my_tasks_and_member_names(app):  # noqa: F811
     ana.post(B, json={"fields": {"name": "off", "resource": "ana", "custom": {"_inactive": "1"}, "start": "2026-03-02", "finish": "2026-03-03"}}, headers=H)
     ana.post(B, json={"fields": {"name": "other", "resource": "Budi", "start": "2026-03-02", "finish": "2026-03-03"}}, headers=H)
     got = [t["name"] for t in ana.get("/api/mytasks").json()["tasks"] if t["timeline_id"] == tid]
-    assert got == ["mine"]
+    assert got == ["mine", "done"]  # completed tasks are listed after the open ones, as in Planner
     tl = [t for t in ana.get("/api/timelines").json()["timelines"] if t["id"] == tid][0]
     assert tl["members"] == 1 and len(tl["member_names"]) == 1

@@ -119,3 +119,24 @@ Status: ✅ in Milestone · 🟡 partly · ❌ missing · ➖ not applicable (ne
 ## Scan limits (U409)
 
 The U406 scan read menus, dialogs and the accessibility tree. It did not test behaviour such as scrolling, drag and drop or keyboard use, so the owner found a gap it missed: each bucket column scrolls on its own. A rescan with the REA tools comes next, before more gaps are built.
+
+## REA rescan (U411, 21 Dec 2026)
+
+Tools: REA `list_browser_targets` and `capture_browser_scenario` connected to the owner's Chrome (CDP on 127.0.0.1:9222),
+duplicate plan only; no text was typed and nothing was saved. Evidence IDs (REA session, not exported):
+board/grid/calendar/charts `ev_1356c454…`, calendar options `ev_2915e85d…`, bucket title click `ev_e1d5059e…`,
+bucket menu `ev_f88be19e…`. Clicks on Grid column headers timed out (`ev_61b4b3ac…`): header sorting stays **unknown**.
+
+| Planner (observed unless marked) | Milestone before U411 |
+|---|---|
+| Board: each bucket is its own list; columns to the right render their cards only when reached (inferred: each column scrolls and loads on its own) | ❌ |
+| Board keyboard: Enter moves into a column; Up/Down between tasks, Left/Right through the card's fields, Enter/Space opens the task, Ctrl+Up/Down moves the task; Ctrl+Alt+Comma/Period moves the column | ❌ |
+| Clicking the bucket title edits it in place ("Column title") | ❌ |
+| Bucket menu: Rename, Delete, Move left / Move right | ❌ |
+| Card title is an in-place text box | ❌ |
+| Complete circle and checklist items can be ticked on the card | ❌ |
+| Card shows the notes preview | ❌ |
+| Recurring indicator on the due date ("Recurring task: due …") | ✅ 🔁 (U408) |
+| Calendar: view options dialog with "Show future recurring tasks"; Today, previous/next month, month picker; Week/Month; Unscheduled tasks column "No date" with Add task; "+n more" | 🟡 month, +n more |
+| Grid: column headers are buttons (sort, inferred) | unknown |
+| Charts: Bucket chart pages ("Show next page") | ✅ |

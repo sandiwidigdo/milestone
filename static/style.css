@@ -98,3 +98,4 @@ table{border-collapse:collapse}#s-table,#a-table,#u-table{width:100%;font-size:1
 .pr-critical{color:var(--c-p_critical)}.pr-high{color:var(--c-p_high)}.pr-normal{color:var(--c-p_normal)}.pr-low{color:var(--c-p_low)}
 .st-done{color:var(--c-s_done)}.st-progress{color:var(--c-s_progress)}.st-planned{color:var(--c-s_planned)}.st-late{color:var(--c-s_late)}
 .colors .crow input[type=checkbox],.box input[type=checkbox],.box input[type=radio],.dtable input[type=checkbox]{width:16px;height:16px;flex:none;margin:0}.colors .crow label{display:flex;align-items:center;gap:6px}
+.box input.num{width:72px}

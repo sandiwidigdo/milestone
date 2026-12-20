@@ -259,9 +259,9 @@ function body(tasks, lo, hi, x, scale, W) {
     const y = i * R, pct = Math.max(0, Math.min(100, t.pct || 0)), late = V.late && stateOf(t) === "late", bh = sp || !V.act ? RH - 6 : Math.round((RH - 6) * 0.62), ty = y + 3 + bh / 2 + 4;
     if (t.start && t.finish) {
       const x0 = x(t.start), w = Math.max(4, x(t.finish, 1) - x0), tip = `${esc(t.wbs)} ${esc(t.name)}: ${tgl(t.start)} – ${tgl(t.finish)} · ${pc(t.pct)}`;
-      if (t.milestone) { const r = Math.min(8, RH / 2 - 2); g += `<path d="M${x0 + 2} ${y + RH / 2 - r}l${r} ${r}-${r} ${r}-${r}-${r}z" class="ms"><title>${tip}</title></path>`; }
+      if (t.milestone) { const r = Math.min(8, RH / 2 - 2); g += `<path d="M${x0 + 2} ${y + RH / 2 - r}l${r} ${r}-${r} ${r}-${r}-${r}z" class="ms drag" data-id="${t.id}"><title>${tip}</title></path>`; }
       else {
-        g += `<rect x="${x0}" y="${y + 3}" width="${w}" height="${bh}" rx="2" class="plan${t.parent ? " par" : ""}${late ? " late" : ""}"><title>${tip}</title></rect>`;
+        g += `<rect x="${x0}" y="${y + 3}" width="${w}" height="${bh}" rx="2" data-id="${t.id}" class="plan${t.parent ? " par" : " drag"}${late ? " late" : ""}"><title>${tip}</title></rect>`;
         if (pct && V.prog) g += `<rect x="${x0}" y="${y + 3}" width="${w * pct / 100}" height="${bh}" rx="2" class="prog"/>`;
         if (label === "inside") {
           const P = `${Math.round(pct)}%`, txt = {name: t.name, pct: P, pic: t.resource || "", wbs: `${t.wbs} ${t.name}`}[V.text] ?? `${P}${w > 60 ? " — " + t.name : ""}`, fit = Math.min(+V.tchars || 50, Math.floor((w - 8) / ((+V.tsize || 10) * 0.62)));
@@ -359,7 +359,7 @@ function gantt() {
   const dates = S.tasks.flatMap((t) => [t.start, t.finish, t.astart, t.afinish]).filter(Boolean).concat(S.tl.today);
   const pad = {hour: 2, day: 7, week: 14, month: 31, quarter: 92, year: 366}[scale];
   const lo = Math.min(...dates.map(ms)) - pad * DAY, hi = Math.max(...dates.map(ms)) + 2 * pad * DAY;
-  const x = (iso, end) => ((ms(iso) - lo) / DAY + (end ? 1 : 0)) * ppd, W = Math.round((hi - lo) / DAY * ppd) + 320, H = tasks.length * ROWH();
+  const x = (iso, end) => ((ms(iso) - lo) / DAY + (end ? 1 : 0)) * ppd, W = Math.round((hi - lo) / DAY * ppd) + 320, H = tasks.length * ROWH(); S.lo = lo; S.ppd = ppd;
   S.todayX = x(S.tl.today); S.leftW = leftW();
   const [lh, lb] = left(tasks);
   return `<div class="g"><div class="hrow"><div class="lh">${lh}</div><div><svg width="${W}" height="${HEAD}" aria-hidden="true">${header(lo, hi, x, scale, W)}</svg></div></div>`
@@ -568,6 +568,38 @@ $("#today").addEventListener("click", toToday);
 $("#expand").addEventListener("click", () => { S.fold.clear(); render(); });
 $("#collapse").addEventListener("click", () => { S.tasks.filter((t) => t.parent).forEach((t) => S.fold.add(t.id)); render(); });
 $("#gantt").addEventListener("click", gridClick);
+// ---- drag bars like Microsoft Project (docs/GLOSSARY.md): middle = move task (keeps duration, snaps to working days;
+// a linked task gets a "Start No Earlier Than" constraint), right edge = change finish (duration), left edge = % Complete
+const isoOf = (msv) => new Date(msv).toISOString().slice(0, 10);
+const zoneOf = (el, ev) => { if (el.classList.contains("ms")) return "move"; const r = el.getBoundingClientRect(), dx = ev.clientX - r.left; return dx <= 6 ? "pct" : r.right - ev.clientX <= 6 ? "finish" : "move"; };
+const CUR = {move: "move", finish: "ew-resize", pct: "pointer"};
+let DRAG = null;
+$("#gantt").addEventListener("pointermove", (ev) => {
+  const el = ev.target.closest?.(".drag");
+  if (!DRAG) { if (el && canEdit()) el.style.cursor = CUR[zoneOf(el, ev)]; return; }
+  const d = DRAG, dx = ev.clientX - d.x0, days = Math.round(dx / S.ppd), tip = $("#drag-tip");
+  if (Math.abs(dx) > 3) d.moved = true; if (!d.moved) return;
+  const t = d.t, el2 = d.el;
+  if (d.zone === "move") { el2.setAttribute("transform", `translate(${days * S.ppd} 0)`); d.start = isoOf(ms(t.start) + days * DAY); d.finish = isoOf(ms(t.finish) + days * DAY); tip.textContent = `Mulai ${tgl(d.start)} · Selesai ${tgl(d.finish)}`; }
+  if (d.zone === "finish") { const f = Math.max(ms(t.start), ms(t.finish) + days * DAY); el2.setAttribute("width", Math.max(4, (f - ms(t.start)) / DAY * S.ppd + S.ppd)); d.finish = isoOf(f); tip.textContent = `Selesai ${tgl(d.finish)}`; }
+  if (d.zone === "pct") { const w = +el2.getAttribute("width"); d.pct = Math.max(0, Math.min(100, Math.round((ev.clientX - el2.getBoundingClientRect().left) / w * 100 / 5) * 5)); tip.textContent = `% Complete ${d.pct}%`; }
+  tip.hidden = false; tip.style.left = ev.pageX + 12 + "px"; tip.style.top = ev.pageY + 14 + "px";
+});
+$("#gantt").addEventListener("dblclick", (ev) => { const el = ev.target.closest?.(".drag, .plan, .act"); if (el?.dataset.id) openTask(+el.dataset.id); });
+$("#gantt").addEventListener("pointerdown", (ev) => {
+  const el = ev.target.closest?.(".drag"); if (!el || !canEdit() || ev.button !== 0) return;
+  const t = S.tasks.find((x) => x.id === +el.dataset.id); if (!t?.start) return;
+  DRAG = {el, t, zone: zoneOf(el, ev), x0: ev.clientX, moved: false}; el.setPointerCapture(ev.pointerId); ev.preventDefault();
+});
+$("#gantt").addEventListener("pointerup", async () => {
+  const d = DRAG; DRAG = null; $("#drag-tip").hidden = true; if (!d) return;
+  if (!d.moved) return;
+  const t = d.t, fields = d.zone === "move" ? {start: d.start, duration: t.milestone ? undefined : t.duration} : d.zone === "finish" ? {finish: d.finish} : {pct: d.pct};
+  if (d.zone === "move" && (t.preds || []).length) Object.assign(fields, {cons: "SNET", cdate: d.start});
+  if (d.zone === "move" && t.start === d.start) return render();
+  try { await api(`/api/timelines/${S.tl.id}/tasks/${t.id}`, {version: t.version, fields}, "PATCH"); await refresh(); toast("Tugas diperbarui"); }
+  catch (err) { toast(err.message, true); render(); }
+});
 $("#gantt").addEventListener("change", gridChange);
 $("#add").addEventListener("click", () => openTask(null, false));
 $("#addm").addEventListener("click", () => openTask(null, true));

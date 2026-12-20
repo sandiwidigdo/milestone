@@ -116,3 +116,9 @@ button.icon{padding:7px;line-height:0;min-width:34px;min-height:34px;display:inl
 .lt .nm{display:block;max-width:none;padding-right:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lt .nm .open{display:inline;max-width:none;white-space:nowrap}
 .lt .nm{display:flex;align-items:center;height:100%}.lt .nm .open{display:block;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.lt .nm>*:not(.open){flex:none}
+
+/* U384: drag bars like MS Project */
+.drag{touch-action:none}.dragtip{position:absolute;z-index:60;background:var(--c-nav);color:var(--c-navtxt);font-size:12px;padding:4px 8px;border-radius:6px;pointer-events:none;white-space:nowrap}
+.dragtip[hidden]{display:none}
+.prog,text.in,text.out,.base{pointer-events:none}
+.dep,.arr{pointer-events:none}

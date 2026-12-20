@@ -250,3 +250,10 @@ button.bc-chk{cursor:pointer;padding:0;font:inherit;font-size:11px}button.bc-chk
 .cnd{display:block;text-align:left;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--c-row);color:var(--c-text)!important}
 .cbar.cghost{opacity:.6;border-style:dashed}
 .cw-week .cd{min-height:320px}
+/* MS Project Split Task (U411): the pause in a bar */
+.splitgap{fill:var(--c-row)}.splitline{stroke:var(--c-text);stroke-width:1.5;stroke-dasharray:2 3}
+/* MS Project Network Diagram (U411) */
+.nd{overflow:auto;max-height:calc(100vh - 200px);border:1px solid var(--line);border-radius:8px;background:var(--c-row)}
+.nd-box rect{fill:var(--c-bg,#fff);stroke:var(--c-s_planned);stroke-width:1.5}.nd-box.crit rect{stroke:var(--c-s_late);stroke-width:2.5}.nd-box.st-done rect{stroke-dasharray:0;fill:color-mix(in srgb,var(--c-s_done) 10%,transparent)}
+.nd-box{cursor:pointer}.nd-box:focus-visible rect{outline:none;stroke:var(--c-accent);stroke-width:3}.nd-box text{fill:var(--c-text);font-size:12px}.nd-box .nd-name{font-weight:700;font-size:13px}
+.nd-link{fill:none;stroke:var(--c-text);opacity:.55;stroke-width:1.3}.nd-link.crit{stroke:var(--c-s_late);opacity:1}.nd-arh{fill:var(--c-text)}

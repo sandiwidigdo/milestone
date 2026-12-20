@@ -188,3 +188,45 @@ def test_task_chat_and_links(app):
     assert ana.get(f"/api/timelines/{tid}/tasks/{k}/comments").json() == []
     t = ana.get(f"/api/timelines/{tid}").json()["tasks"][0]
     assert t["custom"]["_links"].count("https://") == 2
+
+
+def test_resource_calendar_and_leveling(app):
+    from milestone import plan
+    ana = client(app, "ana")
+    tid = ana.post("/api/timelines", json={"name": "Sumber daya"}, headers=H).json()["id"]
+    a = ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "A", "start": "2026-03-02", "duration": 3, "resource": "Ana", "priority": "HIGH"}}, headers=H).json()["id"]
+    b = ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "B", "start": "2026-03-03", "duration": 2, "resource": "Ana, Budi"}}, headers=H).json()["id"]
+    over = ana.get(f"/api/timelines/{tid}/overallocated").json()
+    assert set(over) == {str(a), str(b)} and over[str(a)] == ["ana"]
+    assert ana.post(f"/api/timelines/{tid}/level", json={"op": "level"}, headers=H).json()["tasks"] == 1
+    ts = {t["name"]: t for t in ana.get(f"/api/timelines/{tid}").json()["tasks"]}
+    assert (ts["A"]["start"], ts["A"]["finish"]) == ("2026-03-02", "2026-03-04")  # higher priority keeps its dates
+    assert (ts["B"]["start"], ts["B"]["finish"]) == ("2026-03-05", "2026-03-06") and ts["B"]["custom"]["_lvl"] == "2026-03-03|2"
+    assert ana.get(f"/api/timelines/{tid}/overallocated").json() == {}
+    ana.post(f"/api/timelines/{tid}/level", json={"op": "clear"}, headers=H)
+    ts = {t["name"]: t for t in ana.get(f"/api/timelines/{tid}").json()["tasks"]}
+    assert ts["B"]["start"] == "2026-03-03" and "_lvl" not in ts["B"]["custom"]
+    # resource calendar: Budi does not work on Wednesdays and is off on 9 March -> B (Ana, Budi) skips those days
+    r = ana.patch(f"/api/timelines/{tid}", json={"resources": [{"name": "Ana"}, {"name": "Budi", "days": [0, 1, 3, 4], "off": ["2026-03-09"]}]}, headers=H)
+    assert r.status_code == 200, r.text
+    ts = {t["name"]: t for t in ana.get(f"/api/timelines/{tid}").json()["tasks"]}
+    assert (ts["B"]["start"], ts["B"]["finish"]) == ("2026-03-03", "2026-03-05")
+    assert __import__("milestone.schedule").schedule.merge_cal({"days": [0, 1, 2, 3, 4], "holidays": []}, [], True)["days"] == list(range(7))
+
+
+def test_split_task(app):
+    ana = client(app, "ana")
+    tid = ana.post("/api/timelines", json={"name": "Split"}, headers=H).json()["id"]
+    k = ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "Cor", "start": "2026-03-02", "duration": 4}}, headers=H).json()["id"]
+    n = ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "Next", "start": "2026-03-09", "duration": 1, "preds": []}}, headers=H).json()["id"]
+    ana.patch(f"/api/timelines/{tid}/tasks/{n}", json={"fields": {"preds": [{"id": k, "type": "FS", "lag": 0}]}}, headers=H)
+    assert ana.post(f"/api/timelines/{tid}/tasks/{k}/split", json={"after": 4, "days": 1}, headers=H).status_code == 400
+    assert ana.post(f"/api/timelines/{tid}/tasks/{k}/split", json={"after": 2, "days": 3}, headers=H).json()["ok"]
+    ts = {t["name"]: t for t in ana.get(f"/api/timelines/{tid}").json()["tasks"]}
+    t = ts["Cor"]  # Mon 2 + Tue 3 work, pause Wed 4 - Fri 6, work Mon 9 + Tue 10
+    assert (t["start"], t["finish"], t["duration"]) == ("2026-03-02", "2026-03-10", 4)
+    assert t["custom"]["_split"] == "2:3" and t["custom"]["_gaps"] == "2026-03-04|2026-03-06"
+    assert ts["Next"]["start"] == "2026-03-11"  # the successor follows the real finish
+    ana.post(f"/api/timelines/{tid}/tasks/{k}/split", json={"days": 0}, headers=H)
+    t = {t["name"]: t for t in ana.get(f"/api/timelines/{tid}").json()["tasks"]}["Cor"]
+    assert (t["finish"], t["duration"]) == ("2026-03-05", 4) and "_split" not in t["custom"] and "_gaps" not in t["custom"]

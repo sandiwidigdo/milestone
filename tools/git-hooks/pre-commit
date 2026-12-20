@@ -1,0 +1,8 @@
+#!/bin/sh
+# Pre-commit hook (idea from SimIDE). Install once: git config core.hooksPath tools/git-hooks
+# Skip in an emergency with: git commit --no-verify
+set -e
+cd "$(git rev-parse --show-toplevel)"
+python3 tools/secret_scan.py --staged
+python3 tools/code_index.py
+git add docs/CODE_INDEX.md

@@ -160,3 +160,4 @@ button.icon{padding:7px;line-height:0;min-width:34px;min-height:34px;display:inl
 .cs-k.st-done{background:var(--c-s_done)}.cs-k.st-progress{background:var(--c-s_progress)}.cs-k.st-late{background:var(--c-s_late)}.cs-k.st-planned{background:var(--c-s_planned)}
 .bcard,.bcard .small{color:var(--c-text)!important}.bcard .bc-name{color:var(--c-text)!important}.bcard .bc-date.late{color:var(--c-bad)!important}
 .cbar.link,.cbar{color:#fff!important;text-decoration:none}circle.cs[class]{fill:none!important}
+.bc-cl{list-style:none;margin:0 0 0 26px;padding:0;font-size:12px;display:flex;flex-direction:column;gap:3px}.bc-cl li{display:flex;gap:6px}.bc-cl li.ok{text-decoration:line-through;opacity:.7}

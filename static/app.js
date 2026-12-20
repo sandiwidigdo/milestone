@@ -492,7 +492,10 @@ function render() {
 const tr = (x) => x;  // UI text is Indonesian; hook for a later translation
 // ---- Planner-style views (Microsoft Planner / Project for the web): Board, Calendar, Charts; Gantt is the Grid ----
 const ST_ORDER = ["planned", "progress", "late", "done"], ST_EN = {planned: "Belum mulai", progress: "Berjalan", late: "Terlambat", done: "Selesai"};
-const leaves = () => visible().filter((t) => !t.parent);
+// a "card" is a Planner task: level 1 under a bucket (top-level summary), or a top-level task without children;
+// deeper sub-tasks are its checklist
+const leaves = () => visible().filter((t) => t.level === 1 || (t.level === 0 && !t.parent));
+const checklist = (t) => { const i = S.tasks.indexOf(t), out = []; for (const k of S.tasks.slice(i + 1)) { if (k.level <= t.level) break; out.push(k); } return out; };
 const bucketOf = (t) => { let p = null; for (const x of S.tasks) { if (x.pos > t.pos) break; if (x.level === 0 && x.parent) p = x; } return t.level === 0 ? null : p; };
 const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
 const people = (t) => (t.resource || "").split(/[,;]/).map((x) => x.trim()).filter(Boolean);
@@ -503,14 +506,15 @@ const BGROUP = {
   resource: (t) => { const p = people(t)[0]; return [p || "~", p || tr("Tanpa PIC")]; },
 };
 function card(t) {
-  const st = stateOf(t), w = warnOf(t), ps = people(t), b = bucketOf(t);
+  const st = stateOf(t), w = warnOf(t), ps = people(t), b = bucketOf(t), cl = checklist(t), cld = cl.filter((k) => (k.pct || 0) >= 100).length;
   return `<article class="bcard st-${st}" draggable="${canEdit() && ["state", "priority"].includes(V.bgroup || "bucket")}" data-id="${t.id}" tabindex="0">
     <div class="bc-top"><span class="bc-chk st-${st}" title="${esc(tr(ST_EN[st]))}" aria-label="${esc(tr(ST_EN[st]))}">${st === "done" ? "✓" : ""}</span>
       <button type="button" class="link open bc-name" data-id="${t.id}">${t.milestone ? "◆ " : ""}${esc(t.name)}</button></div>
     ${b && (V.bgroup || "bucket") !== "bucket" ? `<div class="small muted bc-sub">${esc(b.name)}</div>` : ""}
+    ${cl.length ? `<ul class="bc-cl">${cl.slice(0, 3).map((k) => `<li class="${(k.pct || 0) >= 100 ? "ok" : ""}"><span aria-hidden="true">${(k.pct || 0) >= 100 ? "✓" : "○"}</span> ${esc(k.name)}</li>`).join("")}</ul>` : ""}
     <div class="bc-meta">${t.priority && t.priority !== "NORMAL" ? `<span class="bc-prio p-${t.priority.toLowerCase()}" title="${esc(tr("Prioritas"))} ${esc(t.priority)}">${t.priority === "CRITICAL" ? "‼" : t.priority === "HIGH" ? "!" : "↓"}</span>` : ""}
       <span class="bc-pct"><i data-wpx="${Math.round((t.pct || 0) * 0.6)}"></i></span><span class="small">${Math.round(t.pct || 0)}%</span>
-      ${w.length ? `<span class="warn" title="${esc(w.join("; "))}">⚠</span>` : ""}${t.notes ? `<span class="small muted" title="${esc(tr("Catatan"))}">✎</span>` : ""}</div>
+      ${w.length ? `<span class="warn" title="${esc(w.join("; "))}">⚠</span>` : ""}${t.notes ? `<span class="small muted" title="${esc(tr("Catatan"))}">✎</span>` : ""}${cl.length ? `<span class="small" title="${esc(tr("Checklist"))}">☑ ${cld} / ${cl.length}</span>` : ""}</div>
     <div class="bc-foot"><span class="bc-date${st === "late" ? " late" : ""}">${t.finish ? "📅 " + tglS(t.finish) : ""}</span>
       <span class="bc-av">${ps.slice(0, 3).map((p) => `<span class="av" title="${esc(p)}">${esc(initials(p))}</span>`).join("")}${ps.length > 3 ? `<span class="av more">+${ps.length - 3}</span>` : ""}</span></div></article>`;
 }
@@ -750,8 +754,8 @@ $("#import").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   try {
     let r;
-    if (/\.xml$/i.test(f.name)) {  // Microsoft Project XML
-      const res = await fetch("/api/import/msproject", {method: "POST", headers: {"x-milestone": "1", "content-type": "application/xml"}, body: await f.arrayBuffer()});
+    if (/\.(xml|xlsx)$/i.test(f.name)) {  // Microsoft Project XML or Microsoft Planner Excel export
+      const xl = /\.xlsx$/i.test(f.name), res = await fetch(xl ? "/api/import/planner" : "/api/import/msproject", {method: "POST", headers: {"x-milestone": "1", "content-type": xl ? "application/octet-stream" : "application/xml"}, body: await f.arrayBuffer()});
       r = await res.json().catch(() => ({})); if (!res.ok) throw new Error(r.error || `Gagal (${res.status})`);
     } else r = await api("/api/import", JSON.parse(await f.text())); toast(`${r.timelines.length} timeline diimpor`); openList(); } catch (err) { toast(err.message, true); }
 });
@@ -923,8 +927,8 @@ async function importFile(e) {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   try {
     let r;
-    if (/\.xml$/i.test(f.name)) {  // Microsoft Project XML
-      const res = await fetch("/api/import/msproject", {method: "POST", headers: {"x-milestone": "1", "content-type": "application/xml"}, body: await f.arrayBuffer()});
+    if (/\.(xml|xlsx)$/i.test(f.name)) {  // Microsoft Project XML or Microsoft Planner Excel export
+      const xl = /\.xlsx$/i.test(f.name), res = await fetch(xl ? "/api/import/planner" : "/api/import/msproject", {method: "POST", headers: {"x-milestone": "1", "content-type": xl ? "application/octet-stream" : "application/xml"}, body: await f.arrayBuffer()});
       r = await res.json().catch(() => ({})); if (!res.ok) throw new Error(r.error || `Gagal (${res.status})`);
     } else r = await api("/api/import", JSON.parse(await f.text())); toast(`${r.timelines.length} timeline diimpor sebagai timeline baru`); $("#d-io").close(); location.hash = r.timelines.length === 1 ? `#/t/${r.timelines[0]}` : "#/"; route(); } catch (err) { toast(err.message, true); }
 }
@@ -936,6 +940,11 @@ $("#io-json").addEventListener("click", () => backup(`/api/timelines/${S.tl.id}/
 $("#io-all").addEventListener("click", () => backup("/api/backup", "Milestone_backup"));
 $("#io-import").addEventListener("change", importFile);
 $("#io-msp-import").addEventListener("change", importFile);
+$("#io-pl-import").addEventListener("change", importFile);
+$("#io-pl").addEventListener("click", async () => {
+  try { const r = await fetch(`/api/timelines/${S.tl.id}/planner`); if (!r.ok) throw new Error(`Gagal (${r.status})`);
+    download(`${fileName(S.tl.name)}-planner.xlsx`, await r.blob(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"); } catch (err) { toast(err.message, true); }
+});
 $("#io-msp").addEventListener("click", async () => {
   try { const r = await fetch(`/api/timelines/${S.tl.id}/msproject`); if (!r.ok) throw new Error(`Gagal (${r.status})`); download(`${fileName(S.tl.name)}.xml`, await r.blob(), "application/xml"); toast("File MS Project XML diunduh"); }
   catch (err) { toast(err.message, true); }

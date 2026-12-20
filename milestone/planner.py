@@ -108,13 +108,13 @@ def from_xlsx(data):
             done = r["Status"] == "Completed"
             pct = 100 if done else 50 if r["Status"] == "In progress" else 0
             notes = r["Notes"]
-            if r["Labels"]:
-                notes = (notes + "\n" if notes else "") + LABELS + r["Labels"]
+            labels = ", ".join(x.strip() for x in r["Labels"].split(";") if x.strip())[:500]  # Planner labels -> Milestone Labels (U408)
             who = [p.strip() for p in r["Assigned To"].split(";") if p.strip()]
             people.update(who)
             add(name=r["Task Name"][:300] or "(tanpa nama)", level=lvl, start=start or due, finish=due or start, pct=pct,
                 astart=(start or due) if pct else None, afinish=_d(r["Completed Date"]) if done else None,
-                priority=PRIO.get(r["Priority"], "NORMAL"), resource=", ".join(who)[:300], notes=notes[:4000])
+                priority=PRIO.get(r["Priority"], "NORMAL"), resource=", ".join(who)[:300], notes=notes[:4000],
+                **({"custom": {"_labels": labels}} if labels else {}))
             items_ = [x.strip() for x in r["Checklist Items"].split(";") if x.strip()]
             m = re.match(r"(\d+)/(\d+)", r["Completed Checklist Items"] or "")
             all_done = done or (m and m.group(1) == m.group(2) and m.group(2) != "0")
@@ -157,6 +157,9 @@ def to_rows(p, today):
         lines = [x for x in lines if not x.startswith("Checklist selesai ")]
         if lines and lines[-1].startswith(LABELS):
             labels = lines.pop()[len(LABELS):]
+        cl = (t.get("custom") or {}).get("_labels")
+        if cl:
+            labels = ";".join(x.strip() for x in cl.split(",") if x.strip())
         st = _state(t)
         due = t.get("finish") or ""
         out.append(["", t["name"], bucket, "", st, PRIO_BACK.get(t.get("priority") or "NORMAL", "Medium"),

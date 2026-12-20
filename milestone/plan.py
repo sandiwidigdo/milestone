@@ -224,6 +224,8 @@ def derive(ts, cal, opts=None):
         kids = [ts[k] for k in range(i + 1, block_end(ts, i)) if ts[k]["level"] == t["level"] + 1]
         kids = [k for k in kids if not (k.get("custom") or {}).get("_inactive")] or kids  # Inactive: not in the roll-up
         w = [(1 if opts["pct_mode"] == "simple" else max(1, _days(k)), k.get("pct") or 0) for k in kids if k.get("start")]
+        if not w:  # no dated subtasks (e.g. Planner checklist items without dates): plain average
+            w = [(1, k.get("pct") or 0) for k in kids if k.get("pct") is not None]
         t["pct"] = round(sum(a * b for a, b in w) / sum(a for a, _ in w), 1) if w else None
         t["milestone"] = False
     for t in ts:

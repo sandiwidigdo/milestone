@@ -24,7 +24,7 @@ def test_round_trip():
                    ("Tugas 2", 1, 100, "LOW", "2026-03-09", "2026-03-09"), ("Bucket B", 0, None, None, None, None),
                    ("Tugas 3", 1, 0, "NORMAL", None, None)]
     t1 = back["tasks"][1]
-    assert t1["resource"] == "Ana, Budi" and t1["notes"] == "catatan\nLabels: Merah;Biru"
+    assert t1["resource"] == "Ana, Budi" and t1["notes"] == "catatan" and t1["custom"] == {"_labels": "Merah, Biru"}  # legacy notes line -> Labels
     rows, buckets = planner.to_rows(back, "2026-03-10")
     r = dict(zip(rows[0], rows[1]))
     assert buckets == ["Bucket A", "Bucket B"] and (r["Status"], r["Priority"], r["Assigned To"], r["Completed Checklist Items"], r["Checklist Items"], r["Labels"], r["Notes"]) == \
@@ -35,3 +35,14 @@ def test_rejects_other_files():
     for bad in (b"not a zip", planner.to_xlsx({"name": "x", "tasks": []}, "2026-01-01")):
         with pytest.raises(ValueError):
             planner.from_xlsx(bad)
+
+
+def test_parent_pct_without_dates():
+    # Planner checklist items without dates: the parent still rolls up (plain average)
+    from milestone import plan
+    ts = [{"name": "T", "level": 0, "pct": 100, "preds": [], "custom": {}, "start": None, "finish": None}, {"name": "a", "level": 1, "pct": 100, "preds": [], "custom": {}, "start": None, "finish": None},
+          {"name": "b", "level": 1, "pct": 100, "preds": [], "custom": {}, "start": None, "finish": None}]
+    for i, t in enumerate(ts):
+        t["id"] = i + 1
+    plan.derive(ts, {"days": [0, 1, 2, 3, 4], "holidays": []})
+    assert ts[0]["pct"] == 100

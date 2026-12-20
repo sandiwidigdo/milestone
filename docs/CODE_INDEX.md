@@ -333,7 +333,7 @@ milestone/panel.py:155  method  H.log_message
 milestone/panel.py:159  def     main
 ```
 
-### `milestone/plan.py` — 345 lines
+### `milestone/plan.py` — 347 lines
 
 Pure task-list logic, no database: validation, structural operations, WBS, roll-ups and scheduling.
 
@@ -350,16 +350,16 @@ milestone/plan.py:152  def     move — Indent / outdent / up / down task i with
 milestone/plan.py:184  def     wbs
 milestone/plan.py:198  def     clean_opts — Project options like the General tab of Gantt Excel; unknown values fall back to the defa…
 milestone/plan.py:204  def     derive — Renumber, schedule, roll up parents; sets wbs, parent, duration (working days) on every t…
-milestone/plan.py:239  def     _days
-milestone/plan.py:245  def     blank
-milestone/plan.py:254  def     clean_timeline — Validate the project fields of a timeline settings patch (lead, budget, resources, custom…
-milestone/plan.py:300  def     day_hours
-milestone/plan.py:306  def     est_cost — Estimated cost = fixed cost + hourly rate of each PIC that is a resource x work hours
-milestone/plan.py:320  def     summary — Counts, %, costs and priorities of a timeline for lists, the dashboard and the LabtechDas…
-milestone/plan.py:338  def     task_state
+milestone/plan.py:241  def     _days
+milestone/plan.py:247  def     blank
+milestone/plan.py:256  def     clean_timeline — Validate the project fields of a timeline settings patch (lead, budget, resources, custom…
+milestone/plan.py:302  def     day_hours
+milestone/plan.py:308  def     est_cost — Estimated cost = fixed cost + hourly rate of each PIC that is a resource x work hours
+milestone/plan.py:322  def     summary — Counts, %, costs and priorities of a timeline for lists, the dashboard and the LabtechDas…
+milestone/plan.py:340  def     task_state
 ```
 
-### `milestone/planner.py` — 205 lines
+### `milestone/planner.py` — 208 lines
 
 Microsoft Planner Excel (Plan options > Export as Excel) <-> Milestone backup project dict.
 
@@ -371,9 +371,9 @@ milestone/planner.py:78   def     from_xlsx — Planner Excel export bytes -> ba
 milestone/planner.py:94   def·    add
 milestone/planner.py:131  def     _state
 milestone/planner.py:136  def     to_rows — Backup project dict -> Planner 'Consolidated Data' rows (header first).
-milestone/planner.py:170  def     _sheet_xml
-milestone/planner.py:171  def·    cell
-milestone/planner.py:183  def     to_xlsx — Backup project dict -> .xlsx bytes in Planner's export layout.
+milestone/planner.py:173  def     _sheet_xml
+milestone/planner.py:174  def·    cell
+milestone/planner.py:186  def     to_xlsx — Backup project dict -> .xlsx bytes in Planner's export layout.
 ```
 
 ### `milestone/plannersync.py` — 358 lines
@@ -782,13 +782,14 @@ tests/test_parity.py:140  def     test_task_info_extras — Task Information ext
 tests/test_parity.py:151  def     test_my_tasks_and_member_names — Planner "My tasks": unfinished, active leaf tasks whose PIC names the user; timeline list…
 ```
 
-### `tests/test_planner_excel.py` — 37 lines
+### `tests/test_planner_excel.py` — 48 lines
 
 Microsoft Planner Excel export: import -> export keeps buckets, tasks, checklist, labels; bad files refused.
 
 ```text
 tests/test_planner_excel.py:18  def     test_round_trip
 tests/test_planner_excel.py:34  def     test_rejects_other_files
+tests/test_planner_excel.py:40  def     test_parent_pct_without_dates
 ```
 
 ### `tests/test_planner_sync.py` — 119 lines

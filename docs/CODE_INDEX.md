@@ -323,7 +323,7 @@ milestone/schedule.py:184  def     clean_calendar
 
 ## 2. Web front-end
 
-### `static/app.js` — 748 lines
+### `static/app.js` — 779 lines
 
 Milestone browser app: timelines shared by many accounts, edited together.
 
@@ -370,50 +370,53 @@ static/app.js:224  fn      Qr
 static/app.js:225  fn      header
 static/app.js:246  fn      body
 static/app.js:292  fn      costOn
-static/app.js:303  fn      colDef
-static/app.js:307  fn      xcols
-static/app.js:308  fn      succOf
-static/app.js:310  fn      leftW
-static/app.js:311  fn      left
-static/app.js:320  fn      cell
-static/app.js:329  fn      gantt
-static/app.js:335  fn      x
-static/app.js:342  fn      render
-static/app.js:355  fn      toToday
-static/app.js:359  fn      openTask
-static/app.js:382  fn      predList
-static/app.js:386  fn      formFields
-static/app.js:397  fn      saveTask
-static/app.js:410  fn      closeTask
-static/app.js:411  fn      taskAction
-static/app.js:420  fn      gridClick
-static/app.js:427  fn      gridChange
-static/app.js:436  fn      shareTable
-static/app.js:439  fn      share
-static/app.js:443  fn      setTab
-static/app.js:448  fn      openSettings
-static/app.js:461  fn      saveSettings
-static/app.js:472  fn      colsTable
-static/app.js:480  fn      colsSave
-static/app.js:484  fn      projTable
-static/app.js:489  fn      openAudit
-static/app.js:495  fn      openUsers
-static/app.js:571  fn      download
-static/app.js:574  fn      fileName
-static/app.js:575  fn      backup
-static/app.js:578  fn      exportCsv
-static/app.js:588  fn      importFile
-static/app.js:602  fn      viewForm
-static/app.js:610  fn      viewSave
-static/app.js:623  fn      menuSet
-static/app.js:650  fn      mailForm
-static/app.js:655  fn      mailAuthUI
-static/app.js:675  fn      poll
-static/app.js:705  fn      presetOf
-static/app.js:723  fn      mailMsg
+static/app.js:304  fn      colDef
+static/app.js:308  fn      xcols
+static/app.js:309  fn      succOf
+static/app.js:312  fn      split
+static/app.js:314  fn      leftW
+static/app.js:315  fn      left
+static/app.js:323  fn      cell
+static/app.js:335  fn      rowMenu
+static/app.js:343  fn      rowMenuClick
+static/app.js:356  fn      gantt
+static/app.js:362  fn      x
+static/app.js:369  fn      render
+static/app.js:382  fn      toToday
+static/app.js:386  fn      openTask
+static/app.js:409  fn      predList
+static/app.js:413  fn      formFields
+static/app.js:424  fn      saveTask
+static/app.js:437  fn      closeTask
+static/app.js:438  fn      taskAction
+static/app.js:447  fn      gridClick
+static/app.js:454  fn      gridChange
+static/app.js:463  fn      shareTable
+static/app.js:466  fn      share
+static/app.js:470  fn      setTab
+static/app.js:475  fn      openSettings
+static/app.js:488  fn      saveSettings
+static/app.js:499  fn      colsTable
+static/app.js:507  fn      colsSave
+static/app.js:511  fn      projTable
+static/app.js:516  fn      openAudit
+static/app.js:522  fn      openUsers
+static/app.js:598  fn      download
+static/app.js:601  fn      fileName
+static/app.js:602  fn      backup
+static/app.js:605  fn      exportCsv
+static/app.js:615  fn      importFile
+static/app.js:629  fn      viewForm
+static/app.js:637  fn      viewSave
+static/app.js:654  fn      menuSet
+static/app.js:681  fn      mailForm
+static/app.js:686  fn      mailAuthUI
+static/app.js:706  fn      poll
+static/app.js:736  fn      presetOf
+static/app.js:754  fn      mailMsg
 ```
 
-### `static/index.html` — 358 lines
+### `static/index.html` — 363 lines
 
 Milestone
 
@@ -437,12 +440,12 @@ static/index.html:194  id      dialog#d-share
 static/index.html:196  heading Bagikan timeline
 static/index.html:209  id      dialog#d-set
 static/index.html:211  heading Pengaturan
-static/index.html:303  id      dialog#d-mail
-static/index.html:305  heading Pengaturan email pengingat
-static/index.html:335  id      dialog#d-io
-static/index.html:337  heading Ekspor &amp; Impor Data
-static/index.html:350  id      dialog#d-audit
-static/index.html:351  heading Riwayat perubahan
+static/index.html:307  id      dialog#d-mail
+static/index.html:309  heading Pengaturan email pengingat
+static/index.html:339  id      dialog#d-io
+static/index.html:341  heading Ekspor &amp; Impor Data
+static/index.html:354  id      dialog#d-audit
+static/index.html:355  heading Riwayat perubahan
 ```
 
 ## 3. Tools

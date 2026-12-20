@@ -108,3 +108,11 @@ button.icon{padding:7px;line-height:0;min-width:34px;min-height:34px;display:inl
 .menu[hidden]{display:none}.menu button{text-align:left;justify-content:flex-start;border:0;background:none;color:var(--fg);width:100%}.menu button:hover{background:var(--bg)}.menu button[hidden]{display:none}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .top .menu button,.top .menu button.ghost{background:none;color:var(--fg);border:0;box-shadow:none}.top .menu button:hover{background:var(--bg)}
+
+/* U382: row menu (⋮) instead of the action column; one-line "columns" mode */
+.lt td.c-n{position:relative}.lt .nm{display:inline-block;max-width:calc(100% - 22px);overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+.lt .dots{position:absolute;right:2px;top:50%;transform:translateY(-50%);font-size:16px;line-height:1;padding:2px 5px;opacity:.35}.lt tr:hover .dots,.lt .dots:focus{opacity:1}
+.rowmenu{position:absolute;min-width:250px}.rowmenu .mi{display:inline-block;width:22px;color:var(--c-accent);font-weight:700}
+.lt .nm{display:block;max-width:none;padding-right:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lt .nm .open{display:inline;max-width:none;white-space:nowrap}
+.lt .nm{display:flex;align-items:center;height:100%}.lt .nm .open{display:block;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.lt .nm>*:not(.open){flex:none}

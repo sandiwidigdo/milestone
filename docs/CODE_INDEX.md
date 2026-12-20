@@ -324,7 +324,7 @@ milestone/panel.py:155  method  H.log_message
 milestone/panel.py:159  def     main
 ```
 
-### `milestone/plan.py` — 309 lines
+### `milestone/plan.py` — 310 lines
 
 Pure task-list logic, no database: validation, structural operations, WBS, roll-ups and scheduling.
 
@@ -338,13 +338,13 @@ milestone/plan.py:118  def     move — Indent / outdent / up / down task i with
 milestone/plan.py:150  def     wbs
 milestone/plan.py:164  def     clean_opts — Project options like the General tab of Gantt Excel; unknown values fall back to the defa…
 milestone/plan.py:170  def     derive — Renumber, schedule, roll up parents; sets wbs, parent, duration (working days) on every t…
-milestone/plan.py:204  def     _days
-milestone/plan.py:210  def     blank
-milestone/plan.py:219  def     clean_timeline — Validate the project fields of a timeline settings patch (lead, budget, resources, custom…
-milestone/plan.py:265  def     day_hours
-milestone/plan.py:271  def     est_cost — Estimated cost = fixed cost + hourly rate of each PIC that is a resource x work hours
-milestone/plan.py:285  def     summary — Counts, %, costs and priorities of a timeline for lists, the dashboard and the LabtechDas…
-milestone/plan.py:302  def     task_state
+milestone/plan.py:205  def     _days
+milestone/plan.py:211  def     blank
+milestone/plan.py:220  def     clean_timeline — Validate the project fields of a timeline settings patch (lead, budget, resources, custom…
+milestone/plan.py:266  def     day_hours
+milestone/plan.py:272  def     est_cost — Estimated cost = fixed cost + hourly rate of each PIC that is a resource x work hours
+milestone/plan.py:286  def     summary — Counts, %, costs and priorities of a timeline for lists, the dashboard and the LabtechDas…
+milestone/plan.py:303  def     task_state
 ```
 
 ### `milestone/planner.py` — 205 lines
@@ -391,27 +391,28 @@ milestone/plannersync.py:247  def     merge — Apply a read_plan() result to th
 milestone/plannersync.py:277  def     push — Write the timeline tasks into the plan. Returns ({task id: new ext_id}, counts).
 ```
 
-### `milestone/schedule.py` — 247 lines
+### `milestone/schedule.py` — 274 lines
 
 Scheduling engine (from LabtechDashboard tahap 3, same owner): work calendar, holidays, dependencies, constraints.
 
 ```text
-milestone/schedule.py:23   class   Cal
-milestone/schedule.py:24   method  Cal.__init__
-milestone/schedule.py:29   method  Cal.work
-milestone/schedule.py:32   method  Cal.on_or_after
-milestone/schedule.py:39   method  Cal.shift — The working day k working days from working day d (k may be negative).
-milestone/schedule.py:49   method  Cal._on_or_before
-milestone/schedule.py:56   method  Cal.workdays — Working days from a to b inclusive (0 when b < a).
-milestone/schedule.py:67   def     _d
-milestone/schedule.py:71   def     parse_preds — '1.2FS+2, 3SS-1, 4' (WBS of the predecessor, type, lag in days) -> [{uid, type, lag}]; un…
-milestone/schedule.py:84   def     _children
-milestone/schedule.py:96   def     schedule — Reschedule in place; returns the number of tasks whose dates changed.
-milestone/schedule.py:134  def     _start
-milestone/schedule.py:159  def     _check_cycles — No task may depend on itself, its parent or its child, directly or through other tasks.
-milestone/schedule.py:174  def·    visit
-milestone/schedule.py:190  def     clean_calendar
-milestone/schedule.py:205  def     slack — Total slack (working days) and critical flag per leaf task, like MS Project's Total Slack…
+milestone/schedule.py:27   class   Cal
+milestone/schedule.py:28   method  Cal.__init__
+milestone/schedule.py:33   method  Cal.work
+milestone/schedule.py:36   method  Cal.on_or_after
+milestone/schedule.py:43   method  Cal.shift — The working day k working days from working day d (k may be negative).
+milestone/schedule.py:53   method  Cal._on_or_before
+milestone/schedule.py:60   method  Cal.workdays — Working days from a to b inclusive (0 when b < a).
+milestone/schedule.py:71   def     _d
+milestone/schedule.py:75   def     parse_preds — '1.2FS+2, 3SS-1, 4' (WBS of the predecessor, type, lag in days) -> [{uid, type, lag}]; un…
+milestone/schedule.py:88   def     _children
+milestone/schedule.py:100  def     schedule — Reschedule in place; returns the number of tasks whose dates changed.
+milestone/schedule.py:122  def     _forward
+milestone/schedule.py:160  def     _start
+milestone/schedule.py:186  def     _check_cycles — No task may depend on itself, its parent or its child, directly or through other tasks.
+milestone/schedule.py:201  def·    visit
+milestone/schedule.py:217  def     clean_calendar
+milestone/schedule.py:232  def     slack — Total slack (working days) and critical flag per leaf task, like MS Project's Total Slack…
 ```
 
 ## 2. Web front-end
@@ -639,6 +640,17 @@ tools/secret_scan.py:39  def     main
 ```
 
 ## 4. Tests
+
+### `tests/test_alap_inactive.py` — 33 lines
+
+As Late As Possible and Inactive tasks (MS Project behaviour, docs/TERMS.md).
+
+```text
+tests/test_alap_inactive.py:7   def     T
+tests/test_alap_inactive.py:12  def     test_alap_takes_late_dates
+tests/test_alap_inactive.py:20  def     test_alap_without_successor_ends_with_project
+tests/test_alap_inactive.py:26  def     test_inactive_predecessor_ignored_and_not_in_span
+```
 
 ### `tests/test_api.py` — 141 lines
 

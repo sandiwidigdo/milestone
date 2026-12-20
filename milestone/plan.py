@@ -177,7 +177,7 @@ def derive(ts, cal, opts=None):
     ids = {t["id"] for t in ts}
     for t in ts:  # dependencies on deleted tasks are dropped
         t["preds"] = [p for p in (t.get("preds") or []) if p["id"] in ids]
-    sched = [dict(t, uid=t["id"], constraint=t.get("cons") or "",
+    sched = [dict(t, uid=t["id"], constraint=t.get("cons") or "", inactive=bool((t.get("custom") or {}).get("_inactive")),
                   preds=[{"uid": p["id"], "type": p["type"], "lag": p["lag"]} for p in t["preds"]]) for t in ts]
     schedule.schedule(sched, cal)
     for t, s in zip(ts, sched):
@@ -188,6 +188,7 @@ def derive(ts, cal, opts=None):
         if not t["parent"]:
             continue
         kids = [ts[k] for k in range(i + 1, block_end(ts, i)) if ts[k]["level"] == t["level"] + 1]
+        kids = [k for k in kids if not (k.get("custom") or {}).get("_inactive")] or kids  # Inactive: not in the roll-up
         w = [(1 if opts["pct_mode"] == "simple" else max(1, _days(k)), k.get("pct") or 0) for k in kids if k.get("start")]
         t["pct"] = round(sum(a * b for a, b in w) / sum(a for a, _ in w), 1) if w else None
         t["milestone"] = False

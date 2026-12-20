@@ -55,7 +55,7 @@ something. Sources are Microsoft Support pages, checked on 21 Dec 2026.
 | Estimated | duration shown as an estimate (no official page found) | saved only |
 | Priority | MS Project: 0–1000, default 500, used only by resource leveling ([Priority fields](https://support.microsoft.com/en-us/project/priority-fields)) | Milestone keeps the Planner scale (Low/Medium/Important/Urgent = LOW/NORMAL/HIGH/CRITICAL); the MS Project XML export maps it to a number |
 | Schedule Mode | Manually Scheduled / Auto Scheduled ([How Project schedules tasks](https://support.microsoft.com/en-us/project/how-project-schedules-tasks-behind-the-scenes)) | Manual pins the start with Must Start On (same as the XML import), and the constraint fields are greyed out as in MS Project |
-| Inactive | stays in the plan but no longer affects schedule, resources or other tasks ([Inactivate a task](https://support.microsoft.com/en-US/project/inactivate-a-task)) | shown grey and struck through; **still scheduled** (not done yet) |
+| Inactive | stays in the plan but no longer affects schedule, resources or other tasks ([Inactivate a task](https://support.microsoft.com/en-US/project/inactivate-a-task)) | shown grey and struck through; links from it are ignored, the summary task spans and rolls up only active subtasks, not in slack / critical path or the timeline KPI cards and costs (U402). The cross-project Summary dashboard still counts it |
 | Display on Timeline | adds the task to the Timeline view | saved only (Milestone has no Timeline view) |
 | Hide Bar | hides the Gantt bar ([Hide Bar](https://support.microsoft.com/en-us/office/hide-bar-task-field-e8a6dbf1-6254-4eb6-9edb-cba2b487e35d)) | the Gantt bar is hidden |
 | Rollup | shows the task on its summary bar (no official page found) | saved only |
@@ -63,7 +63,7 @@ something. Sources are Microsoft Support pages, checked on 21 Dec 2026.
 | Resource Name, Units, Cost | assigned resource, assignment units (%), cost | name scheduled into cost as before; Units saved only; Cost = the estimated cost |
 | Assignment Owner | person who reports status in Project Web App; enterprise resources only ([Assignment Owner](https://support.microsoft.com/en-us/office/assignment-owner-assignment-field-3b8d9117-91e5-4f83-9043-7270b3672184)) | saved only |
 | Deadline | target date that does not constrain the schedule ([Set a deadline](https://support.microsoft.com/en-gb/project/set-a-deadline-for-a-task)) | ⚠ indicator when missed |
-| Constraint type, date | 8 types ([Constraint Type](https://support.microsoft.com/en-us/office/constraint-type-task-field-0cb70e9a-ea3f-475e-b7ed-e75c5ab033f4)) | 7 scheduled; As Late As Possible is not supported by the Milestone scheduler |
+| Constraint type, date | 8 types ([Constraint Type](https://support.microsoft.com/en-us/office/constraint-type-task-field-0cb70e9a-ea3f-475e-b7ed-e75c5ab033f4)) | all 8 scheduled. As Late As Possible (U402): the task takes its late dates (early start + total slack), so it does not delay the project finish; without predecessors its early start is the project start. Round trip in MS Project XML (ConstraintType 1) |
 | Task type, Effort driven | Fixed Units / Fixed Duration / Fixed Work ([Type fields](https://support.microsoft.com/en-us/office/type-fields-b5412731-fc01-4e12-b099-999421123a64/)) | saved only |
 | Calendar | task calendar | saved only (the project calendar is used) |
 | WBS code | outline code | read only, from the outline |

@@ -9,14 +9,18 @@ and Gantt Excel:
 Constraint: "" = as the dependencies allow (a task without dependencies keeps its entered start),
 "SNET" = start no earlier than cdate, "MSO" = must start on cdate (dependencies ignored), "FNET" = finish no earlier
 than cdate, "MFO" = must finish on cdate (dependencies ignored), "SNLT" / "FNLT" = start / finish no later than cdate
-(scheduled as soon as possible; a miss is reported as a conflict, like MS Project's scheduling warning).
+(scheduled as soon as possible; a miss is reported as a conflict, like MS Project's scheduling warning),
+"ALAP" = as late as possible: the task takes its late dates (early start + total slack), so it does not delay the
+project finish; without predecessors its early start is the project start.
+Inactive tasks (MS Project "Inactive") keep their dates but do not drive anything: links from them are ignored and a
+parent spans only its active children (all children when every child is inactive).
 A task with dependencies or a constraint is scheduled; its length in working days is kept. A parent always spans its
 children, and a dependency on a parent uses that span. A cycle raises ValueError.
 """
 import datetime as dt
 
 TYPES = ("FS", "SS", "FF", "SF")
-CONSTRAINTS = ("", "SNET", "MSO", "FNET", "MFO", "SNLT", "FNLT")
+CONSTRAINTS = ("", "SNET", "MSO", "FNET", "MFO", "SNLT", "FNLT", "ALAP")
 DEFAULT_CAL = {"days": [0, 1, 2, 3, 4], "holidays": []}
 
 
@@ -95,6 +99,27 @@ def _children(tasks):
 
 def schedule(tasks, cal=None):
     """Reschedule in place; returns the number of tasks whose dates changed."""
+    alap = [t for t in tasks if t.get("constraint") == "ALAP" and t.get("start")]
+    if not alap:
+        return _forward(tasks, cal)
+    starts = [t["start"] for t in tasks if t.get("start") and not t.get("inactive")]
+    for t in alap:
+        t["_base"], t["_shift"] = min(starts or [t["start"]]), 0
+    before = [(t.get("start"), t.get("finish")) for t in tasks]
+    for _ in range(len(alap) + 3):  # move ALAP tasks by their total slack until none has slack left
+        _forward(tasks, cal)
+        sl = slack([t for t in tasks], cal)
+        more = [(t, sl[t["uid"]][0]) for t in alap if t["uid"] in sl and sl[t["uid"]][0] > 0]
+        if not more:
+            break
+        for t, k in more:
+            t["_shift"] += k
+    for t in alap:
+        t.pop("_base", None), t.pop("_shift", None)
+    return sum(b != (t.get("start"), t.get("finish")) for b, t in zip(before, tasks))
+
+
+def _forward(tasks, cal=None):
     c = Cal(cal)
     idx = {t["uid"]: i for i, t in enumerate(tasks)}
     kids = _children(tasks)
@@ -111,8 +136,9 @@ def schedule(tasks, cal=None):
     for _ in range(len(tasks) + 2):
         moved = False
         for p in reversed(parents):  # spans first, so dependencies on parents see current dates
-            s = [tasks[k]["start"] for k in kids[p] if tasks[k]["start"]]
-            f = [tasks[k]["finish"] for k in kids[p] if tasks[k]["finish"]]
+            act = [k for k in kids[p] if not tasks[k].get("inactive")] or kids[p]
+            s = [tasks[k]["start"] for k in act if tasks[k]["start"]]
+            f = [tasks[k]["finish"] for k in act if tasks[k]["finish"]]
             if s:
                 tasks[p]["start"], tasks[p]["finish"] = min(s), max(f)
         for i, t in enumerate(tasks):
@@ -136,10 +162,10 @@ def _start(t, tasks, idx, c, n):
         return _d(t["cdate"])
     if t.get("constraint") == "MFO" and t.get("cdate"):
         return c.shift(c._on_or_before(_d(t["cdate"])), -(n - 1))
-    cands = []
+    cands = [_d(t["_base"])] if t.get("constraint") == "ALAP" and "_base" in t else []
     for p in t.get("preds") or []:
         q = tasks[idx[p["uid"]]]
-        if not q["start"]:
+        if not q["start"] or q.get("inactive"):
             continue
         ps, pf, lag = _d(q["start"]), _d(q["finish"] or q["start"]), int(p.get("lag") or 0)
         if p["type"] == "FS":
@@ -153,7 +179,8 @@ def _start(t, tasks, idx, c, n):
         cands.append(_d(t["cdate"]))
     if t.get("constraint") == "FNET" and t.get("cdate"):
         cands.append(c.shift(c._on_or_before(_d(t["cdate"])), -(n - 1)))
-    return max(cands) if cands else _d(t["start"])
+    start = max(cands) if cands else _d(t["start"])
+    return c.shift(c.on_or_after(start), t["_shift"]) if t.get("_shift") else start
 
 
 def _check_cycles(tasks, idx, kids, anc):
@@ -207,7 +234,7 @@ def slack(tasks, cal=None):
     Backward pass from the project finish over FS/SS/FF/SF links with lag; returns {uid: (slack, critical)}."""
     c = Cal(cal)
     kids = _children(tasks)
-    leaves = [i for i, t in enumerate(tasks) if not kids[i] and t.get("start") and t.get("finish")]
+    leaves = [i for i, t in enumerate(tasks) if not kids[i] and t.get("start") and t.get("finish") and not t.get("inactive")]
     if not leaves:
         return {}
     idx = {t["uid"]: i for i, t in enumerate(tasks)}

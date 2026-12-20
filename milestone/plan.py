@@ -10,7 +10,7 @@ from . import schedule
 
 STATUSES = ("", "Planned", "In Progress", "Completed", "On Hold", "Cancelled")
 PRIORITIES = ("", "LOW", "NORMAL", "HIGH", "CRITICAL")
-DATES = ("start", "finish", "bstart", "bfinish", "astart", "afinish", "cdate")
+DATES = ("start", "finish", "bstart", "bfinish", "astart", "afinish", "cdate", "deadline")
 MONEY = ("bcost", "fcost", "acost")
 TEXT = ("name", "status", "priority", "resource", "notes", "cons")
 EDITABLE = TEXT + DATES + MONEY + ("pct", "milestone", "preds", "duration", "work", "custom")
@@ -211,7 +211,7 @@ def blank(near, milestone, today):
     return {"name": "Milestone baru" if milestone else "Tugas baru", "level": (near or {}).get("level", 0), "start": d,
             "finish": d if milestone else ((near or {}).get("finish") or d), "pct": 0.0, "status": "", "priority": "",
             "resource": "", "notes": "", "milestone": milestone, "bstart": None, "bfinish": None, "astart": None,
-            "afinish": None, "preds": [], "cons": "", "cdate": None, "bcost": None, "fcost": None, "acost": None,
+            "afinish": None, "preds": [], "cons": "", "cdate": None, "deadline": None, "bcost": None, "fcost": None, "acost": None,
             "work": None, "custom": {}}
 
 
@@ -256,6 +256,8 @@ def clean_timeline(b):
         out["workhours"] = {"start": a.strftime("%H:%M"), "end": z.strftime("%H:%M")}
     if "opts" in b:
         out["opts"] = clean_opts(b["opts"])
+    if "status_date" in b:  # MS Project Status Date; empty = today
+        out["status_date"] = dt.date.fromisoformat(b["status_date"]).isoformat() if b["status_date"] else None
     return out
 
 

@@ -25,7 +25,7 @@ from . import auth, config, db, mailer, msproject, oauth, plan, schedule
 STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static")
 COOKIE = "ms_session"
 COLS = ("pos", "level", "name", "start", "finish", "pct", "status", "priority", "resource", "notes", "milestone", "bstart",
-        "bfinish", "astart", "afinish", "preds", "cons", "cdate", "bcost", "fcost", "acost", "wbs", "parent", "duration", "work", "custom")
+        "bfinish", "astart", "afinish", "preds", "cons", "cdate", "bcost", "fcost", "acost", "wbs", "parent", "duration", "work", "custom", "deadline")
 JSONCOLS = ("preds", "custom")
 ROLES = ("owner", "editor", "viewer")
 limiter = auth.RateLimit()
@@ -671,7 +671,7 @@ def routes(app):
             ts = load_tasks(c, tl["id"])
             projects.append({"id": tl["id"], "name": tl["name"], "currency": tl["currency"], "calendar": tl["calendar"],
                              "lead": tl["lead"], "budget": jsonable(tl["budget"]), "resources": tl["resources"],
-                             "custom_cols": tl["custom_cols"], "workhours": tl["workhours"], "opts": tl["opts"],
+                             "custom_cols": tl["custom_cols"], "workhours": tl["workhours"], "opts": tl["opts"], "status_date": jsonable(tl.get("status_date")),
                              "tasks": [{**{k: jsonable(t.get(k)) for k in plan.TEXT + plan.DATES + plan.MONEY + ("pct", "milestone", "level", "wbs", "duration", "work", "custom")},
                                         "uid": t["id"], "constraint": t.get("cons") or "",
                                         "preds": [{"uid": q["id"], "type": q["type"], "lag": q["lag"]} for q in t.get("preds") or []]} for t in ts]})
@@ -740,7 +740,7 @@ def routes(app):
                 tid = c.execute("insert into timelines(name, created_by, calendar, currency) values (%s,%s,%s,%s) returning id",
                                 (name, u["id"], Jsonb(cal), str(p.get("currency") or "Rp")[:8])).fetchone()["id"]
                 try:
-                    extra = plan.clean_timeline({k: p[k] for k in ("lead", "budget", "resources", "custom_cols", "workhours", "opts") if p.get(k) is not None})
+                    extra = plan.clean_timeline({k: p[k] for k in ("lead", "budget", "resources", "custom_cols", "workhours", "opts", "status_date") if p.get(k) is not None})
                 except (ValueError, TypeError, AttributeError) as e:
                     raise bad(f"{name}: {e}")
                 for k, v in extra.items():

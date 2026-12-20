@@ -98,3 +98,19 @@ def test_msproject_routes(app):  # noqa: F811
     d = ana.get(f"/api/timelines/{r['timelines'][0]}").json()
     assert d["name"] == "MSP" and [(t["name"], t["start"], t["finish"]) for t in d["tasks"]] == [("A", "2026-03-02", "2026-03-04")]
     assert ana.post("/api/import/msproject", content=b"<x/>", headers=H).status_code == 400
+
+
+def test_deadline_and_status_date(app):  # noqa: F811
+    ana = client(app, "ana")
+    tid = ana.post("/api/timelines", json={"name": "DL"}, headers=H).json()["id"]
+    ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "A", "start": "2026-03-02", "duration": 3, "deadline": "2026-03-03"}}, headers=H)
+    assert ana.patch(f"/api/timelines/{tid}", json={"status_date": "2026-03-03"}, headers=H).status_code == 200
+    d = ana.get(f"/api/timelines/{tid}").json()
+    assert d["status_date"] == "2026-03-03" and d["tasks"][0]["deadline"] == "2026-03-03"
+    xml = ana.get(f"/api/timelines/{tid}/msproject").content
+    assert b"<Deadline>2026-03-03T17:00:00</Deadline>" in xml and b"<StatusDate>" in xml
+    new = ana.post("/api/import/msproject", content=xml, headers={**H, "content-type": "application/xml"}).json()["timelines"][0]
+    d2 = ana.get(f"/api/timelines/{new}").json()
+    assert d2["status_date"] == "2026-03-03" and d2["tasks"][0]["deadline"] == "2026-03-03"
+    assert ana.patch(f"/api/timelines/{tid}", json={"status_date": ""}, headers=H).status_code == 200
+    assert ana.get(f"/api/timelines/{tid}").json()["status_date"] is None

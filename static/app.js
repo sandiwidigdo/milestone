@@ -278,9 +278,9 @@ function visible() {
 function kpis() {
   const leaves = S.tasks.filter((t) => !t.parent && !t.custom?._inactive), c = {done: 0, late: 0, progress: 0, planned: 0};
   leaves.forEach((t) => { c[stateOf(t)]++; });
-  const tops = S.tasks.filter((t) => !t.level && t.start), dd = (t) => (ms(t.finish) - ms(t.start)) / DAY + 1;
+  const live = S.tasks.filter((t) => !t.custom?._inactive), tops = live.filter((t) => !t.level && t.start), dd = (t) => (ms(t.finish) - ms(t.start)) / DAY + 1;
   const w = tops.reduce((a, t) => a + dd(t), 0), pct = w ? tops.reduce((a, t) => a + dd(t) * (t.pct || 0), 0) / w : null;
-  const fin = S.tasks.reduce((a, t) => t.finish && t.finish > a ? t.finish : a, ""), left = fin ? Math.round((ms(fin) - ms(S.tl.today)) / DAY) : null;
+  const fin = live.reduce((a, t) => t.finish && t.finish > a ? t.finish : a, ""), left = fin ? Math.round((ms(fin) - ms(S.tl.today)) / DAY) : null;
   const sum = (k) => leaves.reduce((a, t) => a + (+t[k] || 0), 0), est = leaves.reduce((a, t) => a + estCost(t), 0), act = sum("acost"), bud = S.tl.budget;
   const pr = {}; leaves.forEach((t) => { if (t.priority) pr[t.priority] = (pr[t.priority] || 0) + 1; });
   const KEY = {"Total tugas": "tasks", "Selesai": "done", "Progres proyek": "pct", "Sisa waktu": "left", "Estimasi biaya": "ecost", "Aktual biaya": "acost", "Anggaran": "budget", "Prioritas": "prio"};

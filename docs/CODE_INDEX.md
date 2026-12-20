@@ -324,7 +324,7 @@ milestone/panel.py:155  method  H.log_message
 milestone/panel.py:159  def     main
 ```
 
-### `milestone/plan.py` — 310 lines
+### `milestone/plan.py` — 311 lines
 
 Pure task-list logic, no database: validation, structural operations, WBS, roll-ups and scheduling.
 
@@ -344,7 +344,7 @@ milestone/plan.py:220  def     clean_timeline — Validate the project fields of
 milestone/plan.py:266  def     day_hours
 milestone/plan.py:272  def     est_cost — Estimated cost = fixed cost + hourly rate of each PIC that is a resource x work hours
 milestone/plan.py:286  def     summary — Counts, %, costs and priorities of a timeline for lists, the dashboard and the LabtechDas…
-milestone/plan.py:303  def     task_state
+milestone/plan.py:304  def     task_state
 ```
 
 ### `milestone/planner.py` — 205 lines
@@ -641,7 +641,7 @@ tools/secret_scan.py:39  def     main
 
 ## 4. Tests
 
-### `tests/test_alap_inactive.py` — 33 lines
+### `tests/test_alap_inactive.py` — 41 lines
 
 As Late As Possible and Inactive tasks (MS Project behaviour, docs/TERMS.md).
 
@@ -650,6 +650,7 @@ tests/test_alap_inactive.py:7   def     T
 tests/test_alap_inactive.py:12  def     test_alap_takes_late_dates
 tests/test_alap_inactive.py:20  def     test_alap_without_successor_ends_with_project
 tests/test_alap_inactive.py:26  def     test_inactive_predecessor_ignored_and_not_in_span
+tests/test_alap_inactive.py:36  def     test_summary_leaves_out_inactive
 ```
 
 ### `tests/test_api.py` — 141 lines

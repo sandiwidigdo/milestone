@@ -285,6 +285,7 @@ def est_cost(t, tl):
 
 def summary(ts, today, tl=None):
     """Counts, %, costs and priorities of a timeline for lists, the dashboard and the LabtechDashboard plugin."""
+    ts = [t for t in ts if not (t.get("custom") or {}).get("_inactive")]  # MS Project Inactive: left out of every total
     leaves = [t for t in ts if not t.get("parent")]
     state = {"done": 0, "late": 0, "progress": 0, "planned": 0}
     for t in leaves:

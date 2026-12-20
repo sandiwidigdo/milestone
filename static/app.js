@@ -213,7 +213,9 @@ function kpis() {
 }
 
 // ---- Gantt grid: frozen task columns and date header ---------------------------------------------------------------
-const SCALE = {hour: 240, day: 22, week: 7, month: 2, quarter: 0.75, year: 0.3};
+// column width per scale in px per column (Tampilan > Lebar kolom); default week = 41 px like the Gantt Studio sample
+const COLDAYS = {hour: 1 / 24, day: 1, week: 7, month: 30.44, quarter: 91.3, year: 365.25}, COLW = {hour: 10, day: 22, week: 41, month: 61, quarter: 68, year: 110};
+const SCALE = new Proxy({}, {get: (_, k) => (+(V.colw || {})[k] || COLW[k]) / COLDAYS[k]});
 const wkStart = (d) => d.getUTCDay() === +V.ws;
 const wkNo = (d) => V.wn === "iso" ? isoWeek(d) : Math.ceil(d.getUTCDate() / 7);
 const Qr = (d) => Math.floor(d.getUTCMonth() / 3) + 1;
@@ -598,6 +600,7 @@ function viewForm() {
     + (tg ? `<label class="inline"><input type="checkbox" id="v-${tg}"> ${l}</label>` : `<span>${l}</span>`) + `</div>`).join("")}</fieldset>`).join("");
   for (const k of VCHK) { const el = $("#v-" + k); if (el) el.checked = !!V[k]; }
   for (const [k, id] of Object.entries(VSEL)) $("#" + id).value = String(V[k]);
+  for (const k of Object.keys(COLW)) $("#v-w-" + k).value = (V.colw || {})[k] || COLW[k];
 }
 function viewSave(e) {
   const id = e?.target?.id || "";
@@ -606,6 +609,7 @@ function viewSave(e) {
   else if (id.startsWith("v-c-")) { V.colors = {...V.colors, [id.slice(4)]: e.target.value}; $("#v-theme").value = "custom"; }
   for (const k of VCHK) { const el = $("#v-" + k); if (el) V[k] = el.checked; }
   for (const [k, sid] of Object.entries(VSEL)) V[k] = ["rh", "ws", "tsize", "tchars"].includes(k) ? +$("#" + sid).value : $("#" + sid).value;
+  V.colw = Object.fromEntries(Object.keys(COLW).map((k) => [k, Math.max(4, Math.min(400, +$("#v-w-" + k).value || COLW[k]))]));
   $("#label").value = V.label;
   localStorage.setItem("ms-view", JSON.stringify(V)); applyView(); viewForm(); render();
 }

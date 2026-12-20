@@ -224,6 +224,17 @@
           <label class="inline"><input type="checkbox" id="v-tbold"> Tebal</label>
         </div>
       </fieldset>
+      <fieldset class="box"><legend>Lebar kolom timeline (px per kolom)</legend>
+        <div class="row">
+          <label class="inline">Per jam <input type="number" id="v-w-hour" min="4" max="400" class="num"></label>
+          <label class="inline">Harian <input type="number" id="v-w-day" min="4" max="400" class="num"></label>
+          <label class="inline">Mingguan <input type="number" id="v-w-week" min="4" max="400" class="num"></label>
+          <label class="inline">Bulanan <input type="number" id="v-w-month" min="4" max="400" class="num"></label>
+          <label class="inline">Kuartalan <input type="number" id="v-w-quarter" min="4" max="400" class="num"></label>
+          <label class="inline">Tahunan <input type="number" id="v-w-year" min="4" max="400" class="num"></label>
+        </div>
+        <p class="small muted">Makin kecil, makin rapat jarak antar minggu/bulan. Bawaan mingguan 41 px (sama dengan Gantt Studio).</p>
+      </fieldset>
       <fieldset class="box"><legend>Tanggal dan minggu</legend>
         <div class="row">
           <label class="inline">Format tanggal <select id="v-df"><option value="short">21 Des 26</option><option value="day">Sen 21 Des 26</option><option value="dmy">21/12/2026</option><option value="iso">2026-12-21</option></select></label>

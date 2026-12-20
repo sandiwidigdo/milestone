@@ -156,3 +156,19 @@ def test_repeat_creates_next_occurrence(app):
     # completing it again creates one more; editing a done task does not
     ana.patch(f"/api/timelines/{tid}/tasks/{old['id']}", json={"fields": {"notes": "x"}}, headers=H)
     assert len(ana.get(f"/api/timelines/{tid}").json()["tasks"]) == 2
+
+
+def test_task_chat_and_links(app):
+    ana, budi = client(app, "ana"), client(app, "budi")
+    tid = ana.post("/api/timelines", json={"name": "Obrolan"}, headers=H).json()["id"]
+    k = ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "T", "start": "2026-03-02", "duration": 1,
+                 "custom": {"_links": "https://example.com/a Dokumen A\nhttps://example.com/b"}}}, headers=H).json()["id"]
+    assert budi.get(f"/api/timelines/{tid}/tasks/{k}/comments").status_code == 404  # not a member
+    assert ana.post(f"/api/timelines/{tid}/tasks/{k}/comments", json={"body": ""}, headers=H).status_code == 400
+    cid = ana.post(f"/api/timelines/{tid}/tasks/{k}/comments", json={"body": "Halo @budi"}, headers=H).json()["id"]
+    cs = ana.get(f"/api/timelines/{tid}/tasks/{k}/comments").json()
+    assert [c["body"] for c in cs] == ["Halo @budi"] and cs[0]["who"]
+    assert ana.delete(f"/api/timelines/{tid}/tasks/{k}/comments/{cid}", headers=H).json()["ok"]
+    assert ana.get(f"/api/timelines/{tid}/tasks/{k}/comments").json() == []
+    t = ana.get(f"/api/timelines/{tid}").json()["tasks"][0]
+    assert t["custom"]["_links"].count("https://") == 2

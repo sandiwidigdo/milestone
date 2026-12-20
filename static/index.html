@@ -69,22 +69,33 @@
   <section id="v-list" class="view" hidden>
     <div class="bar">
       <h1>Timeline saya</h1>
+      <span class="tabs" role="tablist"><button type="button" class="tab on" id="tab-list" role="tab" aria-selected="true">Timeline</button><button type="button" class="tab" id="tab-dash" role="tab" aria-selected="false">Dashboard Ringkasan</button></span>
       <span class="sp"></span>
-      <label class="btn ghost">Impor backup dashboard<input type="file" id="import" accept=".json" hidden></label>
+      <button type="button" class="ghost" id="backup-all">Backup JSON (semua)</button>
+      <label class="btn ghost">Impor backup (JSON)<input type="file" id="import" accept=".json" hidden></label>
       <button type="button" id="new-tl">+ Timeline baru</button>
     </div>
     <div class="grid" id="tl-cards"></div>
+    <div id="dash" hidden>
+      <div class="dash2">
+        <div class="card"><h2>Distribusi Status Tugas (Semua Proyek)</h2><div id="dash-donut"></div></div>
+        <div class="card"><h2>Estimasi vs Aktual Biaya per Proyek</h2><div id="dash-bars"></div></div>
+      </div>
+      <div class="card"><h2>Ringkasan Lintas Proyek</h2><div class="scroll"><table id="dash-table" class="dtable"></table></div></div>
+    </div>
   </section>
 
   <section id="v-tl" class="view" hidden>
     <div class="bar wrap">
       <button type="button" class="ghost" id="back">← Semua timeline</button>
       <h1 id="tl-name"></h1>
-      <span id="tl-role" class="chip"></span>
+      <span id="tl-role" class="chip"></span><span id="tl-lead" class="muted small"></span>
       <span class="sp"></span>
       <button type="button" class="ghost" id="share-btn">Bagikan</button>
       <button type="button" class="ghost" id="set-btn">Pengaturan</button>
       <button type="button" class="ghost" id="audit-btn">Riwayat</button>
+      <button type="button" class="ghost" id="io-btn">Ekspor / Impor</button>
+      <button type="button" class="ghost" id="print-btn">Cetak / PDF</button>
     </div>
     <div class="kpis" id="kpis"></div>
     <div class="card">
@@ -99,10 +110,13 @@
         <span class="sp"></span>
         <input id="q" type="search" placeholder="Cari tugas / PIC" aria-label="Cari tugas / PIC">
         <select id="state" aria-label="Filter status"><option value="">Semua status</option><option value="planned">Belum mulai</option><option value="progress">Berjalan</option><option value="done">Selesai</option><option value="late">Terlambat</option></select>
-        <select id="scale" aria-label="Skala waktu"><option value="day">Harian</option><option value="week" selected>Mingguan</option><option value="month">Bulanan</option><option value="quarter">Kuartalan</option><option value="year">Tahunan</option></select>
+        <select id="prio" aria-label="Filter prioritas"><option value="">Semua prioritas</option><option>LOW</option><option>NORMAL</option><option>HIGH</option><option>CRITICAL</option></select>
+        <select id="res" aria-label="Filter resource"><option value="">Semua PIC / resource</option></select>
+        <select id="scale" aria-label="Skala waktu"><option value="hour">Per jam</option><option value="day">Harian</option><option value="week" selected>Mingguan</option><option value="month">Bulanan</option><option value="quarter">Kuartalan</option><option value="year">Tahunan</option></select>
         <select id="label" aria-label="Teks bar"><option value="inside">Label: di dalam bar</option><option value="outside">Label: di luar bar</option><option value="off">Label: tanpa teks</option></select>
+        <button type="button" class="ghost" id="view-btn">Tampilan</button>
       </div>
-      <p class="legend muted small"><span class="lg"><i class="k plan"></i>PLAN</span><span class="lg"><i class="k act"></i>ACTUAL</span><span class="lg"><i class="k par"></i>Tugas induk</span><span class="lg"><i class="k ms"></i>Milestone</span><span class="lg"><i class="k now"></i>Hari ini</span><span class="lg"><i class="k late"></i>Terlambat</span><span class="lg"><i class="k busy"></i>Sedang dibuka orang lain</span></p>
+      <p class="legend muted small"><span class="lg"><i class="k plan"></i>PLAN</span><span class="lg"><i class="k act"></i>ACTUAL</span><span class="lg"><i class="k base"></i>Baseline</span><span class="lg"><i class="k par"></i>Tugas induk</span><span class="lg"><i class="k ms"></i>Milestone</span><span class="lg"><i class="k now"></i>Hari ini</span><span class="lg"><i class="k late"></i>Terlambat</span><span class="lg"><i class="k busy"></i>Sedang dibuka orang lain</span></p>
       <div class="gwrap" id="gantt"></div>
       <p class="muted small">Kolom tugas dan header tanggal tetap terlihat saat digulir. Perubahan orang lain muncul langsung.</p>
     </div>
@@ -135,6 +149,8 @@
     <label>Status <select id="t-status"></select></label>
     <label>% selesai (0 - 100) <input id="t-pct" type="number" min="0" max="100" step="1"></label>
     <label>Durasi (hari kerja) <input id="t-dur" type="number" min="1" step="1"></label>
+    <label>Work (jam) <input id="t-work" type="number" min="0" step="0.5" placeholder="kosong = durasi x jam kerja"></label>
+    <p class="small muted" id="t-ecost"></p>
     <h4 class="full plan-h">Jadwal PLAN</h4>
     <label>PLAN start <input id="t-start" type="date"></label>
     <label>PLAN end <input id="t-finish" type="date"></label>
@@ -151,6 +167,7 @@
       <button type="button" class="ghost" id="t-dep-add">+ Tambah</button>
     </div>
     <ul id="t-preds" class="full preds"></ul>
+    <p class="full small muted" id="t-succ"></p>
     <label>Constraint <select id="t-cons"><option value="">Secepatnya</option><option value="SNET">Mulai paling cepat</option><option value="MSO">Harus mulai</option></select></label>
     <label>Tanggal constraint <input id="t-cdate" type="date"></label>
     <h4 class="full">Biaya dan catatan</h4>
@@ -158,6 +175,7 @@
     <label>Estimasi biaya <input id="t-fcost" type="number" min="0" step="1000"></label>
     <label>Aktual biaya <input id="t-acost" type="number" min="0" step="1000"></label>
     <label class="full">Catatan <textarea id="t-notes" rows="3"></textarea></label>
+    <div class="full form2" id="t-custom"></div>
     <p id="t-msg" class="err full" aria-live="polite"></p>
     <div class="full bar">
       <button type="button" class="ghost" id="t-dup">Duplikasi</button>
@@ -188,7 +206,14 @@
   <form method="dialog" class="form2">
     <h3 id="g-title" class="full">Pengaturan timeline</h3>
     <label class="full">Nama timeline <input id="g-name" maxlength="120"></label>
-    <label class="full">Simbol mata uang <input id="g-cur" maxlength="8"></label>
+    <label>Simbol mata uang <input id="g-cur" maxlength="8"></label>
+    <label>Lead proyek <input id="g-lead" maxlength="120"></label>
+    <label>Anggaran proyek <input id="g-budget" type="number" min="0" step="1000"></label>
+    <span></span>
+    <label>Jam kerja mulai <input id="g-ws" type="time"></label>
+    <label>Jam kerja selesai <input id="g-we" type="time"></label>
+    <label class="full">Resource (1 per baris: nama ; tarif per jam ; departemen) <textarea id="g-res" rows="4" placeholder="Teknisi A ; 50000 ; Lab Tech"></textarea></label>
+    <label class="full">Kolom kustom (1 nama per baris, paling banyak 20) <textarea id="g-cols" rows="3" placeholder="Nomor PO"></textarea></label>
     <div class="full"><span class="small">Hari kerja aktif</span><div id="g-days" class="days"></div></div>
     <label class="full">Tanggal libur (1 per baris, YYYY-MM-DD) <textarea id="g-hol" rows="4"></textarea></label>
     <p id="g-msg" class="err full" aria-live="polite"></p>
@@ -225,6 +250,46 @@
     <div class="full row"><input id="m-to" type="email" placeholder="kirim tes ke alamat ini" aria-label="Alamat tes"><button type="button" class="ghost" id="m-test">Kirim email tes</button><button type="button" class="ghost" id="m-run">Kirim pengingat sekarang</button></div>
     <p id="m-msg" class="small full" aria-live="polite"></p>
     <div class="full bar"><span class="sp"></span><button type="button" class="ghost" id="m-cancel">Tutup</button><button type="button" id="m-save">Simpan</button></div>
+  </form>
+</dialog>
+
+<dialog id="d-io" class="dlg" aria-labelledby="io-title">
+  <form method="dialog">
+    <h3 id="io-title">Ekspor &amp; Impor Data</h3>
+    <div class="iogrid">
+      <button type="button" class="ghost" id="io-csv">Download CSV (proyek ini)</button>
+      <button type="button" class="ghost" id="io-json">Backup JSON (proyek ini)</button>
+      <button type="button" class="ghost" id="io-all">Backup JSON (semua proyek)</button>
+      <label class="btn ghost">Impor / restore backup JSON<input type="file" id="io-import" accept=".json" hidden></label>
+    </div>
+    <p class="small muted">Impor selalu membuat timeline baru; data yang ada tidak ditimpa. File backup juga bisa dibuka di card Project Monitoring LabtechDashboard.</p>
+    <div class="bar"><span class="sp"></span><button type="button" class="ghost" id="io-close">Tutup</button></div>
+  </form>
+</dialog>
+
+<dialog id="d-view" class="dlg" aria-labelledby="v-title">
+  <form method="dialog" class="form2">
+    <h3 id="v-title" class="full">Tampilan Gantt <span class="small muted">(tersimpan di browser ini)</span></h3>
+    <label>Tema warna <select id="v-theme"><option value="studio">Gantt Studio</option><option value="milestone">Milestone</option><option value="ocean">Ocean</option><option value="mono">Monokrom</option><option value="custom">Kustom</option></select></label>
+    <label>Tinggi baris <select id="v-rh"><option value="18">Ringkas (18)</option><option value="22">Normal (22)</option><option value="28">Lega (28)</option><option value="34">Besar (34)</option></select></label>
+    <div class="full colors"><label>PLAN <input type="color" id="v-c-plan"></label><label>Progres <input type="color" id="v-c-prog"></label><label>ACTUAL <input type="color" id="v-c-act"></label><label>Induk <input type="color" id="v-c-par"></label><label>Milestone <input type="color" id="v-c-ms"></label><label>Terlambat <input type="color" id="v-c-late"></label></div>
+    <h4 class="full">Bar</h4>
+    <label class="inline"><input type="checkbox" id="v-act"> Bar ACTUAL</label>
+    <label class="inline"><input type="checkbox" id="v-base"> Bar baseline</label>
+    <label class="inline"><input type="checkbox" id="v-prog"> Isi progres %</label>
+    <label class="inline"><input type="checkbox" id="v-late"> Garis merah tugas terlambat</label>
+    <label class="inline"><input type="checkbox" id="v-deps"> Panah dependency</label>
+    <label class="inline"><input type="checkbox" id="v-today"> Garis hari ini</label>
+    <label class="full">Teks di dalam bar <select id="v-text"><option value="pct-name">% — nama tugas</option><option value="name">Nama tugas</option><option value="pct">% saja</option><option value="pic">PIC / resource</option><option value="wbs">WBS + nama</option></select></label>
+    <h4 class="full">Kalender</h4>
+    <label class="inline"><input type="checkbox" id="v-we"> Sorot hari libur mingguan</label>
+    <label class="inline"><input type="checkbox" id="v-hol"> Sorot tanggal libur</label>
+    <label>Minggu mulai hari <select id="v-ws"><option value="1">Senin</option><option value="0">Minggu</option></select></label>
+    <label>Nomor minggu <select id="v-wn"><option value="month">Minggu ke- dalam bulan (W1–W5)</option><option value="iso">Nomor minggu ISO (W1–W53)</option></select></label>
+    <label class="full">Format tanggal <select id="v-df"><option value="short">21 Des 26</option><option value="dmy">21/12/2026</option><option value="iso">2026-12-21</option></select></label>
+    <h4 class="full">Kolom tambahan di tabel</h4>
+    <div class="full colsel" id="v-cols"></div>
+    <div class="full bar"><button type="button" class="ghost" id="v-reset">Kembalikan bawaan</button><span class="sp"></span><button type="button" id="v-close">Selesai</button></div>
   </form>
 </dialog>
 

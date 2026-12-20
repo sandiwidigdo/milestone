@@ -25,7 +25,8 @@ from . import auth, config, db, mailer, oauth, plan, schedule
 STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static")
 COOKIE = "ms_session"
 COLS = ("pos", "level", "name", "start", "finish", "pct", "status", "priority", "resource", "notes", "milestone", "bstart",
-        "bfinish", "astart", "afinish", "preds", "cons", "cdate", "bcost", "fcost", "acost", "wbs", "parent", "duration")
+        "bfinish", "astart", "afinish", "preds", "cons", "cdate", "bcost", "fcost", "acost", "wbs", "parent", "duration", "work", "custom")
+JSONCOLS = ("preds", "custom")
 ROLES = ("owner", "editor", "viewer")
 limiter = auth.RateLimit()
 
@@ -191,7 +192,7 @@ def mutate(c, tid, u, fn, action, detail=None):
     changed = 0
     for t in ts:
         if snap(t) != before.get(t["id"]):
-            vals = [Jsonb(t[k]) if k == "preds" else t.get(k) for k in COLS]
+            vals = [Jsonb(t.get(k) or ({} if k == "custom" else [])) if k in JSONCOLS else t.get(k) for k in COLS]
             c.execute(f"update tasks set {', '.join(k + '=%s' for k in COLS)}, version=version+1, rev=%s, updated_by=%s, updated_at=now() where id=%s",
                       (*vals, rev, u["id"], t["id"]))
             changed += 1
@@ -423,7 +424,7 @@ def routes(app):
                  "select t.*, m.role from timelines t join members m on m.timeline_id=t.id and m.user_id=%s where not archived order by name")
             tls = [row(r) for r in c.execute(q, () if u["is_admin"] else (u["id"],))]
             for t in tls:
-                t["summary"] = plan.summary(load_tasks(c, t["id"]), today())
+                t["summary"] = plan.summary(load_tasks(c, t["id"]), today(), t)
                 t["members"] = c.execute("select count(*) n from members where timeline_id=%s", (t["id"],)).fetchone()["n"]
         return {"timelines": tls, "today": today()}
 
@@ -475,7 +476,13 @@ def routes(app):
                     c.execute("update timelines set calendar=%s where id=%s", (Jsonb(schedule.clean_calendar(b["calendar"])), tid))
                 except ValueError as e:
                     raise bad(e)
-            mutate(c, tid, u, lambda ts, tl: None, "settings", {k: b[k] for k in ("name", "currency", "calendar") if k in b})
+            try:
+                extra = plan.clean_timeline(b)
+            except (ValueError, TypeError, AttributeError) as e:
+                raise bad(e)
+            for k, v in extra.items():
+                c.execute(f"update timelines set {k}=%s where id=%s", (Jsonb(v) if k in ("resources", "custom_cols", "workhours") else v, tid))
+            mutate(c, tid, u, lambda ts, tl: None, "settings", {k: b[k] for k in ("name", "currency", "calendar", *extra) if k in b})
         return {"ok": True}
 
     @app.post("/api/timelines/{tid}/archive", dependencies=[Depends(write_guard)])
@@ -628,6 +635,34 @@ def routes(app):
             return [row(r) for r in c.execute("select a.at, a.action, a.task_id, a.detail, coalesce(nullif(u.name,''), u.username) as who from audit a "
                                               "left join users u on u.id=a.user_id where a.timeline_id=%s order by a.at desc limit 200", (tid,))]
 
+    def backup_doc(c, tls):
+        """Backup in the LabtechDashboard Project Monitoring format (kind labtech-project-backup), plus Milestone extras."""
+        projects = []
+        for tl in tls:
+            ts = load_tasks(c, tl["id"])
+            projects.append({"id": tl["id"], "name": tl["name"], "currency": tl["currency"], "calendar": tl["calendar"],
+                             "lead": tl["lead"], "budget": jsonable(tl["budget"]), "resources": tl["resources"],
+                             "custom_cols": tl["custom_cols"], "workhours": tl["workhours"],
+                             "tasks": [{**{k: jsonable(t.get(k)) for k in plan.TEXT + plan.DATES + plan.MONEY + ("pct", "milestone", "level", "wbs", "duration", "work", "custom")},
+                                        "uid": t["id"], "constraint": t.get("cons") or "",
+                                        "preds": [{"uid": q["id"], "type": q["type"], "lag": q["lag"]} for q in t.get("preds") or []]} for t in ts]})
+        return {"kind": "labtech-project-backup", "source": "milestone", "version": 2, "exported": dt.datetime.now().isoformat(timespec="seconds"),
+                "projects": projects}
+
+    @app.get("/api/backup")
+    def backup_all(u=Depends(current_user)):
+        """JSON backup of every timeline the user can see (restore with Impor backup: each becomes a new timeline)."""
+        with db.pool.connection() as c:
+            q = ("select t.* from timelines t where not archived order by name" if u["is_admin"] else
+                 "select t.* from timelines t join members m on m.timeline_id=t.id and m.user_id=%s where not archived order by name")
+            return backup_doc(c, [row(r) for r in c.execute(q, () if u["is_admin"] else (u["id"],))])
+
+    @app.get("/api/timelines/{tid}/backup")
+    def backup_one(tid: int, u=Depends(current_user)):
+        with db.pool.connection() as c:
+            need(c, tid, u, "viewer")
+            return backup_doc(c, [row(c.execute("select * from timelines where id=%s and not archived", (tid,)).fetchone())])
+
     @app.post("/api/import", dependencies=[Depends(write_guard)])
     async def import_backup(request: Request, u=Depends(current_user)):
         """Import a LabtechDashboard Project Monitoring backup (kind labtech-project-backup); each project becomes a timeline."""
@@ -644,6 +679,12 @@ def routes(app):
                     raise bad(e)
                 tid = c.execute("insert into timelines(name, created_by, calendar, currency) values (%s,%s,%s,%s) returning id",
                                 (name, u["id"], Jsonb(cal), str(p.get("currency") or "Rp")[:8])).fetchone()["id"]
+                try:
+                    extra = plan.clean_timeline({k: p[k] for k in ("lead", "budget", "resources", "custom_cols", "workhours") if p.get(k) is not None})
+                except (ValueError, TypeError, AttributeError) as e:
+                    raise bad(f"{name}: {e}")
+                for k, v in extra.items():
+                    c.execute(f"update timelines set {k}=%s where id=%s", (Jsonb(v) if k in ("resources", "custom_cols", "workhours") else v, tid))
                 c.execute("insert into members values (%s,%s,'owner')", (tid, u["id"]))
 
                 def fn(ts, tl, src=p.get("tasks") or []):
@@ -652,7 +693,9 @@ def routes(app):
                         ids[s.get("uid")] = c.execute("insert into tasks(timeline_id, pos, name, rev) values (%s, 1e9, '', 0) returning id", (tid,)).fetchone()["id"]
                     for s in src:
                         t = plan.blank(None, bool(s.get("milestone")), today())
-                        f = {k: s.get(k) for k in plan.TEXT + plan.DATES + plan.MONEY + ("pct", "milestone") if k in s or (k == "cons" and "constraint" in s)}
+                        f = {k: s.get(k) for k in plan.TEXT + plan.DATES + plan.MONEY + ("pct", "milestone", "work", "custom") if k in s or (k == "cons" and "constraint" in s)}
+                        if f.get("custom") is None:
+                            f.pop("custom", None)
                         f["cons"] = s.get("constraint") or ""
                         f["preds"] = [{"id": ids[q["uid"]], "type": q.get("type") or "FS", "lag": q.get("lag") or 0} for q in s.get("preds") or [] if q.get("uid") in ids]
                         try:
@@ -675,8 +718,9 @@ def routes(app):
             raise HTTPException(401, "Token plugin tidak valid")
         with db.pool.connection() as c:
             out = []
-            for t in c.execute("select id, name, currency, rev from timelines where not archived order by name").fetchall():
-                out.append({**t, "summary": plan.summary(load_tasks(c, t["id"]), today())})
+            for t in c.execute("select id, name, currency, rev, budget, lead, resources, workhours from timelines where not archived order by name").fetchall():
+                t = row(t)
+                out.append({**{k: t[k] for k in ("id", "name", "currency", "rev")}, "summary": plan.summary(load_tasks(c, t["id"]), today(), t)})
         return {"timelines": out, "today": today()}
 
     # realtime

@@ -13,7 +13,8 @@ PRIORITIES = ("", "LOW", "NORMAL", "HIGH", "CRITICAL")
 DATES = ("start", "finish", "bstart", "bfinish", "astart", "afinish", "cdate")
 MONEY = ("bcost", "fcost", "acost")
 TEXT = ("name", "status", "priority", "resource", "notes", "cons")
-EDITABLE = TEXT + DATES + MONEY + ("pct", "milestone", "preds", "duration")
+EDITABLE = TEXT + DATES + MONEY + ("pct", "milestone", "preds", "duration", "work", "custom")
+MAX_CUSTOM = 20
 
 
 def _date(v, field):
@@ -55,6 +56,14 @@ def clean_patch(patch):
                 raise ValueError("Durasi 1 - 3650 hari kerja")
         elif k == "milestone":
             out[k] = bool(v)
+        elif k == "work":
+            out[k] = None if v in (None, "") else float(v)
+            if out[k] is not None and not 0 <= out[k] <= 100000:
+                raise ValueError("Work (jam) 0 - 100000")
+        elif k == "custom":
+            if not isinstance(v, dict) or len(v) > MAX_CUSTOM:
+                raise ValueError(f"Kolom kustom harus berupa daftar nama: nilai, paling banyak {MAX_CUSTOM}")
+            out[k] = {str(a).strip()[:60]: str(b or "").strip()[:500] for a, b in v.items() if str(a).strip() and str(b or "").strip()}
         elif k == "preds":
             preds = []
             for p in v or []:
@@ -187,11 +196,72 @@ def blank(near, milestone, today):
     return {"name": "Milestone baru" if milestone else "Tugas baru", "level": (near or {}).get("level", 0), "start": d,
             "finish": d if milestone else ((near or {}).get("finish") or d), "pct": 0.0, "status": "", "priority": "",
             "resource": "", "notes": "", "milestone": milestone, "bstart": None, "bfinish": None, "astart": None,
-            "afinish": None, "preds": [], "cons": "", "cdate": None, "bcost": None, "fcost": None, "acost": None}
+            "afinish": None, "preds": [], "cons": "", "cdate": None, "bcost": None, "fcost": None, "acost": None,
+            "work": None, "custom": {}}
 
 
-def summary(ts, today):
-    """Counts and % of a timeline for lists and the dashboard plugin."""
+def clean_timeline(b):
+    """Validate the project fields of a timeline settings patch (lead, budget, resources, custom columns, work hours)."""
+    out = {}
+    if "lead" in b:
+        out["lead"] = str(b["lead"] or "").strip()[:120]
+    if "budget" in b:
+        out["budget"] = None if b["budget"] in (None, "") else float(b["budget"])
+        if out["budget"] is not None and out["budget"] < 0:
+            raise ValueError("Anggaran tidak boleh negatif")
+    if "resources" in b:
+        res, seen = [], set()
+        for r in b["resources"] or []:
+            name = str(r.get("name") or "").strip()[:120]
+            if not name or name.lower() in seen:
+                continue
+            seen.add(name.lower())
+            rate = float(r.get("rate") or 0)
+            if rate < 0:
+                raise ValueError(f"Tarif {name} tidak boleh negatif")
+            res.append({"name": name, "rate": rate, "dept": str(r.get("dept") or "").strip()[:120]})
+        out["resources"] = res[:200]
+    if "custom_cols" in b:
+        cols = []
+        for c in b["custom_cols"] or []:
+            c = str(c or "").strip()[:60]
+            if c and c not in cols:
+                cols.append(c)
+        if len(cols) > MAX_CUSTOM:
+            raise ValueError(f"Paling banyak {MAX_CUSTOM} kolom kustom")
+        out["custom_cols"] = cols
+    if "workhours" in b:
+        w = b["workhours"] or {}
+        try:
+            a, z = (dt.time.fromisoformat(str(w.get(k) or d).strip().zfill(5)) for k, d in (("start", "09:00"), ("end", "18:00")))
+        except ValueError:
+            raise ValueError("Jam kerja harus HH:MM")
+        if z <= a:
+            raise ValueError("Jam kerja selesai harus setelah jam mulai")
+        out["workhours"] = {"start": a.strftime("%H:%M"), "end": z.strftime("%H:%M")}
+    return out
+
+
+def day_hours(tl):
+    w = (tl or {}).get("workhours") or {}
+    a, z = (dt.time.fromisoformat(w.get(k) or d) for k, d in (("start", "09:00"), ("end", "18:00")))
+    return max(0.5, (z.hour * 60 + z.minute - a.hour * 60 - a.minute) / 60)
+
+
+def est_cost(t, tl):
+    """Estimated cost = fixed cost + hourly rate of each PIC that is a resource x work hours
+    (work empty: duration x working hours per day), like Gantt Excel's resource costs."""
+    rates = {r["name"].lower(): float(r.get("rate") or 0) for r in (tl or {}).get("resources") or []}
+    names = [p.strip().lower() for p in (t.get("resource") or "").replace(";", ",").split(",") if p.strip()]
+    rate = sum(rates.get(n, 0) for n in names)
+    hours = t.get("work")
+    if hours is None and not t.get("milestone"):
+        hours = (t.get("duration") or 0) * day_hours(tl)
+    return float(t.get("fcost") or 0) + rate * float(hours or 0)
+
+
+def summary(ts, today, tl=None):
+    """Counts, %, costs and priorities of a timeline for lists, the dashboard and the LabtechDashboard plugin."""
     leaves = [t for t in ts if not t.get("parent")]
     state = {"done": 0, "late": 0, "progress": 0, "planned": 0}
     for t in leaves:
@@ -202,7 +272,9 @@ def summary(ts, today):
     ends = [t["finish"] for t in ts if t.get("finish")]
     return {"tasks": len(leaves), **state, "pct": round(sum(a * b for a, b in w) / sum(a for a, _ in w), 1) if w else None,
             "start": min(starts) if starts else None, "finish": max(ends) if ends else None,
-            "ecost": sum(float(t.get("fcost") or 0) for t in leaves), "acost": sum(float(t.get("acost") or 0) for t in leaves)}
+            "ecost": sum(est_cost(t, tl) for t in leaves), "bcost": sum(float(t.get("bcost") or 0) for t in leaves),
+            "acost": sum(float(t.get("acost") or 0) for t in leaves), "budget": (tl or {}).get("budget"), "lead": (tl or {}).get("lead") or "",
+            "priority": {p or "-": sum(1 for t in leaves if (t.get("priority") or "") == p) for p in PRIORITIES}}
 
 
 def task_state(t, today):

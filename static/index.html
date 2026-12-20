@@ -112,15 +112,16 @@
         <button type="button" class="ghost icon" id="expand" title="Perluas semua" aria-label="Perluas semua"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15l5 5 5-5"/><path d="M7 9l5-5 5 5"/></svg></button>
         <button type="button" class="ghost icon" id="collapse" title="Ciutkan semua" aria-label="Ciutkan semua"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20l5-5 5 5"/><path d="M7 4l5 5 5-5"/></svg></button>
         <button type="button" class="ghost icon" id="today" title="Ke hari ini" aria-label="Ke hari ini"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><circle cx="12" cy="16" r="2"/></svg></button>
+        <button type="button" class="ghost icon" id="baseline-btn" title="Set Baseline (semua tugas)" aria-label="Set Baseline (semua tugas)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="14" height="5" rx="1"/><path d="M3 16h18"/><path d="M3 20h12"/></svg></button>
         <span class="sp"></span>
         <input id="q" type="search" placeholder="Cari tugas / PIC" aria-label="Cari tugas / PIC">
-        <select id="state" aria-label="Filter status"><option value="">Semua status</option><option value="planned">Belum mulai</option><option value="progress">Berjalan</option><option value="done">Selesai</option><option value="late">Terlambat</option></select>
+        <select id="state" aria-label="Filter status"><option value="">Semua status</option><option value="planned">Belum mulai</option><option value="progress">Berjalan</option><option value="done">Selesai</option><option value="late">Terlambat</option><option value="crit">Tugas kritis</option></select>
         <select id="prio" aria-label="Filter prioritas"><option value="">Semua prioritas</option><option>LOW</option><option>NORMAL</option><option>HIGH</option><option>CRITICAL</option></select>
         <select id="res" aria-label="Filter resource"><option value="">Semua PIC / resource</option></select>
         <select id="scale" aria-label="Skala waktu"><option value="hour">Per jam</option><option value="day">Harian</option><option value="week" selected>Mingguan</option><option value="month">Bulanan</option><option value="quarter">Kuartalan</option><option value="year">Tahunan</option></select>
         <select id="label" aria-label="Teks bar"><option value="inside">Label: di dalam bar</option><option value="outside">Label: di luar bar</option><option value="off">Label: tanpa teks</option></select>
       </div>
-      <p class="legend muted small"><span class="lg"><i class="k plan"></i>PLAN</span><span class="lg"><i class="k act"></i>ACTUAL</span><span class="lg"><i class="k base"></i>Baseline</span><span class="lg"><i class="k par"></i>Tugas induk</span><span class="lg"><i class="k ms"></i>Milestone</span><span class="lg"><i class="k now"></i>Hari ini</span><span class="lg"><i class="k late"></i>Terlambat</span><span class="lg"><i class="k busy"></i>Sedang dibuka orang lain</span></p>
+      <p class="legend muted small"><span class="lg"><i class="k plan"></i>PLAN</span><span class="lg"><i class="k act"></i>ACTUAL</span><span class="lg"><i class="k base"></i>Baseline</span><span class="lg"><i class="k par"></i>Tugas induk</span><span class="lg"><i class="k ms"></i>Milestone</span><span class="lg"><i class="k now"></i>Hari ini</span><span class="lg"><i class="k late"></i>Terlambat</span><span class="lg"><i class="k crit"></i>Kritis (bila dinyalakan)</span><span class="lg"><i class="k busy"></i>Sedang dibuka orang lain</span></p>
       <div class="gwrap" id="gantt"></div>
       <p class="muted small">Kolom tugas dan header tanggal tetap terlihat saat digulir. Perubahan orang lain muncul langsung.</p>
     </div>
@@ -172,7 +173,7 @@
     </div>
     <ul id="t-preds" class="full preds"></ul>
     <p class="full small muted" id="t-succ"></p>
-    <label>Constraint <select id="t-cons"><option value="">Secepatnya</option><option value="SNET">Mulai paling cepat</option><option value="MSO">Harus mulai</option></select></label>
+    <label>Constraint <select id="t-cons"><option value="">As Soon As Possible</option><option value="SNET">Start No Earlier Than</option><option value="MSO">Must Start On (harus mulai)</option><option value="FNET">Finish No Earlier Than</option><option value="MFO">Must Finish On (harus selesai)</option><option value="SNLT">Start No Later Than</option><option value="FNLT">Finish No Later Than</option></select></label>
     <label>Tanggal constraint <input id="t-cdate" type="date"></label>
     <h4 class="full">Biaya dan catatan</h4>
     <label>Biaya baseline <input id="t-bcost" type="number" min="0" step="1000"></label>

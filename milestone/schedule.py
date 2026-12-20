@@ -7,14 +7,16 @@ and Gantt Excel:
   FS  start after the predecessor's finish (+ lag)     SS  start on/after the predecessor's start (+ lag)
   FF  finish on/after the predecessor's finish (+ lag) SF  finish on/after the predecessor's start (+ lag)
 Constraint: "" = as the dependencies allow (a task without dependencies keeps its entered start),
-"SNET" = start no earlier than cdate, "MSO" = must start on cdate (dependencies ignored).
+"SNET" = start no earlier than cdate, "MSO" = must start on cdate (dependencies ignored), "FNET" = finish no earlier
+than cdate, "MFO" = must finish on cdate (dependencies ignored), "SNLT" / "FNLT" = start / finish no later than cdate
+(scheduled as soon as possible; a miss is reported as a conflict, like MS Project's scheduling warning).
 A task with dependencies or a constraint is scheduled; its length in working days is kept. A parent always spans its
 children, and a dependency on a parent uses that span. A cycle raises ValueError.
 """
 import datetime as dt
 
 TYPES = ("FS", "SS", "FF", "SF")
-CONSTRAINTS = ("", "SNET", "MSO")
+CONSTRAINTS = ("", "SNET", "MSO", "FNET", "MFO", "SNLT", "FNLT")
 DEFAULT_CAL = {"days": [0, 1, 2, 3, 4], "holidays": []}
 
 
@@ -132,6 +134,8 @@ def schedule(tasks, cal=None):
 def _start(t, tasks, idx, c, n):
     if t.get("constraint") == "MSO" and t.get("cdate"):
         return _d(t["cdate"])
+    if t.get("constraint") == "MFO" and t.get("cdate"):
+        return c.shift(c._on_or_before(_d(t["cdate"])), -(n - 1))
     cands = []
     for p in t.get("preds") or []:
         q = tasks[idx[p["uid"]]]
@@ -147,6 +151,8 @@ def _start(t, tasks, idx, c, n):
             cands.append(c.shift(fin, -(n - 1)))
     if t.get("constraint") == "SNET" and t.get("cdate"):
         cands.append(_d(t["cdate"]))
+    if t.get("constraint") == "FNET" and t.get("cdate"):
+        cands.append(c.shift(c._on_or_before(_d(t["cdate"])), -(n - 1)))
     return max(cands) if cands else _d(t["start"])
 
 
@@ -194,3 +200,48 @@ def clean_calendar(cal):
         except ValueError:
             raise ValueError(f"Tanggal libur tidak valid: {h}")
     return {"days": days, "holidays": sorted(set(hol))}
+
+
+def slack(tasks, cal=None):
+    """Total slack (working days) and critical flag per leaf task, like MS Project's Total Slack / Critical.
+    Backward pass from the project finish over FS/SS/FF/SF links with lag; returns {uid: (slack, critical)}."""
+    c = Cal(cal)
+    kids = _children(tasks)
+    leaves = [i for i, t in enumerate(tasks) if not kids[i] and t.get("start") and t.get("finish")]
+    if not leaves:
+        return {}
+    idx = {t["uid"]: i for i, t in enumerate(tasks)}
+    end = max(_d(tasks[i]["finish"]) for i in leaves)
+    n = {i: 1 if tasks[i].get("milestone") else max(1, c.workdays(_d(tasks[i]["start"]), _d(tasks[i]["finish"]))) for i in leaves}
+    lf = {i: c._on_or_before(end) for i in leaves}
+    succ = {i: [] for i in leaves}
+    for j in leaves:
+        for p in tasks[j].get("preds") or []:
+            i = idx.get(p["uid"])
+            if i in succ:
+                succ[i].append((j, p["type"], int(p.get("lag") or 0)))
+    for _ in range(len(leaves) + 2):
+        moved = False
+        for i in leaves:
+            best = c._on_or_before(end)
+            for j, ty, lag in succ[i]:
+                ls_j = c.shift(lf[j], -(n[j] - 1))
+                if ty == "FS":
+                    cand = c.shift(ls_j, -1 - lag) if not tasks[i].get("milestone") else c.shift(ls_j, -lag)
+                elif ty == "SS":
+                    cand = c.shift(c.shift(ls_j, -lag), n[i] - 1)
+                elif ty == "FF":
+                    cand = c.shift(lf[j], -lag)
+                else:
+                    cand = c.shift(c.shift(lf[j], -lag), n[i] - 1)
+                best = min(best, cand)
+            if best != lf[i]:
+                lf[i], moved = best, True
+        if not moved:
+            break
+    out = {}
+    for i in leaves:
+        f = _d(tasks[i]["finish"])
+        sl = c.workdays(f + dt.timedelta(days=1), lf[i]) if lf[i] >= f else -c.workdays(lf[i] + dt.timedelta(days=1), f)
+        out[tasks[i]["uid"]] = (sl, sl <= 0)
+    return out

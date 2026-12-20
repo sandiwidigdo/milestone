@@ -58,7 +58,7 @@ Status: ✅ in Milestone · 🟡 partly · ❌ missing · ➖ not applicable (ne
 | Views Grid, Board, Calendar, Charts | ✅ |
 | Filter by keyword | ✅ search |
 | Filters: Assignment, Labels, Priority, Bucket, Goals, Status, Start date, Due date, Finish date, Clear all | 🟡 status, priority, PIC; ❌ labels, bucket, goals, date ranges |
-| Group by: Assigned to, Bucket, Labels, Start date, Due date, Finish date, Priority, Status, Goal | 🟡 bucket, status, priority, PIC; ❌ labels, dates, goal |
+| Group by: Assigned to, Bucket, Labels, Start date, Due date, Finish date, Priority, Status, Goal | 🟡 bucket, status, priority, PIC, labels (U407); ❌ dates, goal |
 
 ### Grid
 
@@ -97,10 +97,10 @@ Status: ✅ in Milestone · 🟡 partly · ❌ missing · ➖ not applicable (ne
 | Planner | Milestone |
 |---|---|
 | Plan name, complete circle, title, "Created … by …" | 🟡 no created-by line (history has it) |
-| Add label, Assign to (people picker) | ❌ labels; 🟡 PIC text with member suggestions (U405) |
+| Add label, Assign to (people picker) | ✅ labels (U407); 🟡 PIC text with member suggestions (U405) |
 | Tabs: Task details, Attachments | ❌ attachments |
 | Status, Priority, Start date, Due date, Bucket | ✅ |
-| Repeat: Does not repeat, Daily, Weekdays, Weekly, Monthly, Yearly, Custom | ❌ recurring tasks |
+| Repeat: Does not repeat, Daily, Weekdays, Weekly, Monthly, Yearly, Custom | ✅ all but Custom (U407) |
 | Checklist (add steps, mark done) | ✅ as subtasks |
 | Notes with rich text (bold, italic, underline, strike, lists, highlight, colour, size, quote, link, code) and "Show in board view" | 🟡 plain text |
 | Task chat with @mentions and reactions | ❌ comments |

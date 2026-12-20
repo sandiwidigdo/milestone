@@ -92,3 +92,10 @@ otherwise "Shared" with the member names. Recommended = timelines with my unfini
 and "Accessed by you" are saved in this browser. The pane collapses with its top button, and the state is remembered;
 below 800 px wide it is hidden. The role chip ("Owner") is gone from the timeline bar; the view tabs sit there now (the
 role still decides what can be edited).
+
+## Labels and Repeat (U407, Microsoft Planner)
+
+| Milestone (Indonesian) | English | Behaviour |
+|---|---|---|
+| Label | Labels | free text, comma separated, saved in `custom._labels`; coloured chips on the Board card (colour comes from the name); Board "per: label" groups by the first label |
+| Ulangi: Tidak berulang, Harian, Hari kerja, Mingguan, Bulanan, Tahunan | Repeat: Does not repeat, Daily, Weekdays, Weekly, Monthly, Yearly | saved in `custom._repeat`. Completing the task (100 % or Completed) creates the next occurrence right below it: same name, labels and fields, due date moved by the rule (end of month clamps), same length, 0 %. The series moves to the new task. Planner's "Custom" repeat is not built |

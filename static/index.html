@@ -116,7 +116,7 @@
         <button type="button" role="tab" data-mode="board" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg> Board</button>
         <button type="button" role="tab" data-mode="calendar" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg> Kalender</button>
         <button type="button" role="tab" data-mode="charts" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg> Grafik</button>
-        <select id="bgroup" aria-label="Kelompokkan board" hidden><option value="bucket">Board per: tugas induk (bucket)</option><option value="state">Board per: status</option><option value="priority">Board per: prioritas</option><option value="resource">Board per: PIC</option></select>
+        <select id="bgroup" aria-label="Kelompokkan board" hidden><option value="bucket">Board per: tugas induk (bucket)</option><option value="state">Board per: status</option><option value="priority">Board per: prioritas</option><option value="resource">Board per: PIC</option><option value="label">Board per: label</option></select>
       </div>
       <span id="tl-role" hidden></span><button type="button" class="link pinb" id="pin-btn" title="Sematkan" aria-label="Sematkan" aria-pressed="false">📌</button><span id="tl-lead" class="muted small"></span>
       <span class="sp"></span>
@@ -193,6 +193,8 @@
       <div class="ti-grid">
         <label>% selesai <input id="t-pct" type="number" min="0" max="100" step="1"></label>
         <label>Prioritas <select id="t-priority"></select></label>
+        <label>Label <input id="t-labels" placeholder="mis. QC, Vendor" maxlength="200"></label>
+        <label>Ulangi <select id="t-repeat"><option value="">Tidak berulang</option><option value="daily">Harian</option><option value="weekdays">Hari kerja</option><option value="weekly">Mingguan</option><option value="monthly">Bulanan</option><option value="yearly">Tahunan</option></select></label>
         <fieldset class="ti-sm"><legend>Mode penjadwalan</legend>
           <label class="inline"><input type="radio" name="t-sm" id="t-sm-man" value="man"> Dijadwalkan manual</label>
           <label class="inline"><input type="radio" name="t-sm" id="t-sm-auto" value="auto"> Dijadwalkan otomatis</label>

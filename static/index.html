@@ -363,6 +363,24 @@
       <label class="btn ghost">Impor dari Planner (Excel)<input type="file" id="io-pl-import" accept=".xlsx" hidden></label>
     </div>
     <p class="small muted">MS Project: buka file XML dengan File &gt; Open. Dari MS Project: File &gt; Save As &gt; XML Format (*.xml), lalu impor di sini.</p>
+    <fieldset class="plsync">
+      <legend>Sinkron Microsoft Planner</legend>
+      <p class="small muted" id="pl-state">Memeriksa koneksi…</p>
+      <label>Link plan Planner <input id="pl-plan" type="text" placeholder="https://planner.cloud.microsoft/…/plan/…"></label>
+      <div class="row-btns">
+        <button type="button" class="ghost" id="pl-new">Impor sebagai timeline baru</button>
+        <button type="button" class="ghost" id="pl-pull">Tarik perubahan dari Planner</button>
+        <button type="button" class="ghost" id="pl-push">Kirim ke Planner</button>
+      </div>
+      <p class="small muted">Tarik: perubahan Planner masuk ke timeline ini (tidak ada yang dihapus). Kirim: tugas timeline ini dibuat atau diperbarui di Planner. Tugas induk = bucket, sub-tugas = checklist.</p>
+      <details id="pl-admin" hidden><summary>Koneksi (admin)</summary>
+        <label>Tenant ID <input id="pl-tenant" type="text" autocomplete="off"></label>
+        <label>Client ID aplikasi <input id="pl-client" type="text" autocomplete="off"></label>
+        <p class="small muted">Aplikasi Microsoft Entra: izin delegated Microsoft Graph Tasks.ReadWrite dan User.ReadBasic.All, "Allow public client flows" aktif.</p>
+        <div class="row-btns"><button type="button" class="ghost" id="pl-connect">Hubungkan akun Microsoft</button><button type="button" class="ghost" id="pl-disc">Putuskan</button></div>
+        <p class="small" id="pl-code" aria-live="polite"></p>
+      </details>
+    </fieldset>
     <p class="small muted">Impor selalu membuat timeline baru; data yang ada tidak ditimpa. File backup juga bisa dibuka di card Project Monitoring LabtechDashboard.</p>
     <div class="bar"><span class="sp"></span><button type="button" class="ghost" id="io-close">Tutup</button></div>
   </form>

@@ -12,7 +12,7 @@ STATUSES = ("", "Planned", "In Progress", "Completed", "On Hold", "Cancelled")
 PRIORITIES = ("", "LOW", "NORMAL", "HIGH", "CRITICAL")
 DATES = ("start", "finish", "bstart", "bfinish", "astart", "afinish", "cdate", "deadline")
 MONEY = ("bcost", "fcost", "acost")
-TEXT = ("name", "status", "priority", "resource", "notes", "cons")
+TEXT = ("name", "status", "priority", "resource", "notes", "cons", "ext_id")  # ext_id: link to Microsoft Planner
 EDITABLE = TEXT + DATES + MONEY + ("pct", "milestone", "preds", "duration", "work", "custom")
 MAX_CUSTOM = 20
 
@@ -211,7 +211,7 @@ def blank(near, milestone, today):
     return {"name": "Milestone baru" if milestone else "Tugas baru", "level": (near or {}).get("level", 0), "start": d,
             "finish": d if milestone else ((near or {}).get("finish") or d), "pct": 0.0, "status": "", "priority": "",
             "resource": "", "notes": "", "milestone": milestone, "bstart": None, "bfinish": None, "astart": None,
-            "afinish": None, "preds": [], "cons": "", "cdate": None, "deadline": None, "bcost": None, "fcost": None, "acost": None,
+            "afinish": None, "preds": [], "cons": "", "cdate": None, "deadline": None, "ext_id": None, "bcost": None, "fcost": None, "acost": None,
             "work": None, "custom": {}}
 
 

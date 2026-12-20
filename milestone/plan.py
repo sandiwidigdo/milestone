@@ -157,8 +157,19 @@ def wbs(ts):
     return out
 
 
-def derive(ts, cal):
-    """Renumber, schedule, roll up parents; sets wbs, parent, duration (working days) on every task."""
+OPTS = {"pct_mode": ("weighted", "simple"), "parent_dur": ("span", "sum"), "costs": (True, False), "auto_cost": (True, False)}
+
+
+def clean_opts(o):
+    """Project options like the General tab of Gantt Excel; unknown values fall back to the default (first)."""
+    o = o or {}
+    return {k: (o.get(k) if o.get(k) in vals else vals[0]) for k, vals in OPTS.items()}
+
+
+def derive(ts, cal, opts=None):
+    """Renumber, schedule, roll up parents; sets wbs, parent, duration (working days) on every task.
+    opts: pct_mode weighted (by calendar days) | simple (plain average); parent_dur span (start to finish) | sum (of children)."""
+    opts = clean_opts(opts)
     for i, (t, w) in enumerate(zip(ts, wbs(ts))):
         t["pos"], t["wbs"] = float(i), w
         t["parent"] = i + 1 < len(ts) and ts[i + 1]["level"] > t["level"]
@@ -176,12 +187,16 @@ def derive(ts, cal):
         if not t["parent"]:
             continue
         kids = [ts[k] for k in range(i + 1, block_end(ts, i)) if ts[k]["level"] == t["level"] + 1]
-        w = [(max(1, _days(k)), k.get("pct") or 0) for k in kids if k.get("start")]
+        w = [(1 if opts["pct_mode"] == "simple" else max(1, _days(k)), k.get("pct") or 0) for k in kids if k.get("start")]
         t["pct"] = round(sum(a * b for a, b in w) / sum(a for a, _ in w), 1) if w else None
         t["milestone"] = False
     for t in ts:
         t["duration"] = (0 if t.get("milestone") else c.workdays(dt.date.fromisoformat(t["start"]), dt.date.fromisoformat(t["finish"]))) \
             if t.get("start") and t.get("finish") else None
+    if opts["parent_dur"] == "sum":
+        for i in range(len(ts) - 1, -1, -1):
+            if ts[i]["parent"]:
+                ts[i]["duration"] = sum(ts[k]["duration"] or 0 for k in range(i + 1, block_end(ts, i)) if ts[k]["level"] == ts[i]["level"] + 1)
     return ts
 
 
@@ -239,6 +254,8 @@ def clean_timeline(b):
         if z <= a:
             raise ValueError("Jam kerja selesai harus setelah jam mulai")
         out["workhours"] = {"start": a.strftime("%H:%M"), "end": z.strftime("%H:%M")}
+    if "opts" in b:
+        out["opts"] = clean_opts(b["opts"])
     return out
 
 
@@ -251,6 +268,8 @@ def day_hours(tl):
 def est_cost(t, tl):
     """Estimated cost = fixed cost + hourly rate of each PIC that is a resource x work hours
     (work empty: duration x working hours per day), like Gantt Excel's resource costs."""
+    if not clean_opts((tl or {}).get("opts"))["auto_cost"]:
+        return float(t.get("fcost") or 0)
     rates = {r["name"].lower(): float(r.get("rate") or 0) for r in (tl or {}).get("resources") or []}
     names = [p.strip().lower() for p in (t.get("resource") or "").replace(";", ",").split(",") if p.strip()]
     rate = sum(rates.get(n, 0) for n in names)

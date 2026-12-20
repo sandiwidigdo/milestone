@@ -9,23 +9,40 @@ const BLN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Ag
 const DAY = 86400000, HEAD = 40;
 let RH = 22;
 // display options per browser (Gantt Excel settings sheet / Gantt Studio colours)
+// every colour of the app is a CSS variable --c-<key>; themes fill them, the Tampilan dialog edits each one
+const COLORS = [  // [key, label, toggle in V]
+  ["Bar", [["plan", "Bar PLAN"], ["prog", "Isi progres PLAN", "prog"], ["act", "Bar ACTUAL", "act"], ["base", "Bar baseline", "base"], ["par", "Bar tugas induk"], ["parprog", "Isi progres induk"],
+    ["ms", "Milestone"], ["late", "Garis terlambat", "late"], ["dep", "Panah dependency", "deps"], ["today", "Garis hari ini", "today"], ["bartext", "Teks di bar PLAN"], ["acttext", "Teks di bar ACTUAL"]]],
+  ["Baris dan kalender", [["head", "Header grid"], ["headtxt", "Teks header grid"], ["nowtxt", "Teks header hari ini"], ["grid", "Garis grid"], ["row", "Baris tugas"], ["parrow", "Baris tugas induk"],
+    ["actrow", "Baris ACTUAL"], ["we", "Hari non-kerja", "we"], ["hol", "Tanggal libur", "hol"], ["plantag", "Label PLAN"], ["acttag", "Label ACTUAL"], ["text", "Teks tabel"]]],
+  ["Prioritas, status, aplikasi", [["p_critical", "Prioritas CRITICAL"], ["p_high", "Prioritas HIGH"], ["p_normal", "Prioritas NORMAL"], ["p_low", "Prioritas LOW"],
+    ["s_done", "Status selesai"], ["s_progress", "Status berjalan"], ["s_planned", "Status belum mulai"], ["s_late", "Status terlambat"],
+    ["nav", "Bar atas"], ["navtxt", "Teks bar atas"], ["accent", "Tombol utama"], ["bg", "Latar halaman"], ["card", "Latar kartu"], ["pct", "Angka progres"], ["good", "Baik"], ["warn", "Peringatan"], ["bad", "Buruk"]]],
+];
+const STUDIO = {plan: "#00b0f0", prog: "#0284c7", act: "#b4f244", par: "#00b0f0", parprog: "#0284c7", ms: "#f59e0b", base: "#475569", late: "#f43f5e", today: "#f43f5e",
+  dep: "#64748b", bartext: "#ffffff", acttext: "#0f172a", head: "#e2e8f0", headtxt: "#334155", nowtxt: "#e11d48", grid: "#e2e8f0", row: "#ffffff", parrow: "#fdf1e4",
+  actrow: "#fbfcfd", we: "#f1f5f9", hol: "#ffe4e6", plantag: "#0284c7", acttag: "#059669", text: "#0f172a", nav: "#0f172a", navtxt: "#f8fafc", accent: "#0ea5e9",
+  bg: "#f8fafc", card: "#ffffff", pct: "#0284c7", good: "#059669", warn: "#d97706", bad: "#e11d48",
+  p_critical: "#b91c1c", p_high: "#ef4444", p_normal: "#f97316", p_low: "#16a34a", s_done: "#10b981", s_progress: "#f59e0b", s_planned: "#00b0f0", s_late: "#ef4444"};
 const THEMES = {
-  studio: {plan: "#00b0f0", prog: "#0284c7", act: "#b4f244", par: "#d6c29a", ms: "#f59e0b", late: "#ef4444"},
-  milestone: {plan: "#38bdf8", prog: "#0369a1", act: "#10b981", par: "#d6c29a", ms: "#f59e0b", late: "#ef4444"},
-  ocean: {plan: "#60a5fa", prog: "#1d4ed8", act: "#2dd4bf", par: "#cbd5e1", ms: "#a855f7", late: "#e11d48"},
-  mono: {plan: "#94a3b8", prog: "#334155", act: "#64748b", par: "#cbd5e1", ms: "#0f172a", late: "#dc2626"},
+  studio: STUDIO,
+  milestone: {...STUDIO, plan: "#38bdf8", prog: "#0369a1", act: "#10b981", par: "#d6c29a", parprog: "#a68a52", acttext: "#ffffff", head: "#0f172a", headtxt: "#cbd5e1", nowtxt: "#fca5a5", parrow: "#f5efe2", acttag: "#10b981", plantag: "#0369a1"},
+  ocean: {...STUDIO, plan: "#60a5fa", prog: "#1d4ed8", act: "#2dd4bf", par: "#93c5fd", parprog: "#1e40af", ms: "#a855f7", parrow: "#eff6ff", head: "#dbeafe", plantag: "#1d4ed8", acttag: "#0d9488", accent: "#2563eb"},
+  mono: {...STUDIO, plan: "#94a3b8", prog: "#334155", act: "#cbd5e1", par: "#64748b", parprog: "#1e293b", ms: "#0f172a", parrow: "#f1f5f9", plantag: "#334155", acttag: "#475569", accent: "#334155", pct: "#334155"},
 };
-const VDEF = {theme: "studio", colors: {...THEMES.studio}, rh: 22, act: true, base: true, prog: true, late: true, deps: true, today: true,
-  text: "pct-name", we: true, hol: true, ws: 1, wn: "month", df: "short", cols: []};
-let V = (() => { try { return {...VDEF, ...JSON.parse(localStorage.getItem("ms-view") || "{}")}; } catch { return {...VDEF}; } })();
+const VDEF = {theme: "studio", colors: {...STUDIO}, rh: 22, act: true, base: true, prog: true, late: true, deps: true, today: true,
+  text: "pct-name", label: "inside", tsize: 10, tchars: 50, tbold: true, we: true, hol: true, ws: 1, wn: "month", df: "short", cols: ["start", "finish", "dur", "pct"]};
+let V = (() => { try { const o = JSON.parse(localStorage.getItem("ms-view") || "{}"); const cols = Array.isArray(o.cols) ? (o.cols.some((c) => ["start", "finish", "dur", "pct"].includes(c)) ? o.cols : ["start", "finish", "dur", "pct", ...o.cols]) : VDEF.cols;
+    return {...VDEF, ...o, cols, colors: {...STUDIO, ...(THEMES[o.theme] || {}), ...(o.theme === "custom" ? o.colors : {})}}; } catch { return {...VDEF}; } })();
 function applyView() {
   RH = +V.rh || 22; const r = document.documentElement.style; r.setProperty("--rh", RH + "px");
   for (const [k, v] of Object.entries(V.colors)) r.setProperty("--c-" + k, v);
+  r.setProperty("--tsize", (+V.tsize || 10) + "px"); r.setProperty("--tweight", V.tbold ? 700 : 400);
 }
 applyView();
 const ms = (iso) => Date.parse(iso + "T00:00:00Z");
 const tgl = (iso) => { if (!iso) return "–"; const [y, m, d] = iso.split("-"); return `${+d} ${BLN[+m - 1]} ${y}`; };
-const tglS = (iso) => { if (!iso) return "–"; const [y, m, d] = iso.split("-"); return V.df === "iso" ? iso : V.df === "dmy" ? `${d}/${m}/${y}` : `${d} ${BLN[+m - 1].slice(0, 3)} ${y.slice(2)}`; };
+const tglS = (iso) => { if (!iso) return "–"; const [y, m, d] = iso.split("-"); if (V.df === "day") return `${["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"][new Date(ms(iso)).getUTCDay()]} ${d} ${BLN[+m - 1].slice(0, 3)} ${y.slice(2)}`; return V.df === "iso" ? iso : V.df === "dmy" ? `${d}/${m}/${y}` : `${d} ${BLN[+m - 1].slice(0, 3)} ${y.slice(2)}`; };
 const money = (v, cur) => (cur ?? S.tl?.currency ?? "Rp") + " " + new Intl.NumberFormat("id-ID").format(Math.round(v || 0));
 const isoWeek = (d) => { const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); const n = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - n); return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / DAY + 1) / 7); };
 // same rule as plan.est_cost on the server: fixed cost + hourly rate of each PIC resource x work hours
@@ -81,7 +98,8 @@ async function openList(dash) {
 }
 
 // ---- Dashboard Ringkasan (Gantt Studio): status donut, cost per project, cross-project table ---------------------------
-const ST_COL = [["planned", "Planned", "#00B0F0"], ["progress", "InProgress", "#F59E0B"], ["done", "Completed", "#10B981"], ["late", "Overdue", "#EF4444"]];
+const ST_COL = [["planned", "Planned", "s_planned"], ["progress", "InProgress", "s_progress"], ["done", "Completed", "s_done"], ["late", "Overdue", "s_late"]].map(([k, l, c]) => [k, l, c]);
+const col = (k) => V.colors[k] || STUDIO[k];
 // the Content-Security-Policy blocks inline style attributes, so sizes and colours are set from data attributes
 function paint(root) {
   root.querySelectorAll("[data-h]").forEach((e) => { e.style.height = e.dataset.h + "%"; });
@@ -91,9 +109,9 @@ function paint(root) {
 function dashboard(tls) {
   const tot = {planned: 0, progress: 0, done: 0, late: 0}; tls.forEach((t) => { for (const k in tot) tot[k] += t.summary[k] || 0; });
   const sum = Object.values(tot).reduce((a, b) => a + b, 0), r = 68, C = 2 * Math.PI * r; let off = 0;
-  const arcs = sum ? ST_COL.map(([k, , c]) => { const len = tot[k] / sum * C, a = `<circle cx="95" cy="95" r="${r}" fill="none" stroke="${c}" stroke-width="24" stroke-dasharray="${len.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 95 95)"/>`; off += len; return a; }).join("") : `<circle cx="95" cy="95" r="${r}" fill="none" stroke="#e2e8f0" stroke-width="24"/>`;
+  const arcs = sum ? ST_COL.map(([k, , c]) => { const len = tot[k] / sum * C, a = `<circle cx="95" cy="95" r="${r}" fill="none" stroke="${col(c)}" stroke-width="24" stroke-dasharray="${len.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 95 95)"/>`; off += len; return a; }).join("") : `<circle cx="95" cy="95" r="${r}" fill="none" stroke="#e2e8f0" stroke-width="24"/>`;
   $("#dash-donut").innerHTML = `<div class="donut"><svg viewBox="0 0 190 190" width="190" height="190" role="img" aria-label="Distribusi status tugas">${arcs}<text x="95" y="95" text-anchor="middle" class="dn">${sum}</text><text x="95" y="114" text-anchor="middle" class="dl">Total Tugas</text></svg>`
-    + `<div class="dleg">${ST_COL.map(([k, l, c]) => `<div><i data-bg="${c}"></i>${l} <b>${tot[k]} (${sum ? Math.round(tot[k] / sum * 100) : 0}%)</b></div>`).join("")}</div></div>`;
+    + `<div class="dleg">${ST_COL.map(([k, l, c]) => `<div><i data-bg="${col(c)}"></i>${l} <b>${tot[k]} (${sum ? Math.round(tot[k] / sum * 100) : 0}%)</b></div>`).join("")}</div></div>`;
   const max = Math.max(1, ...tls.flatMap((t) => [t.summary.ecost, t.summary.acost])), any = tls.some((t) => t.summary.ecost || t.summary.acost);
   $("#dash-bars").innerHTML = `<div class="bars">${tls.map((t) => `<div class="bp"><div class="bpair"><span class="be" data-h="${t.summary.ecost / max * 100}" title="Estimasi ${esc(t.name)}: ${money(t.summary.ecost, t.currency)}"></span><span class="ba" data-h="${t.summary.acost / max * 100}" title="Aktual ${esc(t.name)}: ${money(t.summary.acost, t.currency)}"></span></div><div class="bl" title="${esc(t.name)}">${esc(t.name)}</div></div>`).join("")}</div>`
     + `<p class="dleg h"><span><i class="be"></i>Estimasi</span><span><i class="ba"></i>Aktual</span></p>` + (any ? "" : `<p class="muted small c">Belum ada data biaya yang diisi — isi Estimasi/Aktual biaya atau tarif resource untuk melihat perbandingan.</p>`);
@@ -188,9 +206,9 @@ function kpis() {
   const pr = {}; leaves.forEach((t) => { if (t.priority) pr[t.priority] = (pr[t.priority] || 0) + 1; });
   const k = (lbl, val, sub, cls = "") => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val ${cls}">${val}</div><div class="muted small">${sub}</div></div>`;
   $("#kpis").innerHTML = k("Total tugas", leaves.length, `${c.progress} berjalan · ${c.planned} belum mulai`) + k("Selesai", c.done, `${c.late} terlambat`, "good")
-    + k("Progres proyek", pc(pct), "berbobot durasi") + k("Sisa waktu", left == null ? "–" : left >= 0 ? `${left} hari` : `lewat ${-left} hari`, fin ? `selesai ${tgl(fin)}` : "", left != null && left < 0 ? "bad" : "warn")
-    + k("Estimasi biaya", money(est), `baseline ${money(sum("bcost"))}`) + k("Aktual biaya", money(act), est ? `${Math.round(act / est * 100)}% dari estimasi` : "", act > est && est ? "bad" : "")
-    + (bud != null ? k("Anggaran", money(bud), `sisa ${money(bud - act)} · ${bud ? (act > bud ? "over " + Math.round((act - bud) / bud * 100) + "%" : Math.round(act / bud * 100) + "% terpakai") : ""}`, act > bud ? "bad" : "good") : "")
+    + k("Progres proyek", pc(pct), "berbobot durasi", "pct") + k("Sisa waktu", left == null ? "–" : left >= 0 ? `${left} hari` : `lewat ${-left} hari`, fin ? `selesai ${tgl(fin)}` : "", left != null && left < 0 ? "bad" : "warn")
+    + (!costOn() ? "" : k("Estimasi biaya", money(est), `baseline ${money(sum("bcost"))}`) + k("Aktual biaya", money(act), est ? `${Math.round(act / est * 100)}% dari estimasi` : "", act > est && est ? "bad" : "")
+    + (bud != null ? k("Anggaran", money(bud), `sisa ${money(bud - act)} · ${bud ? (act > bud ? "over " + Math.round((act - bud) / bud * 100) + "%" : Math.round(act / bud * 100) + "% terpakai") : ""}`, act > bud ? "bad" : "good") : ""))
     + (Object.keys(pr).length ? k("Prioritas", ["CRITICAL", "HIGH", "NORMAL", "LOW"].filter((p) => pr[p]).map((p) => `${pr[p]} ${p.toLowerCase()}`).join(" · "), "tugas per prioritas", "sm") : "");
 }
 
@@ -221,7 +239,7 @@ function header(lo, hi, x, scale, W) {
 }
 
 function body(tasks, lo, hi, x, scale, W) {
-  const label = $("#label").value, H = tasks.length * 2 * RH, ppd = SCALE[scale], cal = S.tl.calendar || {days: [0, 1, 2, 3, 4], holidays: []}, hol = new Set(cal.holidays || []); let g = "";
+  const label = V.label, H = tasks.length * 2 * RH, ppd = SCALE[scale], cal = S.tl.calendar || {days: [0, 1, 2, 3, 4], holidays: []}, hol = new Set(cal.holidays || []); let g = "";
   tasks.forEach((t, i) => { if (t.parent) g += `<rect y="${i * 2 * RH}" width="${W}" height="${2 * RH}" class="parbg"/>`; g += `<line x1="0" y1="${(i + 1) * 2 * RH}" x2="${W}" y2="${(i + 1) * 2 * RH}" class="gl"/>`; });
   for (let t = lo; t < hi; t += DAY) {
     const d = new Date(t), xx = x(d.toISOString().slice(0, 10));
@@ -241,7 +259,7 @@ function body(tasks, lo, hi, x, scale, W) {
         g += `<rect x="${x0}" y="${y + 3}" width="${w}" height="${bh}" rx="2" class="plan${t.parent ? " par" : ""}${late ? " late" : ""}"><title>${tip}</title></rect>`;
         if (pct && V.prog) g += `<rect x="${x0}" y="${y + 3}" width="${w * pct / 100}" height="${bh}" rx="2" class="prog"/>`;
         if (label === "inside") {
-          const P = `${Math.round(pct)}%`, txt = {name: t.name, pct: P, pic: t.resource || "", wbs: `${t.wbs} ${t.name}`}[V.text] ?? `${P}${w > 60 ? " — " + t.name : ""}`, fit = Math.floor((w - 8) / 6.2);
+          const P = `${Math.round(pct)}%`, txt = {name: t.name, pct: P, pic: t.resource || "", wbs: `${t.wbs} ${t.name}`}[V.text] ?? `${P}${w > 60 ? " — " + t.name : ""}`, fit = Math.min(+V.tchars || 50, Math.floor((w - 8) / ((+V.tsize || 10) * 0.62)));
           if (fit >= 3 && txt) g += `<text x="${x0 + 4}" y="${ty}" class="in">${esc(txt.length > fit ? txt.slice(0, fit - 1) + "…" : txt)}</text>`;
         }
         if (label === "outside") g += `<text x="${x0 + w + 5}" y="${ty}" class="out">${esc(t.wbs)} ${esc(t.name)} (${Math.round(pct)}%)</text>`;
@@ -265,29 +283,42 @@ function body(tasks, lo, hi, x, scale, W) {
   return g + (V.today ? `<line x1="${xt}" y1="0" x2="${xt}" y2="${H}" class="nowl"/>` : "");
 }
 
-const XCOL = {resource: "PIC", priority: "Prioritas", status: "Status", work: "Work (jam)", ecost: "Est. biaya", acost: "Aktual biaya", succ: "Penerus"};
-function xcols() { return V.cols.filter((c) => XCOL[c] || (S.tl.custom_cols || []).includes(c.slice(2)) && c.startsWith("c:")); }
-function xval(t, c) {
-  if (c === "ecost") return t.milestone || t.parent ? "" : money(estCost(t), "");
-  if (c === "acost") return t.acost == null ? "" : money(t.acost, "");
-  if (c === "succ") return succOf(t.id).map((x) => x.wbs).join(", ");
-  if (c.startsWith("c:")) return (t.custom || {})[c.slice(2)] || "";
-  return t[c] ?? "";
+// table columns (Gantt Excel "Columns" tab): key -> [label, width, PLAN-row value, ACTUAL-row value or null = one cell over both rows]
+const costOn = () => (S.tl?.opts?.costs ?? true) !== false;
+const COLDEF = {
+  start: ["Start", 74, (t) => tglS(t.start), (t) => tglS(t.astart)], finish: ["End", 74, (t) => tglS(t.finish), (t) => tglS(t.afinish)],
+  dur: ["HK", 40, (t) => t.duration ?? "–"], pct: ["%", 46, (t) => t.pct == null ? "–" : Math.round(t.pct) + "%"],
+  resource: ["PIC", 96, (t) => t.resource || ""], priority: ["Prioritas", 80, (t) => t.priority || ""], status: ["Status", 86, (t) => t.parent ? "" : STATE[stateOf(t)]],
+  bstart: ["Baseline start", 80, (t) => t.bstart ? tglS(t.bstart) : ""], bfinish: ["Baseline end", 80, (t) => t.bfinish ? tglS(t.bfinish) : ""],
+  work: ["Work (jam)", 70, (t) => t.work ?? ""], preds: ["Predecessor", 96, (t) => (t.preds || []).map((p) => `${S.tasks.find((x) => x.id === p.id)?.wbs || "?"}${p.type}${p.lag ? (p.lag > 0 ? "+" : "") + p.lag : ""}`).join(" ")],
+  succ: ["Penerus", 80, (t) => succOf(t.id).map((x) => x.wbs).join(", ")],
+  bcost: ["Biaya baseline", 96, (t) => t.bcost == null ? "" : money(t.bcost, ""), null, 1], ecost: ["Est. biaya", 96, (t) => t.milestone || t.parent ? "" : money(estCost(t), ""), null, 1],
+  acost: ["Aktual biaya", 96, (t) => t.acost == null ? "" : money(t.acost, ""), null, 1], notes: ["Catatan", 140, (t) => t.notes || ""],
+};
+function colDef(c) {
+  if (c.startsWith("c:")) return (S.tl.custom_cols || []).includes(c.slice(2)) ? [c.slice(2), 96, (t) => (t.custom || {})[c.slice(2)] || ""] : null;
+  const d = COLDEF[c]; return d && !(d[4] && !costOn()) ? d : null;
 }
+function xcols() { return V.cols.filter((c) => colDef(c)); }
 function succOf(id) { return S.tasks.filter((x) => (x.preds || []).some((p) => p.id === id)); }
+const ACTW = 142, BASEW = 230 + 56;
+function leftW() { return BASEW + xcols().reduce((a, c) => a + colDef(c)[1], 0) + (canEdit() ? ACTW : 0); }
 function left(tasks) {
-  const ed = canEdit(), xs = xcols(), wd = 660 - (ed ? 0 : 142) + xs.length * 96, sty = `data-wpx="${wd}"`;
-  const head = `<table class="lt" ${sty}><thead><tr><th class="c-n">WBS / Tugas</th><th class="c-t">Tipe</th><th class="c-d">Start</th><th class="c-d">End</th><th class="c-h" title="Hari kerja">HK</th><th class="c-p">%</th>${xs.map((c) => `<th class="c-x" title="${esc(XCOL[c] || c.slice(2))}">${esc(XCOL[c] || c.slice(2))}</th>`).join("")}${ed ? `<th class="c-a">Aksi</th>` : ""}</tr></thead></table>`;
+  const ed = canEdit(), xs = xcols(), sty = `data-wpx="${leftW()}"`;
+  const cg = `<colgroup><col data-wpx="230"><col data-wpx="56">${xs.map((c) => `<col data-wpx="${colDef(c)[1]}">`).join("")}${ed ? `<col data-wpx="${ACTW}">` : ""}</colgroup>`;
+  const head = `<table class="lt" ${sty}>${cg}<thead><tr><th class="c-n">WBS / Tugas</th><th class="c-t">Tipe</th>${xs.map((c) => `<th class="c-x" title="${esc(colDef(c)[0])}">${esc(colDef(c)[0])}</th>`).join("")}${ed ? `<th class="c-a">Aksi</th>` : ""}</tr></thead></table>`;
   const rows = tasks.map((t) => {
     const chev = t.parent ? `<button type="button" class="link tog" data-id="${t.id}" aria-label="Lipat / buka">${S.fold.has(t.id) ? "▶" : "▼"}</button>` : `<span class="tsp"></span>`;
     const act = ed ? `<td class="c-a" rowspan="2">${[["out", "←", "Naikkan level"], ["in", "→", "Turunkan level"], ["up", "↑", "Pindah ke atas"], ["down", "↓", "Pindah ke bawah"]].map(([k, s, l]) => `<button type="button" class="link rop" data-op="${k}" data-id="${t.id}" title="${l}" aria-label="${l}">${s}</button>`).join("")}`
       + (t.parent ? "" : `<label class="chk" title="Tandai selesai"><input type="checkbox" class="done" data-id="${t.id}"${(t.pct || 0) >= 100 ? " checked" : ""} aria-label="Tandai selesai ${esc(t.wbs)}"></label>`) + "</td>" : "";
-    const cls = `row-${t.id} ${t.parent ? "par" : ""}`;
+    const cls = `row-${t.id} ${t.parent ? "par" : ""}`, st = stateOf(t);
+    const cell = (c) => { const d = colDef(c), v = String(d[2](t)); const extra = c === "pct" ? (st === "late" ? " bad" : st === "done" ? " good" : "") : c === "priority" && t.priority ? ` pr-${t.priority.toLowerCase()}` : c === "status" && !t.parent ? ` st-${st}` : "";
+      return d[3] ? `<td class="c-x${extra}">${esc(v)}</td>` : `<td class="c-x${extra}" rowspan="2" title="${esc(v)}">${esc(v)}</td>`; };
     return `<tr class="r1 ${cls}"><td class="c-n l${Math.min(5, t.level)}" rowspan="2">${chev}<span class="wbs">${esc(t.wbs)}</span>${t.milestone ? "◆ " : ""}<button type="button" class="link open" data-id="${t.id}" title="${esc(t.name)}">${esc(t.name)}</button></td>`
-      + `<td class="c-t plan">PLAN</td><td class="c-d">${tglS(t.start)}</td><td class="c-d">${tglS(t.finish)}</td><td class="c-h" rowspan="2">${t.duration ?? "–"}</td><td class="c-p${stateOf(t) === "late" ? " bad" : ""}" rowspan="2">${t.pct == null ? "–" : Math.round(t.pct) + "%"}</td>${xs.map((c) => { const v = String(xval(t, c)); return `<td class="c-x" rowspan="2" title="${esc(v)}">${esc(v)}</td>`; }).join("")}${act}</tr>`
-      + `<tr class="r2 ${cls}"><td class="c-t act">ACTUAL</td><td class="c-d muted">${tglS(t.astart)}</td><td class="c-d muted">${tglS(t.afinish)}</td></tr>`;
+      + `<td class="c-t plan">PLAN</td>${xs.map(cell).join("")}${act}</tr>`
+      + `<tr class="r2 ${cls}"><td class="c-t act">ACTUAL</td>${xs.filter((c) => colDef(c)[3]).map((c) => `<td class="c-x muted">${esc(String(colDef(c)[3](t)))}</td>`).join("")}</tr>`;
   }).join("");
-  return [head, `<table class="lt" ${sty}><tbody>${rows}</tbody></table>`];
+  return [head, `<table class="lt" ${sty}>${cg}<tbody>${rows}</tbody></table>`];
 }
 
 function gantt() {
@@ -297,7 +328,7 @@ function gantt() {
   const pad = {hour: 2, day: 7, week: 14, month: 31, quarter: 92, year: 366}[scale];
   const lo = Math.min(...dates.map(ms)) - pad * DAY, hi = Math.max(...dates.map(ms)) + 2 * pad * DAY;
   const x = (iso, end) => ((ms(iso) - lo) / DAY + (end ? 1 : 0)) * ppd, W = Math.round((hi - lo) / DAY * ppd) + 320, H = tasks.length * 2 * RH;
-  S.todayX = x(S.tl.today); S.leftW = 660 - (canEdit() ? 0 : 142) + xcols().length * 96;
+  S.todayX = x(S.tl.today); S.leftW = leftW();
   const [lh, lb] = left(tasks);
   return `<div class="g"><div class="hrow"><div class="lh">${lh}</div><div><svg width="${W}" height="${HEAD}" aria-hidden="true">${header(lo, hi, x, scale, W)}</svg></div></div>`
     + `<div class="brow"><div class="lb">${lb}</div><div><svg width="${W}" height="${H}" role="img" aria-label="Gantt ${esc(S.tl.name)}">${body(tasks, lo, hi, x, scale, W)}</svg></div></div></div>`;
@@ -307,7 +338,7 @@ function render() {
   if (!S.tl) return;
   $("#tl-name").textContent = S.tl.name; $("#crumb").textContent = "› " + S.tl.name;
   $("#tl-role").textContent = {owner: "Owner", editor: "Editor", viewer: "Viewer (lihat saja)"}[S.tl.role];
-  $("#edit-tools").hidden = !canEdit(); $("#share-btn").hidden = $("#set-btn").hidden = S.tl.role !== "owner";
+  $("#edit-tools").hidden = !canEdit(); $("#share-btn").hidden = S.tl.role !== "owner";
   $("#tl-lead").textContent = S.tl.lead ? `Lead: ${S.tl.lead}` : "";
   const names = new Set((S.tl.resources || []).map((r) => r.name)); S.tasks.forEach((t) => (t.resource || "").split(/[,;]/).forEach((x) => { if (x.trim()) names.add(x.trim()); }));
   const rsel = $("#res"), rv = rsel.value; rsel.innerHTML = `<option value="">Semua PIC / resource</option>` + [...names].sort().map((n) => `<option>${esc(n)}</option>`).join(""); rsel.value = names.has(rv) ? rv : "";
@@ -404,13 +435,23 @@ async function share() {
   try { await api(`/api/timelines/${S.tl.id}/members`, {username: $("#s-user").value.trim(), role: $("#s-role").value}, "PUT"); $("#s-user").value = ""; $("#s-msg").textContent = ""; S.tl.members = (await api(`/api/timelines/${S.tl.id}`)).members; shareTable(); }
   catch (err) { $("#s-msg").textContent = err.message; }
 }
-function openSettings() {
-  const cal = S.tl.calendar; $("#g-name").value = S.tl.name; $("#g-cur").value = S.tl.currency;
+function setTab(name) {
+  document.querySelectorAll("#d-set .set-tabs .tab").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
+  document.querySelectorAll("#d-set .pane").forEach((p) => { p.hidden = p.dataset.pane !== name; });
+  if (name === "cols") colsTable(); if (name === "proj") projTable();
+}
+function openSettings(tab) {
+  const cal = S.tl.calendar, o = S.tl.opts || {}, own = S.tl.role === "owner"; $("#g-name").value = S.tl.name; $("#g-cur").value = S.tl.currency;
   $("#g-days").innerHTML = [6, 0, 1, 2, 3, 4, 5].map((i) => `<label class="inline"><input type="checkbox" value="${i}"${cal.days.includes(i) ? " checked" : ""}> ${["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"][i]}</label>`).join("");
   $("#g-hol").value = cal.holidays.join("\n"); $("#g-msg").textContent = "";
   $("#g-lead").value = S.tl.lead || ""; $("#g-budget").value = S.tl.budget ?? ""; $("#g-ws").value = S.tl.workhours?.start || "09:00"; $("#g-we").value = S.tl.workhours?.end || "18:00";
   $("#g-res").value = (S.tl.resources || []).map((r) => [r.name, r.rate, r.dept].join(" ; ")).join("\n"); $("#g-cols").value = (S.tl.custom_cols || []).join("\n");
-  $("#d-set").showModal();
+  $("#g-costs").checked = o.costs !== false; $("#g-autocost").checked = o.auto_cost !== false;
+  document.querySelectorAll('[name="g-pct"]').forEach((r) => { r.checked = r.value === (o.pct_mode || "weighted"); });
+  document.querySelectorAll('[name="g-pdur"]').forEach((r) => { r.checked = r.value === (o.parent_dur || "span"); });
+  document.querySelectorAll('#d-set [data-pane="gen"] input, #d-set [data-pane="gen"] textarea, #d-set [data-pane="gen"] select').forEach((el) => { el.disabled = !own; });
+  $("#g-save").hidden = $("#g-archive").hidden = !own; $("#g-ro").hidden = own;
+  viewForm(); setTab(tab || "disp"); if (!$("#d-set").open) $("#d-set").showModal();
 }
 async function saveSettings() {
   try {
@@ -418,9 +459,27 @@ async function saveSettings() {
       calendar: {days: [...document.querySelectorAll("#g-days input:checked")].map((x) => +x.value), holidays: $("#g-hol").value.split(/[\s,;]+/).filter(Boolean)},
       lead: $("#g-lead").value, budget: $("#g-budget").value === "" ? null : +$("#g-budget").value, workhours: {start: $("#g-ws").value, end: $("#g-we").value},
       resources: $("#g-res").value.split("\n").map((l) => l.split(";").map((x) => x.trim())).filter((a) => a[0]).map(([name, rate, dept]) => ({name, rate: +String(rate || 0).replace(/[^\d.]/g, "") || 0, dept: dept || ""})),
-      custom_cols: $("#g-cols").value.split("\n").map((x) => x.trim()).filter(Boolean)}, "PATCH");
-    $("#d-set").close(); await refresh(); toast("Pengaturan disimpan");
+      custom_cols: $("#g-cols").value.split("\n").map((x) => x.trim()).filter(Boolean),
+      opts: {costs: $("#g-costs").checked, auto_cost: $("#g-autocost").checked, pct_mode: document.querySelector('[name="g-pct"]:checked')?.value, parent_dur: document.querySelector('[name="g-pdur"]:checked')?.value}}, "PATCH");
+    await refresh(); $("#g-msg").textContent = ""; toast("Pengaturan disimpan");
   } catch (err) { $("#g-msg").textContent = err.message; }
+}
+function colsTable() {
+  const all = [...Object.keys(COLDEF), ...(S.tl.custom_cols || []).map((c) => "c:" + c)].filter((c) => colDef(c));
+  const order = [...V.cols.filter((c) => all.includes(c)), ...all.filter((c) => !V.cols.includes(c))];
+  $("#c-table").innerHTML = "<tr><th>Kolom</th><th>Jenis</th><th>Tampil</th><th>Urutan</th></tr>" + order.map((c, i) => `<tr><td>${esc(colDef(c)[0])}</td><td>${c.startsWith("c:") ? "Kustom" : "Sistem"}</td>`
+    + `<td><label class="inline"><input type="checkbox" data-col="${esc(c)}"${V.cols.includes(c) ? " checked" : ""}> ${V.cols.includes(c) ? "Tampil" : "Sembunyi"}</label></td>`
+    + `<td><button type="button" class="link" data-mv="${i}" data-d="-1" aria-label="Naik"${i ? "" : " disabled"}>↑</button> <button type="button" class="link" data-mv="${i}" data-d="1" aria-label="Turun"${i < order.length - 1 ? "" : " disabled"}>↓</button></td></tr>`).join("");
+  S.colOrder = order;
+}
+function colsSave() {
+  const on = new Set([...document.querySelectorAll("#c-table [data-col]:checked")].map((x) => x.dataset.col));
+  V.cols = S.colOrder.filter((c) => on.has(c)); localStorage.setItem("ms-view", JSON.stringify(V)); colsTable(); render();
+}
+async function projTable() {
+  const d = await api("/api/timelines");
+  $("#p-table").innerHTML = "<tr><th>No</th><th>Proyek</th><th>Lead</th><th>Tugas</th><th>Peran</th><th></th></tr>" + d.timelines.map((t, i) => `<tr><td>${i + 1}</td><td><a href="#/t/${t.id}">${esc(t.name)}</a></td><td>${esc(t.lead || "")}</td><td class="n">${t.summary.tasks}</td><td>${esc(t.role)}</td>`
+    + `<td><button type="button" class="link" data-copy="${t.id}">Duplikasi</button>${t.role === "owner" ? ` <button type="button" class="link danger" data-arch="${t.id}" data-n="${esc(t.name)}">Arsipkan</button>` : ""}</td></tr>`).join("");
 }
 async function openAudit() {
   const rows = await api(`/api/timelines/${S.tl.id}/audit`), names = new Map(S.tasks.map((t) => [t.id, `${t.wbs} ${t.name}`]));
@@ -469,7 +528,8 @@ $("#import").addEventListener("change", async (e) => {
   try { const r = await api("/api/import", JSON.parse(await f.text())); toast(`${r.timelines.length} timeline diimpor`); openList(); } catch (err) { toast(err.message, true); }
 });
 $("#back").addEventListener("click", () => { location.hash = "#/"; });
-for (const id of ["state", "label"]) $("#" + id).addEventListener("change", render);
+$("#state").addEventListener("change", render);
+$("#label").addEventListener("change", () => { V.label = $("#label").value; localStorage.setItem("ms-view", JSON.stringify(V)); render(); });
 $("#scale").addEventListener("change", () => { render(); toToday(); });
 $("#q").addEventListener("input", render);
 $("#today").addEventListener("click", toToday);
@@ -493,9 +553,9 @@ $("#s-user").addEventListener("input", async (e) => { const q = e.target.value.t
 $("#s-add").addEventListener("click", share);
 $("#s-table").addEventListener("click", async (e) => { const b = e.target.closest("[data-rm]"); if (!b) return; try { await api(`/api/timelines/${S.tl.id}/members/${b.dataset.rm}`, undefined, "DELETE"); S.tl.members = S.tl.members.filter((m) => m.id !== +b.dataset.rm); shareTable(); } catch (err) { $("#s-msg").textContent = err.message; } });
 $("#s-close").addEventListener("click", () => $("#d-share").close());
-$("#set-btn").addEventListener("click", openSettings);
+$("#set-btn").addEventListener("click", () => openSettings(S.tl.role === "owner" ? "gen" : "disp"));
 $("#g-save").addEventListener("click", saveSettings);
-$("#g-cancel").addEventListener("click", () => $("#d-set").close());
+
 $("#g-archive").addEventListener("click", async () => { if (!confirm("Arsipkan timeline ini untuk semua anggota? Data tidak dihapus.")) return; try { await api(`/api/timelines/${S.tl.id}/archive`, {}); $("#d-set").close(); location.hash = "#/"; } catch (err) { $("#g-msg").textContent = err.message; } });
 $("#audit-btn").addEventListener("click", openAudit);
 $("#a-close").addEventListener("click", () => $("#d-audit").close());
@@ -532,26 +592,40 @@ $("#io-json").addEventListener("click", () => backup(`/api/timelines/${S.tl.id}/
 $("#io-all").addEventListener("click", () => backup("/api/backup", "Milestone_backup"));
 $("#io-import").addEventListener("change", importFile);
 $("#print-btn").addEventListener("click", () => window.print());
-const VCHK = ["act", "base", "prog", "late", "deps", "today", "we", "hol"], VSEL = {theme: "v-theme", rh: "v-rh", text: "v-text", ws: "v-ws", wn: "v-wn", df: "v-df"};
+const VCHK = ["act", "base", "prog", "late", "deps", "today", "we", "hol", "tbold"], VSEL = {theme: "v-theme", rh: "v-rh", text: "v-text", label: "v-label", tsize: "v-tsize", tchars: "v-tchars", ws: "v-ws", wn: "v-wn", df: "v-df"};
 function viewForm() {
-  for (const k of VCHK) $("#v-" + k).checked = !!V[k];
+  $("#v-colors").innerHTML = COLORS.map(([g, list]) => `<fieldset><legend>${g}</legend>${list.map(([k, l, tg]) => `<div class="crow"><input type="color" id="v-c-${k}" value="${V.colors[k] || STUDIO[k]}" aria-label="Warna ${l}">`
+    + (tg ? `<label class="inline"><input type="checkbox" id="v-${tg}"> ${l}</label>` : `<span>${l}</span>`) + `</div>`).join("")}</fieldset>`).join("");
+  for (const k of VCHK) { const el = $("#v-" + k); if (el) el.checked = !!V[k]; }
   for (const [k, id] of Object.entries(VSEL)) $("#" + id).value = String(V[k]);
-  for (const k of Object.keys(THEMES.studio)) $("#v-c-" + k).value = V.colors[k];
-  const opts = [...Object.entries(XCOL), ...(S.tl?.custom_cols || []).map((c) => ["c:" + c, c])];
-  $("#v-cols").innerHTML = opts.map(([k, l]) => `<label class="inline"><input type="checkbox" value="${esc(k)}"${V.cols.includes(k) ? " checked" : ""}> ${esc(l)}</label>`).join("");
 }
 function viewSave(e) {
-  if (e?.target?.id === "v-theme" && THEMES[e.target.value]) V.colors = {...THEMES[e.target.value]};
-  else if (e?.target?.id?.startsWith("v-c-")) { V.colors = {...V.colors, [e.target.id.slice(4)]: e.target.value}; $("#v-theme").value = "custom"; }
-  for (const k of VCHK) V[k] = $("#v-" + k).checked;
-  for (const [k, id] of Object.entries(VSEL)) V[k] = ["rh", "ws"].includes(k) ? +$("#" + id).value : $("#" + id).value;
-  V.cols = [...document.querySelectorAll("#v-cols input:checked")].map((x) => x.value);
+  const id = e?.target?.id || "";
+  if (!id.startsWith("v-")) return;
+  if (id === "v-theme" && THEMES[e.target.value]) V.colors = {...STUDIO, ...THEMES[e.target.value]};
+  else if (id.startsWith("v-c-")) { V.colors = {...V.colors, [id.slice(4)]: e.target.value}; $("#v-theme").value = "custom"; }
+  for (const k of VCHK) { const el = $("#v-" + k); if (el) V[k] = el.checked; }
+  for (const [k, sid] of Object.entries(VSEL)) V[k] = ["rh", "ws", "tsize", "tchars"].includes(k) ? +$("#" + sid).value : $("#" + sid).value;
+  $("#label").value = V.label;
   localStorage.setItem("ms-view", JSON.stringify(V)); applyView(); viewForm(); render();
 }
-$("#view-btn").addEventListener("click", () => { viewForm(); $("#d-view").showModal(); });
-$("#d-view").addEventListener("change", viewSave);
-$("#v-close").addEventListener("click", () => $("#d-view").close());
-$("#v-reset").addEventListener("click", () => { V = {...VDEF, colors: {...THEMES.studio}}; localStorage.removeItem("ms-view"); applyView(); viewForm(); render(); });
+$("#view-btn").addEventListener("click", () => openSettings("disp"));
+$("#d-set").addEventListener("change", (e) => { if (e.target.closest('[data-pane="disp"]')) viewSave(e); else if (e.target.closest('[data-pane="cols"]')) colsSave(); });
+$("#d-set .set-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) setTab(b.dataset.tab); });
+$("#c-table").addEventListener("click", (e) => { const b = e.target.closest("[data-mv]"); if (!b) return; const i = +b.dataset.mv, j = i + +b.dataset.d, o = S.colOrder; [o[i], o[j]] = [o[j], o[i]]; colsSave(); });
+$("#p-table").addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  try {
+    if (b.dataset.copy) { const r = await api(`/api/timelines/${b.dataset.copy}/copy`, {}); toast("Proyek diduplikasi"); $("#d-set").close(); location.hash = `#/t/${r.timelines[0]}`; }
+    if (b.dataset.arch) { if (!confirm(`Arsipkan "${b.dataset.n}" untuk semua anggota? Data tidak dihapus.`)) return; await api(`/api/timelines/${b.dataset.arch}/archive`, {}); toast("Diarsipkan"); if (+b.dataset.arch === S.tl.id) { $("#d-set").close(); location.hash = "#/"; } else projTable(); }
+  } catch (err) { toast(err.message, true); }
+});
+$("#p-all").addEventListener("click", () => backup("/api/backup", "Milestone_backup"));
+$("#p-import").addEventListener("change", importFile);
+$("#g-x").addEventListener("click", () => $("#d-set").close());
+$("#v-close").addEventListener("click", () => $("#d-set").close());
+$("#v-reset").addEventListener("click", () => { V = {...VDEF, colors: {...STUDIO}}; localStorage.removeItem("ms-view"); applyView(); viewForm(); render(); });
+$("#label").value = V.label;
 // ---- email reminders ------------------------------------------------------------------------------------------------
 $("#me-mail").addEventListener("click", async () => {
   const v = prompt("Email Anda untuk pengingat tugas (kosongkan untuk berhenti)", S.me.email || ""); if (v === null) return;

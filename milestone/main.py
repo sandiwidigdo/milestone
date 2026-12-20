@@ -184,7 +184,7 @@ def mutate(c, tid, u, fn, action, detail=None):
     before = {t["id"]: snap(t) for t in ts}
     result = fn(ts, tl)
     try:
-        plan.derive(ts, tl["calendar"])
+        plan.derive(ts, tl["calendar"], tl.get("opts"))
     except ValueError as e:
         raise HTTPException(400, str(e))
     rev = tl["rev"] + 1
@@ -481,7 +481,7 @@ def routes(app):
             except (ValueError, TypeError, AttributeError) as e:
                 raise bad(e)
             for k, v in extra.items():
-                c.execute(f"update timelines set {k}=%s where id=%s", (Jsonb(v) if k in ("resources", "custom_cols", "workhours") else v, tid))
+                c.execute(f"update timelines set {k}=%s where id=%s", (Jsonb(v) if k in ("resources", "custom_cols", "workhours", "opts") else v, tid))
             mutate(c, tid, u, lambda ts, tl: None, "settings", {k: b[k] for k in ("name", "currency", "calendar", *extra) if k in b})
         return {"ok": True}
 
@@ -642,12 +642,21 @@ def routes(app):
             ts = load_tasks(c, tl["id"])
             projects.append({"id": tl["id"], "name": tl["name"], "currency": tl["currency"], "calendar": tl["calendar"],
                              "lead": tl["lead"], "budget": jsonable(tl["budget"]), "resources": tl["resources"],
-                             "custom_cols": tl["custom_cols"], "workhours": tl["workhours"],
+                             "custom_cols": tl["custom_cols"], "workhours": tl["workhours"], "opts": tl["opts"],
                              "tasks": [{**{k: jsonable(t.get(k)) for k in plan.TEXT + plan.DATES + plan.MONEY + ("pct", "milestone", "level", "wbs", "duration", "work", "custom")},
                                         "uid": t["id"], "constraint": t.get("cons") or "",
                                         "preds": [{"uid": q["id"], "type": q["type"], "lag": q["lag"]} for q in t.get("preds") or []]} for t in ts]})
         return {"kind": "labtech-project-backup", "source": "milestone", "version": 2, "exported": dt.datetime.now().isoformat(timespec="seconds"),
                 "projects": projects}
+
+    @app.post("/api/timelines/{tid}/copy", dependencies=[Depends(write_guard)])
+    async def copy_timeline(tid: int, request: Request, u=Depends(current_user)):
+        """Duplicate a project (Gantt Excel: Duplicate Project): a new timeline owned by the caller, same tasks and settings."""
+        with db.pool.connection() as c:
+            need(c, tid, u, "viewer")
+            doc = backup_doc(c, [row(c.execute("select * from timelines where id=%s and not archived", (tid,)).fetchone())])
+        doc["projects"][0]["name"] = f"{doc['projects'][0]['name']} (salinan)"[:120]
+        return await import_doc(doc, u)
 
     @app.get("/api/backup")
     def backup_all(u=Depends(current_user)):
@@ -666,7 +675,9 @@ def routes(app):
     @app.post("/api/import", dependencies=[Depends(write_guard)])
     async def import_backup(request: Request, u=Depends(current_user)):
         """Import a LabtechDashboard Project Monitoring backup (kind labtech-project-backup); each project becomes a timeline."""
-        doc = await request.json()
+        return await import_doc(await request.json(), u)
+
+    async def import_doc(doc, u):
         if not isinstance(doc, dict) or doc.get("kind") != "labtech-project-backup" or not isinstance(doc.get("projects"), list):
             raise HTTPException(400, "Bukan file backup Project Monitoring")
         made = []
@@ -680,11 +691,11 @@ def routes(app):
                 tid = c.execute("insert into timelines(name, created_by, calendar, currency) values (%s,%s,%s,%s) returning id",
                                 (name, u["id"], Jsonb(cal), str(p.get("currency") or "Rp")[:8])).fetchone()["id"]
                 try:
-                    extra = plan.clean_timeline({k: p[k] for k in ("lead", "budget", "resources", "custom_cols", "workhours") if p.get(k) is not None})
+                    extra = plan.clean_timeline({k: p[k] for k in ("lead", "budget", "resources", "custom_cols", "workhours", "opts") if p.get(k) is not None})
                 except (ValueError, TypeError, AttributeError) as e:
                     raise bad(f"{name}: {e}")
                 for k, v in extra.items():
-                    c.execute(f"update timelines set {k}=%s where id=%s", (Jsonb(v) if k in ("resources", "custom_cols", "workhours") else v, tid))
+                    c.execute(f"update timelines set {k}=%s where id=%s", (Jsonb(v) if k in ("resources", "custom_cols", "workhours", "opts") else v, tid))
                 c.execute("insert into members values (%s,%s,'owner')", (tid, u["id"]))
 
                 def fn(ts, tl, src=p.get("tasks") or []):
@@ -718,7 +729,7 @@ def routes(app):
             raise HTTPException(401, "Token plugin tidak valid")
         with db.pool.connection() as c:
             out = []
-            for t in c.execute("select id, name, currency, rev, budget, lead, resources, workhours from timelines where not archived order by name").fetchall():
+            for t in c.execute("select id, name, currency, rev, budget, lead, resources, workhours, opts from timelines where not archived order by name").fetchall():
                 t = row(t)
                 out.append({**{k: t[k] for k in ("id", "name", "currency", "rev")}, "summary": plan.summary(load_tasks(c, t["id"]), today(), t)})
         return {"timelines": out, "today": today()}

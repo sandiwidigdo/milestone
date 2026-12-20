@@ -23,7 +23,7 @@ jobs:
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       MILESTONE_TEST_DB: postgresql://postgres:ci@localhost:5432/milestone_test
-      MILESTONE_DATA: ${{ runner.temp }}/milestone-data
+      MILESTONE_DATA: /tmp/milestone-data
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

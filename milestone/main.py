@@ -570,6 +570,8 @@ def routes(app):
                 t = plan.blank(near, bool(fields.get("milestone")), today())
                 if near is not None and i is None:
                     t["level"] = 0 if not ts else ts[-1]["level"]
+                if isinstance(b.get("level"), int) and 0 <= b["level"] <= 9:  # Board: Add task (1) / Add a new bucket (0)
+                    t["level"] = b["level"]
                 t["id"] = c.execute("insert into tasks(timeline_id, pos, name, rev) values (%s, 1e9, '', 0) returning id", (tid,)).fetchone()["id"]
                 t["version"] = 1
                 try:

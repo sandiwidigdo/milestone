@@ -5,7 +5,8 @@
 (() => {
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
-const BLN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+const BLN_ID = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+const BLN = localStorage.getItem("ms-lang") === "en" ? ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] : BLN_ID;
 const DAY = 86400000, HEAD = 40;
 let RH = 22;
 // display options per browser (Gantt Excel settings sheet / Gantt Studio colours)
@@ -489,12 +490,13 @@ function render() {
   g.innerHTML = gantt(); paint(g); g.scrollLeft = sx; g.scrollTop = sy; if (S.sel) selectTask(S.sel); undoButtons();
   peers();
 }
-const tr = (x) => x;  // UI text is Indonesian; hook for a later translation
+const tr = (x) => trUI(x);  // English from static/i18n.js when the language is English
 // ---- Planner-style views (Microsoft Planner / Project for the web): Board, Calendar, Charts; Gantt is the Grid ----
 const ST_ORDER = ["planned", "progress", "late", "done"], ST_EN = {planned: "Belum mulai", progress: "Berjalan", late: "Terlambat", done: "Selesai"};
 // a "card" is a Planner task: level 1 under a bucket (top-level summary), or a top-level task without children;
 // deeper sub-tasks are its checklist
-const leaves = () => visible().filter((t) => t.level === 1 || (t.level === 0 && !t.parent));
+const isBucket = (t) => t.level === 0 && (t.parent || t.custom?._bucket);
+const leaves = () => visible().filter((t) => t.level === 1 || (t.level === 0 && !isBucket(t)));
 const checklist = (t) => { const i = S.tasks.indexOf(t), out = []; for (const k of S.tasks.slice(i + 1)) { if (k.level <= t.level) break; out.push(k); } return out; };
 const bucketOf = (t) => { let p = null; for (const x of S.tasks) { if (x.pos > t.pos) break; if (x.level === 0 && x.parent) p = x; } return t.level === 0 ? null : p; };
 const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
@@ -522,14 +524,17 @@ function board() {
   const key = V.bgroup || "bucket", f = BGROUP[key], cols = new Map();
   if (key === "state") ST_ORDER.forEach((k, i) => cols.set(i, {label: tr(ST_EN[k]), val: k, items: []}));
   if (key === "priority") ["CRITICAL", "HIGH", "NORMAL", "LOW"].forEach((k, i) => cols.set(i, {label: k, val: k, items: []}));
+  if (key === "bucket") S.tasks.filter(isBucket).forEach((b) => cols.set(b.id, {label: `${b.wbs} ${b.name}`, val: b.id, items: []}));
   leaves().forEach((t) => { const [k, label] = f(t); if (!cols.has(k)) cols.set(k, {label, val: k, items: []}); cols.get(k).items.push(t); });
   const order = [...cols.entries()]; if (key === "resource") order.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
   if (key === "bucket") order.sort((a, b) => (a[0] === 0) - (b[0] === 0));
-  if (!order.length) return `<p class="muted pad">${tr("Tidak ada tugas yang cocok dengan filter.")}</p>`;
+  const addB = key === "bucket" && canEdit() ? `<div class="bcol bcol-add"><button type="button" class="primary" data-addbucket="1">${tr("Tambah bucket baru")}</button></div>` : "";
+  if (!order.length && !addB) return `<p class="muted pad">${tr("Tidak ada tugas yang cocok dengan filter.")}</p>`;
   return `<div class="board">${order.map(([, c]) => { const open = c.items.filter((t) => stateOf(t) !== "done"), done = c.items.filter((t) => stateOf(t) === "done");
     return `<section class="bcol" data-val="${esc(String(c.val))}"><h3>${esc(c.label)} <span class="muted">(${c.items.length})</span></h3>
+      ${key === "bucket" && canEdit() ? `<button type="button" class="link addtask" data-addtask="${esc(String(c.val))}">＋ ${tr("Tambah tugas")}</button>` : ""}
       <div class="bcol-list">${(key === "state" ? c.items : open).map(card).join("")}</div>
-      ${key !== "state" && done.length ? `<details class="bdone"><summary>${tr("Tugas selesai")} <span class="muted">${done.length}</span></summary>${done.map(card).join("")}</details>` : ""}</section>`; }).join("")}</div>`;
+      ${key !== "state" && done.length ? `<details class="bdone"><summary>${tr("Tugas selesai")} <span class="muted">${done.length}</span></summary>${done.map(card).join("")}</details>` : ""}</section>`; }).join("")}${addB}</div>`;
 }
 function calendar() {
   const ym = S.calMonth || (S.tl.today || "").slice(0, 7), [y, m] = ym.split("-").map(Number), first = new Date(Date.UTC(y, m - 1, 1));
@@ -671,7 +676,7 @@ function openSettings(tab) {
   const cal = S.tl.calendar, o = S.tl.opts || {}, own = S.tl.role === "owner"; $("#g-name").value = S.tl.name; $("#g-cur").value = S.tl.currency;
   $("#g-days").innerHTML = [6, 0, 1, 2, 3, 4, 5].map((i) => `<label class="inline"><input type="checkbox" value="${i}"${cal.days.includes(i) ? " checked" : ""}> ${["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"][i]}</label>`).join("");
   $("#g-hol").value = cal.holidays.join("\n"); $("#g-msg").textContent = "";
-  $("#g-lead").value = S.tl.lead || ""; $("#g-budget").value = S.tl.budget ?? ""; $("#g-sd").value = S.tl.status_date || ""; $("#g-ws").value = S.tl.workhours?.start || "09:00"; $("#g-we").value = S.tl.workhours?.end || "18:00";
+  $("#g-lead").value = S.tl.lead || ""; $("#g-budget").value = S.tl.budget ?? ""; $("#g-sd").value = S.tl.status_date || ""; $("#g-lang").value = LANG(); $("#g-ws").value = S.tl.workhours?.start || "09:00"; $("#g-we").value = S.tl.workhours?.end || "18:00";
   $("#g-res").value = (S.tl.resources || []).map((r) => [r.name, r.rate, r.dept].join(" ; ")).join("\n"); $("#g-cols").value = (S.tl.custom_cols || []).join("\n");
   $("#g-costs").checked = o.costs !== false; $("#g-autocost").checked = o.auto_cost !== false;
   document.querySelectorAll('[name="g-pct"]').forEach((r) => { r.checked = r.value === (o.pct_mode || "weighted"); });
@@ -774,6 +779,13 @@ $("#bgroup").addEventListener("change", () => { V.bgroup = $("#bgroup").value; l
 $("#gantt").addEventListener("click", (e) => {
   const c = e.target.closest("[data-cal]"); if (c) { const k = c.dataset.cal, [y, m] = (S.calMonth || S.tl.today.slice(0, 7)).split("-").map(Number), d = new Date(Date.UTC(y, m - 1 + (+k || 0), 1));
     S.calMonth = k === "today" ? null : d.toISOString().slice(0, 7); return render(); }
+  const ab = e.target.closest("[data-addbucket]"), at = e.target.closest("[data-addtask]");
+  if (ab || at) {  // Planner: "Add a new bucket" / "Add task" in a bucket
+    const name = prompt(ab ? tr("Nama bucket baru") : tr("Nama tugas baru")); if (!name || !name.trim()) return;
+    const after = ab ? S.tasks.filter((t) => t.level === 0).at(-1)?.id : +at.dataset.addtask || undefined;
+    const body = ab ? {after, level: 0, fields: {name: name.trim(), custom: {_bucket: "1"}}} : {after, level: after ? 1 : 0, fields: {name: name.trim(), start: S.tl.today, finish: S.tl.today}};
+    api(`/api/timelines/${S.tl.id}/tasks`, body).then(refresh, (err) => toast(err.message, true)); return;
+  }
   const card = e.target.closest(".bcard"); if (card && !e.target.closest("button")) openTask(+card.dataset.id);
 });
 $("#gantt").addEventListener("keydown", (e) => { const card = e.target.closest?.(".bcard"); if (card && e.key === "Enter") { e.stopPropagation(); openTask(+card.dataset.id); } });
@@ -1123,6 +1135,8 @@ $("#m-run").addEventListener("click", async () => {
   mailMsg("Mengirim…");
   try { await api("/api/settings/email", mailForm(), "PUT"); const r = await api("/api/settings/email/run", {}); mailMsg(`${r.sent} email pengingat terkirim.`); } catch (err) { mailMsg(err.message, true); }
 });
+$("#g-lang").addEventListener("change", () => { localStorage.setItem("ms-lang", $("#g-lang").value); location.reload(); });
 window.addEventListener("hashchange", route);
 route();
 })();
+

@@ -280,6 +280,7 @@
         <div class="full"><span class="small">Hari kerja aktif</span><div id="g-days" class="days"></div></div>
         <label>Jam kerja mulai <input id="g-ws" type="time"></label>
         <label>Jam kerja selesai <input id="g-we" type="time"></label>
+        <label>Bahasa / Language <select id="g-lang" data-noi18n><option value="id">Bahasa Indonesia</option><option value="en">English</option></select> <span class="small muted">(tersimpan di browser ini)</span></label>
         <label>Status date <input id="g-sd" type="date"> <span class="small muted">kosong = hari ini; dipakai progress line dan Mark on Track</span></label>
         <label class="full">Tanggal libur (1 per baris, YYYY-MM-DD) <textarea id="g-hol" rows="3"></textarea></label>
         <span class="full small">Durasi (HK) tugas induk:
@@ -395,6 +396,7 @@
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <div class="dragtip" id="drag-tip" role="status" hidden></div>
 <div class="menu rowmenu" id="row-menu" role="menu" hidden></div>
+<script src="/static/i18n.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

@@ -31,7 +31,7 @@ const THEMES = {
   mono: {...STUDIO, plan: "#94a3b8", prog: "#334155", act: "#cbd5e1", par: "#64748b", parprog: "#1e293b", ms: "#0f172a", parrow: "#f1f5f9", plantag: "#334155", acttag: "#475569", accent: "#334155", pct: "#334155"},
 };
 const VDEF = {theme: "studio", colors: {...STUDIO}, rh: 22, act: true, base: true, prog: true, late: true, deps: true, today: true,
-  text: "pct-name", label: "inside", tsize: 10, tchars: 50, tbold: true, we: true, hol: true, ws: 1, wn: "month", df: "short", cols: ["start", "finish", "dur", "pct"]};
+  text: "pct-name", label: "inside", tsize: 10, tchars: 50, tbold: true, we: true, hol: true, ws: 1, wn: "month", df: "short", cols: ["start", "finish", "dur", "pct"], kpis: []};
 let V = (() => { try { const o = JSON.parse(localStorage.getItem("ms-view") || "{}"); const cols = Array.isArray(o.cols) ? (o.cols.some((c) => ["start", "finish", "dur", "pct"].includes(c)) ? o.cols : ["start", "finish", "dur", "pct", ...o.cols]) : VDEF.cols;
     return {...VDEF, ...o, cols, colors: {...STUDIO, ...(THEMES[o.theme] || {}), ...(o.theme === "custom" ? o.colors : {})}}; } catch { return {...VDEF}; } })();
 function applyView() {
@@ -116,10 +116,11 @@ function dashboard(tls) {
   $("#dash-bars").innerHTML = `<div class="bars">${tls.map((t) => `<div class="bp"><div class="bpair"><span class="be" data-h="${t.summary.ecost / max * 100}" title="Estimasi ${esc(t.name)}: ${money(t.summary.ecost, t.currency)}"></span><span class="ba" data-h="${t.summary.acost / max * 100}" title="Aktual ${esc(t.name)}: ${money(t.summary.acost, t.currency)}"></span></div><div class="bl" title="${esc(t.name)}">${esc(t.name)}</div></div>`).join("")}</div>`
     + `<p class="dleg h"><span><i class="be"></i>Estimasi</span><span><i class="ba"></i>Aktual</span></p>` + (any ? "" : `<p class="muted small c">Belum ada data biaya yang diisi — isi Estimasi/Aktual biaya atau tarif resource untuk melihat perbandingan.</p>`);
   paint($("#dash"));
-  $("#dash-table").innerHTML = "<tr><th>Proyek</th><th>Lead</th><th>Total Tugas</th><th>Selesai</th><th>Belum</th><th>Terlambat</th><th>% Progres</th><th>Mulai</th><th>Selesai</th><th>Anggaran</th><th>Est. Biaya</th><th>Aktual Biaya</th><th>% Over Budget</th></tr>"
-    + tls.map((t) => { const s = t.summary, ref = s.budget || s.ecost, over = ref ? (s.acost - ref) / ref * 100 : null;
-      return `<tr><td><a href="#/t/${t.id}">${esc(t.name)}</a></td><td>${esc(s.lead || "–")}</td><td class="n">${s.tasks}</td><td class="n good">${s.done}</td><td class="n">${s.tasks - s.done}</td><td class="n${s.late ? " bad" : ""}">${s.late}</td><td class="n b">${s.pct == null ? "–" : Math.round(s.pct) + "%"}</td><td>${tglS(s.start)}</td><td>${tglS(s.finish)}</td>`
-        + `<td class="n">${s.budget == null ? "–" : money(s.budget, t.currency)}</td><td class="n">${money(s.ecost, t.currency)}</td><td class="n">${money(s.acost, t.currency)}</td><td class="n${over > 0 ? " bad" : ""}">${over == null ? "–" : Math.round(over) + "%"}</td></tr>`; }).join("");
+  $("#dash-table").innerHTML = "<tr><th>Proyek</th><th>Lead</th><th>Total Tugas</th><th>Selesai</th><th>Belum</th><th>Berjalan</th><th>Belum mulai</th><th>Terlambat</th><th>% Progres</th><th>Mulai</th><th>Selesai</th><th>Sisa waktu</th><th>Prioritas</th><th>Anggaran</th><th>Biaya baseline</th><th>Est. Biaya</th><th>Aktual Biaya</th><th>% Over Budget</th></tr>"
+    + tls.map((t) => { const s = t.summary, ref = s.budget || s.ecost, over = ref ? (s.acost - ref) / ref * 100 : null, sisa = s.finish ? Math.round((ms(s.finish) - ms(new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10))) / 864e5) : null;
+      return `<tr><td><a href="#/t/${t.id}">${esc(t.name)}</a></td><td>${esc(s.lead || "–")}</td><td class="n">${s.tasks}</td><td class="n good">${s.done}</td><td class="n">${s.tasks - s.done}</td><td class="n">${s.progress}</td><td class="n">${s.planned}</td><td class="n${s.late ? " bad" : ""}">${s.late}</td><td class="n b">${s.pct == null ? "–" : Math.round(s.pct) + "%"}</td><td>${tglS(s.start)}</td><td>${tglS(s.finish)}</td><td class="n${sisa != null && sisa < 0 ? " bad" : ""}">${sisa == null ? "–" : sisa >= 0 ? sisa + " hari" : "lewat " + -sisa + " hari"}</td>`
+        + `<td>${esc(["CRITICAL", "HIGH", "NORMAL", "LOW"].filter((p) => (s.priority || {})[p]).map((p) => `${s.priority[p]} ${p.toLowerCase()}`).join(" · ") || "–")}</td>`
+        + `<td class="n">${s.budget == null ? "–" : money(s.budget, t.currency)}</td><td class="n">${money(s.bcost, t.currency)}</td><td class="n">${money(s.ecost, t.currency)}</td><td class="n">${money(s.acost, t.currency)}</td><td class="n${over > 0 ? " bad" : ""}">${over == null ? "–" : Math.round(over) + "%"}</td></tr>`; }).join("");
 }
 
 // ---- timeline -----------------------------------------------------------------------------------------------------
@@ -204,12 +205,14 @@ function kpis() {
   const fin = S.tasks.reduce((a, t) => t.finish && t.finish > a ? t.finish : a, ""), left = fin ? Math.round((ms(fin) - ms(S.tl.today)) / DAY) : null;
   const sum = (k) => leaves.reduce((a, t) => a + (+t[k] || 0), 0), est = leaves.reduce((a, t) => a + estCost(t), 0), act = sum("acost"), bud = S.tl.budget;
   const pr = {}; leaves.forEach((t) => { if (t.priority) pr[t.priority] = (pr[t.priority] || 0) + 1; });
-  const k = (lbl, val, sub, cls = "") => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val ${cls}">${val}</div><div class="muted small">${sub}</div></div>`;
+  const KEY = {"Total tugas": "tasks", "Selesai": "done", "Progres proyek": "pct", "Sisa waktu": "left", "Estimasi biaya": "ecost", "Aktual biaya": "acost", "Anggaran": "budget", "Prioritas": "prio"};
+  const k = (lbl, val, sub, cls = "") => !(V.kpis || []).includes(KEY[lbl]) ? "" : `<div class="kpi"><div class="lbl">${lbl}</div><div class="val ${cls}">${val}</div><div class="muted small">${sub}</div></div>`;
   $("#kpis").innerHTML = k("Total tugas", leaves.length, `${c.progress} berjalan · ${c.planned} belum mulai`) + k("Selesai", c.done, `${c.late} terlambat`, "good")
     + k("Progres proyek", pc(pct), "berbobot durasi", "pct") + k("Sisa waktu", left == null ? "–" : left >= 0 ? `${left} hari` : `lewat ${-left} hari`, fin ? `selesai ${tgl(fin)}` : "", left != null && left < 0 ? "bad" : "warn")
     + (!costOn() ? "" : k("Estimasi biaya", money(est), `baseline ${money(sum("bcost"))}`) + k("Aktual biaya", money(act), est ? `${Math.round(act / est * 100)}% dari estimasi` : "", act > est && est ? "bad" : "")
     + (bud != null ? k("Anggaran", money(bud), `sisa ${money(bud - act)} · ${bud ? (act > bud ? "over " + Math.round((act - bud) / bud * 100) + "%" : Math.round(act / bud * 100) + "% terpakai") : ""}`, act > bud ? "bad" : "good") : ""))
     + (Object.keys(pr).length ? k("Prioritas", ["CRITICAL", "HIGH", "NORMAL", "LOW"].filter((p) => pr[p]).map((p) => `${pr[p]} ${p.toLowerCase()}`).join(" · "), "tugas per prioritas", "sm") : "");
+  $("#kpis").hidden = !$("#kpis").innerHTML;
 }
 
 // ---- Gantt grid: frozen task columns and date header ---------------------------------------------------------------
@@ -595,7 +598,9 @@ $("#io-all").addEventListener("click", () => backup("/api/backup", "Milestone_ba
 $("#io-import").addEventListener("change", importFile);
 $("#print-btn").addEventListener("click", () => window.print());
 const VCHK = ["act", "base", "prog", "late", "deps", "today", "we", "hol", "tbold"], VSEL = {theme: "v-theme", rh: "v-rh", text: "v-text", label: "v-label", tsize: "v-tsize", tchars: "v-tchars", ws: "v-ws", wn: "v-wn", df: "v-df"};
+const KPIS = [["tasks", "Total tugas"], ["done", "Selesai"], ["pct", "Progres proyek"], ["left", "Sisa waktu"], ["ecost", "Estimasi biaya"], ["acost", "Aktual biaya"], ["budget", "Anggaran"], ["prio", "Prioritas"]];
 function viewForm() {
+  $("#v-kpis").innerHTML = KPIS.map(([k, l]) => `<label class="inline"><input type="checkbox" data-kpi="${k}"${(V.kpis || []).includes(k) ? " checked" : ""}> ${l}</label>`).join("");
   $("#v-colors").innerHTML = COLORS.map(([g, list]) => `<fieldset><legend>${g}</legend>${list.map(([k, l, tg]) => `<div class="crow"><input type="color" id="v-c-${k}" value="${V.colors[k] || STUDIO[k]}" aria-label="Warna ${l}">`
     + (tg ? `<label class="inline"><input type="checkbox" id="v-${tg}"> ${l}</label>` : `<span>${l}</span>`) + `</div>`).join("")}</fieldset>`).join("");
   for (const k of VCHK) { const el = $("#v-" + k); if (el) el.checked = !!V[k]; }
@@ -604,11 +609,12 @@ function viewForm() {
 }
 function viewSave(e) {
   const id = e?.target?.id || "";
-  if (!id.startsWith("v-")) return;
+  if (!id.startsWith("v-") && !e?.target?.dataset?.kpi) return;
   if (id === "v-theme" && THEMES[e.target.value]) V.colors = {...STUDIO, ...THEMES[e.target.value]};
   else if (id.startsWith("v-c-")) { V.colors = {...V.colors, [id.slice(4)]: e.target.value}; $("#v-theme").value = "custom"; }
   for (const k of VCHK) { const el = $("#v-" + k); if (el) V[k] = el.checked; }
   for (const [k, sid] of Object.entries(VSEL)) V[k] = ["rh", "ws", "tsize", "tchars"].includes(k) ? +$("#" + sid).value : $("#" + sid).value;
+  V.kpis = [...document.querySelectorAll("#v-kpis [data-kpi]:checked")].map((x) => x.dataset.kpi);
   V.colw = Object.fromEntries(Object.keys(COLW).map((k) => [k, Math.max(4, Math.min(400, +$("#v-w-" + k).value || COLW[k]))]));
   $("#label").value = V.label;
   localStorage.setItem("ms-view", JSON.stringify(V)); applyView(); viewForm(); render();

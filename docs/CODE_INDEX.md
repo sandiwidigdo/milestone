@@ -323,7 +323,7 @@ milestone/schedule.py:184  def     clean_calendar
 
 ## 2. Web front-end
 
-### `static/app.js` — 737 lines
+### `static/app.js` — 743 lines
 
 Milestone browser app: timelines shared by many accounts, edited together.
 
@@ -349,70 +349,70 @@ static/app.js:86   fn      openList
 static/app.js:102  fn      col
 static/app.js:104  fn      paint
 static/app.js:109  fn      dashboard
-static/app.js:126  fn      openTimeline
-static/app.js:132  fn      applyChanges
-static/app.js:140  fn      refresh
-static/app.js:147  fn      openWs
-static/app.js:163  fn      closeWs
-static/app.js:164  fn      sendFocus
-static/app.js:168  fn      peers
-static/app.js:176  fn      busyBy
-static/app.js:178  fn      stateOf
-static/app.js:186  fn      visible
-static/app.js:188  fn      hasRes
-static/app.js:189  fn      hit
-static/app.js:199  fn      kpis
-static/app.js:205  fn      sum
-static/app.js:207  fn      k
-static/app.js:219  fn      wkStart
-static/app.js:220  fn      wkNo
-static/app.js:221  fn      Qr
-static/app.js:222  fn      header
-static/app.js:243  fn      body
-static/app.js:289  fn      costOn
-static/app.js:300  fn      colDef
-static/app.js:304  fn      xcols
-static/app.js:305  fn      succOf
-static/app.js:307  fn      leftW
-static/app.js:308  fn      left
-static/app.js:317  fn      cell
-static/app.js:326  fn      gantt
-static/app.js:332  fn      x
-static/app.js:339  fn      render
-static/app.js:352  fn      toToday
-static/app.js:356  fn      openTask
-static/app.js:379  fn      predList
-static/app.js:383  fn      formFields
-static/app.js:394  fn      saveTask
-static/app.js:407  fn      closeTask
-static/app.js:408  fn      taskAction
-static/app.js:417  fn      gridClick
-static/app.js:424  fn      gridChange
-static/app.js:433  fn      shareTable
-static/app.js:436  fn      share
-static/app.js:440  fn      setTab
-static/app.js:445  fn      openSettings
-static/app.js:458  fn      saveSettings
-static/app.js:469  fn      colsTable
-static/app.js:477  fn      colsSave
-static/app.js:481  fn      projTable
-static/app.js:486  fn      openAudit
-static/app.js:492  fn      openUsers
-static/app.js:568  fn      download
-static/app.js:571  fn      fileName
-static/app.js:572  fn      backup
-static/app.js:575  fn      exportCsv
-static/app.js:585  fn      importFile
-static/app.js:598  fn      viewForm
-static/app.js:605  fn      viewSave
-static/app.js:639  fn      mailForm
-static/app.js:644  fn      mailAuthUI
-static/app.js:664  fn      poll
-static/app.js:694  fn      presetOf
-static/app.js:712  fn      mailMsg
+static/app.js:127  fn      openTimeline
+static/app.js:133  fn      applyChanges
+static/app.js:141  fn      refresh
+static/app.js:148  fn      openWs
+static/app.js:164  fn      closeWs
+static/app.js:165  fn      sendFocus
+static/app.js:169  fn      peers
+static/app.js:177  fn      busyBy
+static/app.js:179  fn      stateOf
+static/app.js:187  fn      visible
+static/app.js:189  fn      hasRes
+static/app.js:190  fn      hit
+static/app.js:200  fn      kpis
+static/app.js:206  fn      sum
+static/app.js:209  fn      k
+static/app.js:222  fn      wkStart
+static/app.js:223  fn      wkNo
+static/app.js:224  fn      Qr
+static/app.js:225  fn      header
+static/app.js:246  fn      body
+static/app.js:292  fn      costOn
+static/app.js:303  fn      colDef
+static/app.js:307  fn      xcols
+static/app.js:308  fn      succOf
+static/app.js:310  fn      leftW
+static/app.js:311  fn      left
+static/app.js:320  fn      cell
+static/app.js:329  fn      gantt
+static/app.js:335  fn      x
+static/app.js:342  fn      render
+static/app.js:355  fn      toToday
+static/app.js:359  fn      openTask
+static/app.js:382  fn      predList
+static/app.js:386  fn      formFields
+static/app.js:397  fn      saveTask
+static/app.js:410  fn      closeTask
+static/app.js:411  fn      taskAction
+static/app.js:420  fn      gridClick
+static/app.js:427  fn      gridChange
+static/app.js:436  fn      shareTable
+static/app.js:439  fn      share
+static/app.js:443  fn      setTab
+static/app.js:448  fn      openSettings
+static/app.js:461  fn      saveSettings
+static/app.js:472  fn      colsTable
+static/app.js:480  fn      colsSave
+static/app.js:484  fn      projTable
+static/app.js:489  fn      openAudit
+static/app.js:495  fn      openUsers
+static/app.js:571  fn      download
+static/app.js:574  fn      fileName
+static/app.js:575  fn      backup
+static/app.js:578  fn      exportCsv
+static/app.js:588  fn      importFile
+static/app.js:602  fn      viewForm
+static/app.js:610  fn      viewSave
+static/app.js:645  fn      mailForm
+static/app.js:650  fn      mailAuthUI
+static/app.js:670  fn      poll
+static/app.js:700  fn      presetOf
+static/app.js:718  fn      mailMsg
 ```
 
-### `static/index.html` — 350 lines
+### `static/index.html` — 354 lines
 
 Milestone
 
@@ -436,12 +436,12 @@ static/index.html:190  id      dialog#d-share
 static/index.html:192  heading Bagikan timeline
 static/index.html:205  id      dialog#d-set
 static/index.html:207  heading Pengaturan
-static/index.html:295  id      dialog#d-mail
-static/index.html:297  heading Pengaturan email pengingat
-static/index.html:327  id      dialog#d-io
-static/index.html:329  heading Ekspor &amp; Impor Data
-static/index.html:342  id      dialog#d-audit
-static/index.html:343  heading Riwayat perubahan
+static/index.html:299  id      dialog#d-mail
+static/index.html:301  heading Pengaturan email pengingat
+static/index.html:331  id      dialog#d-io
+static/index.html:333  heading Ekspor &amp; Impor Data
+static/index.html:346  id      dialog#d-audit
+static/index.html:347  heading Riwayat perubahan
 ```
 
 ## 3. Tools

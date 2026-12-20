@@ -324,27 +324,27 @@ milestone/panel.py:155  method  H.log_message
 milestone/panel.py:159  def     main
 ```
 
-### `milestone/plan.py` — 308 lines
+### `milestone/plan.py` — 309 lines
 
 Pure task-list logic, no database: validation, structural operations, WBS, roll-ups and scheduling.
 
 ```text
-milestone/plan.py:20   def     _date
-milestone/plan.py:29   def     clean_patch — Validate the editable fields of one task; returns a cleaned dict (unknown keys raise).
-milestone/plan.py:89   def     apply_patch — Apply a cleaned patch to task t; a duration sets the finish from the start in working day…
-milestone/plan.py:105  def     block_end
-milestone/plan.py:112  def     clamp_levels
-milestone/plan.py:117  def     move — Indent / outdent / up / down task i with its subtasks; returns False when not possible.
-milestone/plan.py:149  def     wbs
-milestone/plan.py:163  def     clean_opts — Project options like the General tab of Gantt Excel; unknown values fall back to the defa…
-milestone/plan.py:169  def     derive — Renumber, schedule, roll up parents; sets wbs, parent, duration (working days) on every t…
-milestone/plan.py:203  def     _days
-milestone/plan.py:209  def     blank
-milestone/plan.py:218  def     clean_timeline — Validate the project fields of a timeline settings patch (lead, budget, resources, custom…
-milestone/plan.py:264  def     day_hours
-milestone/plan.py:270  def     est_cost — Estimated cost = fixed cost + hourly rate of each PIC that is a resource x work hours
-milestone/plan.py:284  def     summary — Counts, %, costs and priorities of a timeline for lists, the dashboard and the LabtechDas…
-milestone/plan.py:301  def     task_state
+milestone/plan.py:21   def     _date
+milestone/plan.py:30   def     clean_patch — Validate the editable fields of one task; returns a cleaned dict (unknown keys raise).
+milestone/plan.py:90   def     apply_patch — Apply a cleaned patch to task t; a duration sets the finish from the start in working day…
+milestone/plan.py:106  def     block_end
+milestone/plan.py:113  def     clamp_levels
+milestone/plan.py:118  def     move — Indent / outdent / up / down task i with its subtasks; returns False when not possible.
+milestone/plan.py:150  def     wbs
+milestone/plan.py:164  def     clean_opts — Project options like the General tab of Gantt Excel; unknown values fall back to the defa…
+milestone/plan.py:170  def     derive — Renumber, schedule, roll up parents; sets wbs, parent, duration (working days) on every t…
+milestone/plan.py:204  def     _days
+milestone/plan.py:210  def     blank
+milestone/plan.py:219  def     clean_timeline — Validate the project fields of a timeline settings patch (lead, budget, resources, custom…
+milestone/plan.py:265  def     day_hours
+milestone/plan.py:271  def     est_cost — Estimated cost = fixed cost + hourly rate of each PIC that is a resource x work hours
+milestone/plan.py:285  def     summary — Counts, %, costs and priorities of a timeline for lists, the dashboard and the LabtechDas…
+milestone/plan.py:302  def     task_state
 ```
 
 ### `milestone/planner.py` — 205 lines
@@ -416,7 +416,7 @@ milestone/schedule.py:205  def     slack — Total slack (working days) and crit
 
 ## 2. Web front-end
 
-### `static/app.js` — 1142 lines
+### `static/app.js` — 1252 lines
 
 Milestone browser app: timelines shared by many accounts, edited together.
 
@@ -482,76 +482,84 @@ static/app.js:406   fn      leftW
 static/app.js:407   fn      sortMark
 static/app.js:408   fn      left
 static/app.js:418   fn      cell
-static/app.js:430   fn      rowMenu
-static/app.js:441   fn      rowMenuClick
-static/app.js:446   fn      T
-static/app.js:461   fn      gantt
-static/app.js:467   fn      x
-static/app.js:474   fn      render
-static/app.js:493   fn      tr
-static/app.js:498   fn      isBucket
-static/app.js:499   fn      leaves
-static/app.js:500   fn      checklist
-static/app.js:501   fn      bucketOf
-static/app.js:502   fn      initials
-static/app.js:503   fn      people
-static/app.js:510   fn      card
-static/app.js:523   fn      board
-static/app.js:539   fn      calendar
-static/app.js:542   fn      iso
-static/app.js:560   fn      stacked
-static/app.js:568   fn      charts
-static/app.js:570   fn      by
-static/app.js:580   fn      toToday
-static/app.js:584   fn      openTask
-static/app.js:607   fn      predList
-static/app.js:611   fn      formFields
-static/app.js:622   fn      saveTask
-static/app.js:635   fn      closeTask
-static/app.js:636   fn      taskAction
-static/app.js:645   fn      gridClick
-static/app.js:654   fn      gridChange
-static/app.js:663   fn      shareTable
-static/app.js:666   fn      share
-static/app.js:670   fn      setTab
-static/app.js:675   fn      openSettings
-static/app.js:688   fn      saveSettings
-static/app.js:699   fn      colsTable
-static/app.js:707   fn      colsSave
-static/app.js:711   fn      projTable
-static/app.js:716   fn      openAudit
-static/app.js:722   fn      openUsers
-static/app.js:846   fn      isoOf
-static/app.js:847   fn      zoneOf
-static/app.js:921   fn      download
-static/app.js:924   fn      fileName
-static/app.js:925   fn      backup
-static/app.js:928   fn      exportCsv
-static/app.js:938   fn      importFile
-static/app.js:950   fn      plState
-static/app.js:956   fn      plRun
-static/app.js:967   fn      poll
-static/app.js:990   fn      viewForm
-static/app.js:998   fn      viewSave
-static/app.js:1015  fn      menuSet
-static/app.js:1042  fn      mailForm
-static/app.js:1047  fn      mailAuthUI
-static/app.js:1067  fn      poll
-static/app.js:1097  fn      presetOf
-static/app.js:1115  fn      mailMsg
+static/app.js:431   fn      rowMenu
+static/app.js:442   fn      rowMenuClick
+static/app.js:447   fn      T
+static/app.js:462   fn      gantt
+static/app.js:468   fn      x
+static/app.js:479   fn      cellKind
+static/app.js:485   fn      cellRaw
+static/app.js:491   fn      cellFields
+static/app.js:507   fn      cellEdit
+static/app.js:516   fn      finish
+static/app.js:541   fn      render
+static/app.js:561   fn      tr
+static/app.js:566   fn      isBucket
+static/app.js:567   fn      leaves
+static/app.js:568   fn      checklist
+static/app.js:569   fn      bucketOf
+static/app.js:570   fn      initials
+static/app.js:571   fn      people
+static/app.js:578   fn      card
+static/app.js:591   fn      board
+static/app.js:607   fn      calendar
+static/app.js:610   fn      iso
+static/app.js:628   fn      stacked
+static/app.js:636   fn      charts
+static/app.js:638   fn      by
+static/app.js:648   fn      toToday
+static/app.js:652   fn      openTask
+static/app.js:681   fn      predList
+static/app.js:688   fn      smSync
+static/app.js:693   fn      tiTab
+static/app.js:697   fn      formFields
+static/app.js:714   fn      saveTask
+static/app.js:727   fn      closeTask
+static/app.js:728   fn      taskAction
+static/app.js:737   fn      gridClick
+static/app.js:755   fn      gridChange
+static/app.js:764   fn      shareTable
+static/app.js:767   fn      share
+static/app.js:771   fn      setTab
+static/app.js:776   fn      openSettings
+static/app.js:789   fn      saveSettings
+static/app.js:800   fn      colsTable
+static/app.js:808   fn      colsSave
+static/app.js:812   fn      projTable
+static/app.js:817   fn      openAudit
+static/app.js:823   fn      openUsers
+static/app.js:947   fn      isoOf
+static/app.js:948   fn      zoneOf
+static/app.js:970   fn      nameEdit
+static/app.js:1031  fn      download
+static/app.js:1034  fn      fileName
+static/app.js:1035  fn      backup
+static/app.js:1038  fn      exportCsv
+static/app.js:1048  fn      importFile
+static/app.js:1060  fn      plState
+static/app.js:1066  fn      plRun
+static/app.js:1077  fn      poll
+static/app.js:1100  fn      viewForm
+static/app.js:1108  fn      viewSave
+static/app.js:1125  fn      menuSet
+static/app.js:1152  fn      mailForm
+static/app.js:1157  fn      mailAuthUI
+static/app.js:1177  fn      poll
+static/app.js:1207  fn      presetOf
+static/app.js:1225  fn      mailMsg
 ```
 
-### `static/i18n.js` — 118 lines
+### `static/i18n.js` — 128 lines
 
 English for Milestone's own UI text (Indonesian is the source). Data never gets translated: task, bucket, people,
 
 ```text
-static/i18n.js:97   fn      LANG
-static/i18n.js:98   fn      trUI
-static/i18n.js:101  fn      translateDom
+static/i18n.js:107  fn      LANG
+static/i18n.js:108  fn      trUI
+static/i18n.js:111  fn      translateDom
 ```
 
-### `static/index.html` — 402 lines
+### `static/index.html` — 440 lines
 
 Milestone
 
@@ -570,17 +578,17 @@ static/index.html:140  id      section#v-users
 static/index.html:141  heading Akun
 static/index.html:142  id      form#u-form
 static/index.html:156  id      dialog#d-task
-static/index.html:158  heading Tugas
-static/index.html:206  id      dialog#d-share
-static/index.html:208  heading Bagikan timeline
-static/index.html:221  id      dialog#d-set
-static/index.html:223  heading Pengaturan
-static/index.html:321  id      dialog#d-mail
-static/index.html:323  heading Pengaturan email pengingat
-static/index.html:353  id      dialog#d-io
-static/index.html:355  heading Ekspor &amp; Impor Data
-static/index.html:391  id      dialog#d-audit
-static/index.html:392  heading Riwayat perubahan
+static/index.html:158  heading Informasi Tugas
+static/index.html:244  id      dialog#d-share
+static/index.html:246  heading Bagikan timeline
+static/index.html:259  id      dialog#d-set
+static/index.html:261  heading Pengaturan
+static/index.html:359  id      dialog#d-mail
+static/index.html:361  heading Pengaturan email pengingat
+static/index.html:391  id      dialog#d-io
+static/index.html:393  heading Ekspor &amp; Impor Data
+static/index.html:429  id      dialog#d-audit
+static/index.html:430  heading Riwayat perubahan
 ```
 
 ## 3. Tools
@@ -693,7 +701,7 @@ tests/test_oauth.py:30  method  FakeSMTP.send_message
 tests/test_oauth.py:34  def     test_oauth
 ```
 
-### `tests/test_parity.py` — 137 lines
+### `tests/test_parity.py` — 148 lines
 
 Gantt Excel / Gantt Studio parity: project fields, resource cost, work and custom columns, JSON backup and restore.
 
@@ -707,6 +715,7 @@ tests/test_parity.py:92   def     test_msproject_routes
 tests/test_parity.py:103  def     test_deadline_and_status_date
 tests/test_parity.py:119  def     test_planner_routes
 tests/test_parity.py:130  def     test_add_task_with_level — Board: Add a new bucket (level 0, marked) and Add task inside it (level 1).
+tests/test_parity.py:140  def     test_task_info_extras — Task Information extras are kept in custom under "_" keys next to custom columns.
 ```
 
 ### `tests/test_planner_excel.py` — 37 lines

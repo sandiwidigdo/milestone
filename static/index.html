@@ -153,52 +153,90 @@
   </section>
 </main>
 
-<dialog id="d-task" class="dlg" aria-labelledby="t-title">
-  <form method="dialog" class="form2">
-    <h3 id="t-title" class="full">Tugas</h3>
-    <p id="t-busy" class="warn full" hidden></p>
-    <label class="full">Nama tugas / milestone <input id="t-name" required></label>
-    <label>Tipe <select id="t-type"><option value="T">Task</option><option value="M">Milestone (◆)</option></select></label>
-    <label>PIC / resource <input id="t-resource"></label>
-    <label>Prioritas <select id="t-priority"></select></label>
-    <label>Status <select id="t-status"></select></label>
-    <label>% selesai (0 - 100) <input id="t-pct" type="number" min="0" max="100" step="1"></label>
-    <label>Durasi (hari kerja) <input id="t-dur" type="number" min="1" step="1"></label>
-    <label>Work (jam) <input id="t-work" type="number" min="0" step="0.5" placeholder="kosong = durasi x jam kerja"></label>
-    <p class="small muted" id="t-ecost"></p>
-    <h4 class="full plan-h">Jadwal PLAN</h4>
-    <label>PLAN start <input id="t-start" type="date"></label>
-    <label>PLAN end <input id="t-finish" type="date"></label>
-    <h4 class="full act-h">Jadwal ACTUAL (opsional)</h4>
-    <label>ACTUAL start <input id="t-astart" type="date"></label>
-    <label>ACTUAL end <input id="t-afinish" type="date"></label>
-    <label>Baseline start <input id="t-bstart" type="date"></label>
-    <label>Baseline end <input id="t-bfinish" type="date"></label>
-    <h4 class="full">Dependency</h4>
-    <div class="full dep">
-      <select id="t-dep-task" aria-label="Pilih predecessor"></select>
-      <select id="t-dep-type" aria-label="Jenis"><option>FS</option><option>SS</option><option>FF</option><option>SF</option></select>
-      <input id="t-dep-lag" type="number" step="1" value="0" aria-label="Jeda (hari kerja)">
-      <button type="button" class="ghost" id="t-dep-add">+ Tambah</button>
+<dialog id="d-task" class="dlg ti" aria-labelledby="t-title">
+  <form method="dialog">
+    <div class="ti-head"><h3 id="t-title">Informasi Tugas</h3><span class="sp"></span><button type="button" class="link ti-x" id="t-x" aria-label="Tutup">✕</button></div>
+    <p class="ti-sub muted small" id="t-wbsname"></p>
+    <div class="tabs ti-tabs" role="tablist">
+      <button type="button" class="tab on" data-ti="gen" role="tab">Umum</button><button type="button" class="tab" data-ti="pred" role="tab">Predecessor</button><button type="button" class="tab" data-ti="res" role="tab">Resource</button><button type="button" class="tab" data-ti="adv" role="tab">Lanjutan</button><button type="button" class="tab" data-ti="notes" role="tab">Catatan</button><button type="button" class="tab" data-ti="cf" role="tab">Kolom Kustom</button>
     </div>
-    <ul id="t-preds" class="full preds"></ul>
-    <p class="full small muted" id="t-succ"></p>
-    <label>Constraint <select id="t-cons"><option value="">As Soon As Possible</option><option value="SNET">Start No Earlier Than</option><option value="MSO">Must Start On (harus mulai)</option><option value="FNET">Finish No Earlier Than</option><option value="MFO">Must Finish On (harus selesai)</option><option value="SNLT">Start No Later Than</option><option value="FNLT">Finish No Later Than</option></select></label>
-    <label>Tanggal constraint <input id="t-cdate" type="date"></label>
-    <label>Deadline <input id="t-deadline" type="date"></label>
-    <h4 class="full">Biaya dan catatan</h4>
-    <label>Biaya baseline <input id="t-bcost" type="number" min="0" step="1000"></label>
-    <label>Estimasi biaya <input id="t-fcost" type="number" min="0" step="1000"></label>
-    <label>Aktual biaya <input id="t-acost" type="number" min="0" step="1000"></label>
-    <label class="full">Catatan <textarea id="t-notes" rows="3"></textarea></label>
-    <div class="full form2" id="t-custom"></div>
-    <p id="t-msg" class="err full" aria-live="polite"></p>
-    <div class="full bar">
+    <p id="t-busy" class="warn" hidden></p>
+    <div class="ti-top">
+      <label class="ti-name">Nama <input id="t-name" required></label>
+      <label class="ti-dur">Durasi <input id="t-dur" type="number" min="1" step="1"> <span class="small muted">HK</span></label>
+      <label class="inline"><input type="checkbox" id="t-est"> Perkiraan</label>
+    </div>
+    <section class="ti-pane" data-tp="gen">
+      <div class="ti-grid">
+        <label>% selesai <input id="t-pct" type="number" min="0" max="100" step="1"></label>
+        <label>Prioritas <select id="t-priority"></select></label>
+        <fieldset class="ti-sm"><legend>Mode penjadwalan</legend>
+          <label class="inline"><input type="radio" name="t-sm" id="t-sm-man" value="man"> Dijadwalkan manual</label>
+          <label class="inline"><input type="radio" name="t-sm" id="t-sm-auto" value="auto"> Dijadwalkan otomatis</label>
+        </fieldset>
+        <div><label>Status <select id="t-status"></select></label><label class="inline"><input type="checkbox" id="t-inactive"> Tidak aktif</label></div>
+      </div>
+      <fieldset class="ti-box"><legend>Tanggal</legend>
+        <div class="ti-grid"><label>Start <input id="t-start" type="date"></label><label>Finish <input id="t-finish" type="date"></label>
+        <label>Actual Start <input id="t-astart" type="date"></label><label>Actual Finish <input id="t-afinish" type="date"></label>
+        <label>Baseline start <input id="t-bstart" type="date"></label><label>Baseline end <input id="t-bfinish" type="date"></label></div>
+      </fieldset>
+      <div class="ti-checks">
+        <label class="inline"><input type="checkbox" id="t-ontl"> Tampilkan di Timeline</label>
+        <label class="inline"><input type="checkbox" id="t-hidebar"> Sembunyikan bar</label>
+        <label class="inline"><input type="checkbox" id="t-rollup"> Rollup</label>
+      </div>
+    </section>
+    <section class="ti-pane" data-tp="pred" hidden>
+      <table class="ti-table"><thead><tr><th>ID</th><th>Nama tugas</th><th>Jenis</th><th>Jeda</th><th></th></tr></thead><tbody id="t-preds"></tbody></table>
+      <div class="dep">
+        <select id="t-dep-task" aria-label="Pilih predecessor"></select>
+        <select id="t-dep-type" aria-label="Jenis"><option value="FS">Finish-to-Start (FS)</option><option value="SS">Start-to-Start (SS)</option><option value="FF">Finish-to-Finish (FF)</option><option value="SF">Start-to-Finish (SF)</option></select>
+        <input id="t-dep-lag" type="number" step="1" value="0" aria-label="Jeda (hari kerja)">
+        <button type="button" class="ghost" id="t-dep-add">+ Tambah</button>
+      </div>
+      <p class="small muted" id="t-succ"></p>
+    </section>
+    <section class="ti-pane" data-tp="res" hidden>
+      <table class="ti-table"><thead><tr><th>Nama resource</th><th>Pemilik penugasan</th><th>Unit</th><th>Biaya</th></tr></thead>
+        <tbody><tr><td><input id="t-resource" aria-label="Nama resource"></td><td><input id="t-aowner" aria-label="Pemilik penugasan"></td><td><input id="t-units" type="number" min="0" max="1000" step="5" placeholder="100" aria-label="Unit (%)"></td><td id="t-ecost" class="num"></td></tr></tbody></table>
+      <div class="ti-grid">
+        <label>Work (jam) <input id="t-work" type="number" min="0" step="0.5" placeholder="kosong = durasi x jam kerja"></label>
+        <label>Biaya baseline <input id="t-bcost" type="number" min="0" step="1000"></label>
+        <label>Estimasi biaya <input id="t-fcost" type="number" min="0" step="1000"></label>
+        <label>Aktual biaya <input id="t-acost" type="number" min="0" step="1000"></label>
+      </div>
+    </section>
+    <section class="ti-pane" data-tp="adv" hidden>
+      <fieldset class="ti-box"><legend>Batasan tugas</legend>
+        <label>Deadline <input id="t-deadline" type="date"></label>
+        <div class="ti-grid"><label>Constraint <select id="t-cons"><option value="">As Soon As Possible</option><option value="SNET">Start No Earlier Than</option><option value="MSO">Must Start On (harus mulai)</option><option value="FNET">Finish No Earlier Than</option><option value="MFO">Must Finish On (harus selesai)</option><option value="SNLT">Start No Later Than</option><option value="FNLT">Finish No Later Than</option></select></label><label>Tanggal constraint <input id="t-cdate" type="date"></label></div>
+      </fieldset>
+      <div class="ti-grid">
+        <label>Jenis tugas <select id="t-ttype"><option value="FU">Fixed Units</option><option value="FD">Fixed Duration</option><option value="FW">Fixed Work</option></select></label>
+        <label class="inline"><input type="checkbox" id="t-effort"> Effort driven</label>
+        <label>Kalender <select id="t-cal"><option value="">Tidak ada (kalender proyek)</option><option value="24">24 Hours</option><option value="night">Night Shift</option></select></label>
+        <span></span>
+        <label>Kode WBS <input id="t-wbs" readonly></label><span></span>
+        <label>Metode earned value <select id="t-evm"><option value="pct">% Complete</option><option value="phys">Physical % Complete</option></select></label><span></span>
+      </div>
+      <label class="inline"><input type="checkbox" id="t-ms"> Tandai tugas sebagai milestone</label>
+      <select id="t-type" hidden aria-hidden="true"><option value="T">Task</option><option value="M">Milestone (◆)</option></select>
+      <p class="small muted" id="t-advnote"></p>
+    </section>
+    <section class="ti-pane" data-tp="notes" hidden>
+      <label>Catatan <textarea id="t-notes" rows="12"></textarea></label>
+    </section>
+    <section class="ti-pane" data-tp="cf" hidden>
+      <div id="t-custom"></div>
+    </section>
+    <p id="t-msg" class="err" aria-live="polite"></p>
+    <div class="bar">
       <button type="button" class="ghost" id="t-dup">Duplikasi</button>
       <button type="button" class="ghost danger" id="t-del">Hapus</button>
       <span class="sp"></span>
+      <button type="button" id="t-save">OK</button>
       <button type="button" class="ghost" id="t-cancel">Batal</button>
-      <button type="button" id="t-save">Simpan</button>
     </div>
   </form>
 </dialog>

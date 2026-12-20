@@ -135,3 +135,14 @@ def test_add_task_with_level(app):  # noqa: F811
     ana.post(f"/api/timelines/{tid}/tasks", json={"after": b, "level": 1, "fields": {"name": "Isi", "start": "2026-03-02", "finish": "2026-03-02"}}, headers=H)
     d = ana.get(f"/api/timelines/{tid}").json()
     assert [(t["name"], t["level"], t["custom"]) for t in d["tasks"]] == [("Bucket", 0, {"_bucket": "1"}), ("Isi", 1, {})]
+
+
+def test_task_info_extras(app):  # noqa: F811
+    """Task Information extras are kept in custom under "_" keys next to custom columns."""
+    ana = client(app, "ana")
+    tid = ana.post("/api/timelines", json={"name": "TI"}, headers=H).json()["id"]
+    cu = {f"K{i}": "x" for i in range(20)} | {"_est": "1", "_ttype": "FD", "_units": "25", "_evm": "phys", "_hidebar": "1"}
+    r = ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "A", "start": "2026-03-02", "finish": "2026-03-04", "custom": cu, "cons": "MSO", "cdate": "2026-03-02"}}, headers=H)
+    assert r.status_code == 200, r.text
+    t = ana.get(f"/api/timelines/{tid}").json()["tasks"][0]
+    assert t["custom"] == cu and t["cons"] == "MSO"

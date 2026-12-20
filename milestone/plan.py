@@ -14,7 +14,8 @@ DATES = ("start", "finish", "bstart", "bfinish", "astart", "afinish", "cdate", "
 MONEY = ("bcost", "fcost", "acost")
 TEXT = ("name", "status", "priority", "resource", "notes", "cons", "ext_id")  # ext_id: link to Microsoft Planner
 EDITABLE = TEXT + DATES + MONEY + ("pct", "milestone", "preds", "duration", "work", "custom")
-MAX_CUSTOM = 20
+MAX_COLS = 20  # custom columns per timeline
+MAX_CUSTOM = 40  # values per task: custom columns plus Task Information extras ("_" keys)
 
 
 def _date(v, field):
@@ -242,8 +243,8 @@ def clean_timeline(b):
             c = str(c or "").strip()[:60]
             if c and c not in cols:
                 cols.append(c)
-        if len(cols) > MAX_CUSTOM:
-            raise ValueError(f"Paling banyak {MAX_CUSTOM} kolom kustom")
+        if len(cols) > MAX_COLS:
+            raise ValueError(f"Paling banyak {MAX_COLS} kolom kustom")
         out["custom_cols"] = cols
     if "workhours" in b:
         w = b["workhours"] or {}

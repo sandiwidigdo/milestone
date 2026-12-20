@@ -85,6 +85,16 @@ const EN = {
   "Belum punya akun? Minta admin membuatkan lewat panel Milestone.": "No account yet? Ask the admin to create one in the Milestone panel.",
   // email
   "Pengaturan email": "Email settings", "Pengaturan email pengingat": "Reminder email settings", "Kirim email tes": "Send test email", "Kirim pengingat sekarang": "Send reminders now",
+  // Task Information (MS Project names)
+  "Informasi Tugas": "Task Information", "Lanjutan": "Advanced", "Kolom Kustom": "Custom Fields", "Durasi": "Duration", "Perkiraan": "Estimated",
+  "% selesai": "Percent complete", "Mode penjadwalan": "Schedule Mode", "Dijadwalkan manual": "Manually Scheduled", "Dijadwalkan otomatis": "Auto Scheduled",
+  "Tidak aktif": "Inactive", "Tanggal": "Dates", "Finish": "Finish", "Tampilkan di Timeline": "Display on Timeline", "Sembunyikan bar": "Hide Bar", "Rollup": "Rollup",
+  "Nama resource": "Resource Name", "Pemilik penugasan": "Assignment Owner", "Unit": "Units", "Batasan tugas": "Constrain task", "Jenis tugas": "Task type",
+  "Kalender": "Calendar", "Kode WBS": "WBS code", "Metode earned value": "Earned value method", "Tandai tugas sebagai milestone": "Mark task as milestone",
+  "Effort driven": "Effort driven", "Tidak ada (kalender proyek)": "None (project calendar)", "Nama kolom kustom": "Custom Field Name", "Nilai": "Value",
+  "Sebagian kolom di atas tidak bisa diubah karena tugas dijadwalkan manual.": "Some of the fields above are not editable because the task is Manually Scheduled.",
+  "Belum ada kolom kustom. Tambahkan di Pengaturan > Kolom.": "No custom fields yet. Add them in Settings > Columns.", "Predecessor tidak dikenal": "Unknown predecessor",
+  "Tambah tugas": "Add task", "Tambah milestone": "Add milestone", "OK": "OK", "Jeda": "Lag", "ID": "ID", "Resource": "Resources",
   // messages
   "Tersimpan": "Saved", "Dihapus": "Deleted", "Diarsipkan": "Archived", "Tugas diperbarui": "Task updated", "Pengaturan disimpan": "Settings saved",
   "Baseline tugas disimpan": "Task baseline saved", "Backup JSON diunduh": "JSON backup downloaded", "File CSV diunduh": "CSV file downloaded",

@@ -112,7 +112,7 @@ async function route() {
   try { S.me = await api("/api/me"); } catch { return show("login"); }
   const h = location.hash;
   closeWs();
-  if (h.startsWith("#/t/")) return openTimeline(+h.slice(4));
+  if (h.startsWith("#/t/")) { const [id, , task] = h.slice(4).split("/"); if (task) S.openAfter = +task; return openTimeline(+id); }
   if (h === "#/users" && S.me.is_admin) return openUsers();
   if (h === "#/dashboard") return openList(true);
   if (h === "#/myday" || h === "#/mytasks") return openMy(h === "#/myday");
@@ -316,12 +316,22 @@ function selectTask(id) {
   S.sel = id; document.querySelectorAll("#gantt tr.sel").forEach((r) => r.classList.remove("sel"));
   document.querySelectorAll(`#gantt tr.row-${id}`).forEach((r) => r.classList.add("sel"));
 }
+// Planner "Due date" filter buckets (Late, Today, Tomorrow, This week, Next week, Upcoming, No date)
+function dueOf(t) {
+  if (!t.finish) return "none";
+  const today = S.tl.today, d = (ms(t.finish) - ms(today)) / DAY, wd = (new Date(today + "T00:00:00").getDay() + 6) % 7;
+  if (stateOf(t) !== "done" && d < 0) return "late";
+  if (d === 0) return "today"; if (d === 1) return "tomorrow";
+  if (d > 0 && d <= 6 - wd) return "week"; if (d > 6 - wd && d <= 13 - wd) return "next";
+  return d > 0 ? "later" : "past";
+}
 function visible() {
   const f = $("#state").value, q = $("#q").value.trim().toLowerCase(), pr = $("#prio").value, rs = $("#res").value.toLowerCase(), ts = S.tasks;
   const hasRes = (t) => (t.resource || "").split(/[,;]/).some((x) => x.trim().toLowerCase() === rs);
-  const hit = (t) => !t.parent && (!f || (f === "crit" ? critOf(t) : f === "warn" ? warnOf(t).length : stateOf(t) === f)) && (!pr || t.priority === pr) && (!rs || hasRes(t))
+  const lb = $("#flabel").value, bk = +$("#fbucket").value || 0, du = $("#fdue").value;
+  const hit = (t) => !t.parent && (!lb || labels(t).includes(lb)) && (!bk || bucketOf(t)?.id === bk) && (!du || dueOf(t) === du) && (!f || (f === "crit" ? critOf(t) : f === "warn" ? warnOf(t).length : stateOf(t) === f)) && (!pr || t.priority === pr) && (!rs || hasRes(t))
     && (!q || `${t.wbs} ${t.name} ${t.resource} ${t.notes} ${Object.values(t.custom || {}).join(" ")}`.toLowerCase().includes(q));
-  const any = f || q || pr || rs;
+  const any = f || q || pr || rs || lb || bk || du;
   const keep = ts.map(() => false);
   ts.forEach((t, i) => { if (!any || hit(t)) { keep[i] = true; for (let j = i - 1, lv = t.level; j >= 0 && lv > 0; j--) if (ts[j].level < lv) { keep[j] = true; lv = ts[j].level; } } });
   const out = []; let hide = -1;
@@ -445,6 +455,7 @@ const COLDEF = {
   work: ["Work (jam)", 70, (t) => t.work ?? ""], preds: ["Predecessor", 96, (t) => (t.preds || []).map((p) => `${S.tasks.find((x) => x.id === p.id)?.wbs || "?"}${p.type}${p.lag ? (p.lag > 0 ? "+" : "") + p.lag : ""}`).join(" ")],
   succ: ["Penerus", 80, (t) => succOf(t.id).map((x) => x.wbs).join(", ")],
   bcost: ["Biaya baseline", 96, (t) => t.bcost == null ? "" : money(t.bcost, ""), null, 1], ecost: ["Est. biaya", 96, (t) => t.milestone || t.parent ? "" : money(estCost(t), ""), null, 1],
+  labels: ["Label", 110, (t) => labels(t).join(", ")], bucket: ["Bucket", 110, (t) => t.parent ? "" : bucketOf(t)?.name || ""],
   acost: ["Aktual biaya", 96, (t) => t.acost == null ? "" : money(t.acost, ""), null, 1], notes: ["Catatan", 140, (t) => t.notes || ""],
 };
 function colDef(c) {
@@ -602,6 +613,10 @@ function render() {
   $("#tl-lead").textContent = S.tl.lead ? `Lead: ${S.tl.lead}` : "";
   const names = new Set((S.tl.resources || []).map((r) => r.name)); S.tasks.forEach((t) => (t.resource || "").split(/[,;]/).forEach((x) => { if (x.trim()) names.add(x.trim()); }));
   const rsel = $("#res"), rv = rsel.value; rsel.innerHTML = `<option value="">Semua PIC / resource</option>` + [...names].sort().map((n) => `<option>${esc(n)}</option>`).join(""); rsel.value = names.has(rv) ? rv : "";
+  const ls = new Set(S.tasks.flatMap(labels)), lsel = $("#flabel"), lv = lsel.value;
+  lsel.innerHTML = `<option value="">${tr("Semua label")}</option>` + [...ls].sort().map((n) => `<option>${esc(n)}</option>`).join(""); lsel.value = ls.has(lv) ? lv : ""; lsel.hidden = !ls.size;
+  const bs = S.tasks.filter(isBucket), bsel = $("#fbucket"), bv = bsel.value;
+  bsel.innerHTML = `<option value="">${tr("Semua bucket")}</option>` + bs.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join(""); bsel.value = bs.some((b) => String(b.id) === bv) ? bv : "";
   if (S.critRev !== S.tl.rev) { S.critRev = S.tl.rev; loadCrit(); }
   kpis();
   const mode = MODES[V.mode] ? V.mode : "gantt";
@@ -1097,7 +1112,8 @@ $("#a-close").addEventListener("click", () => $("#d-audit").close());
 // ---- dashboard tabs, export / import, print, display options --------------------------------------------------------
 $("#tab-list").addEventListener("click", () => { location.hash = "#/"; });
 $("#tab-dash").addEventListener("click", () => { location.hash = "#/dashboard"; });
-for (const id of ["prio", "res"]) $("#" + id).addEventListener("change", render);
+for (const id of ["prio", "res", "flabel", "fbucket", "fdue"]) $("#" + id).addEventListener("change", render);
+$("#t-link").addEventListener("click", async () => { const u = `${location.origin}${location.pathname}#/t/${S.tl.id}/task/${S.edit.id}`; try { await navigator.clipboard.writeText(u); toast("Tautan disalin"); } catch { prompt(tr("Salin tautan"), u); } });
 $("#group").value = V.group || "";
 $("#group").addEventListener("change", () => { V.group = $("#group").value; localStorage.setItem("ms-view", JSON.stringify(V)); render(); });
 function download(name, text, type) {

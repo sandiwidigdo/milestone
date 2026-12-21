@@ -178,10 +178,13 @@ Closed after U415 (same shared code):
 | "Created by … on …" | columns `tasks.created_by`, `created_at`; Planner import keeps `_cby` / `_cdate` |
 | MS Project Night Shift calendar | `schedule.NIGHT_DAYS` (Tue–Sat at day granularity), `merge_cal(night=True)` |
 | Leveling with assignment units and Max. Units | `plan.res_units`, resource field `max`, `plan.overallocated` |
+| Plan templates (publish, create from template with a new start date) | `timelines.template`, `GET /api/templates`, `POST /api/templates/{id}/use`, dialog `#d-new` |
+| Plan backgrounds | `timelines.theme` (colour themes), `#g-theme`, `#v-tl[data-theme]` |
+| Settings > Notifications (assigned to me, @mention, daily digest) | `users.prefs`, `/api/me/prefs`, `main.assign_mail`, `mailer.collect` |
+| Help / About | dialog `#d-help` (account menu) |
 
 Still open (not built):
-- Planner: Goals, Portfolios, plan templates, plan backgrounds, notification settings, file upload (links are used
-  instead), Help / About pane.
+- Planner: Goals, Portfolios, file upload (links are used instead).
 
 ## Planner plans compared with their Milestone import (U411)
 

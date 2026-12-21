@@ -3,6 +3,13 @@
 // Terms follow Microsoft Project and Microsoft Planner (docs/TERMS.md).
 "use strict";
 const EN = {
+  "Notifikasi": "Notifications", "Bantuan & tentang": "Help & about", "Bantuan & tentang Milestone": "Help & about Milestone", "Latar timeline": "Timeline background", "Bawaan": "Default", "Biru": "Blue", "Toska": "Teal", "Hijau": "Green", "Kuning": "Amber", "Merah muda": "Rose", "Ungu": "Purple", "Abu-abu": "Grey",
+  "Publikasikan sebagai template (semua pengguna bisa membuat timeline dari sini)": "Publish as a template (every user can create a timeline from it)", "Nama timeline": "Timeline name", "Mulai dari": "Start from", "Timeline kosong": "Blank timeline", "Tanggal mulai": "Start date", "Buat": "Create",
+  "Email dikirim ke alamat di Email saya, bila admin sudah mengatur server email.": "Emails go to the address in My email, once the admin has set up the mail server.", "Seseorang menugaskan tugas kepada saya": "Someone assigns a task to me", "Seseorang menyebut saya (@) di obrolan tugas": "Someone mentions me (@) in a task chat",
+  "Ringkasan harian tugas saya yang terlambat atau segera jatuh tempo": "Daily summary of my late and soon-due tasks", "Pengaturan notifikasi disimpan": "Notification settings saved", "Masuk sebagai": "Signed in as", "Pintasan keyboard": "Keyboard shortcuts", "Dokumentasi": "Documentation",
+  "Milestone adalah aplikasi timeline proyek bersama yang memadukan Gantt (gaya Microsoft Project) dengan Board, Kalender dan Tugas saya (gaya Microsoft Planner).": "Milestone is a shared project timeline app that combines a Gantt chart (Microsoft Project style) with Board, Calendar and My tasks (Microsoft Planner style).",
+  "Undo / Redo": "Undo / Redo", "Buka tugas yang dipilih (Board)": "Open the selected task (Board)", "Pindah antar tugas (Board)": "Move between tasks (Board)", "Pindahkan tugas (Board)": "Move the task (Board)", "Kirim pesan; Shift+Enter untuk baris baru": "Send the message; Shift+Enter for a new line",
+  "Enter / Spasi": "Enter / Space", "Panah atas / bawah": "Up / Down arrow", "Ctrl+Panah atas / bawah": "Ctrl+Up / Down arrow", "Enter (obrolan)": "Enter (chat)", "README di GitHub": "README on GitHub", "Lisensi Apache-2.0": "Apache-2.0 licence", "tugas": "tasks",
   "Kategori": "Category", "Ditugaskan ke saya": "Assigned to me", "Tugas pribadi": "Private tasks", "Semua": "All", "Daftar": "List", "Tambah tugas pribadi": "Add a private task",
   "Belum dimulai": "Not started", "Sedang berjalan": "In progress", "Kosong": "Empty", "Tugas pribadi ditambahkan": "Private task added", "Beri reaksi": "React",
   "Email dikirim ke": "Email sent to", "orang yang disebut": "mentioned people", "Dibuat oleh": "Created by", "Pratinjau catatan": "Notes preview", "teks": "text",

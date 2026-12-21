@@ -274,3 +274,8 @@ button.bc-chk{cursor:pointer;padding:0;font:inherit;font-size:11px}button.bc-chk
 .fwrap{position:relative;display:inline-flex;align-items:center;gap:8px}#fbtn.on{color:var(--c-accent);font-weight:600}.fcount{color:var(--c-accent);font-weight:600}
 .fpanel{position:absolute;top:calc(100% + 6px);right:0;z-index:30;width:300px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgb(0 0 0 / .14);padding:12px;display:flex;flex-direction:column;gap:8px}
 .fpanel label{display:flex;flex-direction:column;gap:2px;font-size:13px}.fpanel select{width:100%}
+/* one height and one gap for every control in the timeline header and toolbar (Planner-like) */
+#v-tl .bar{align-items:center;gap:8px}#v-tl .bar>*,#edit-tools{display:inline-flex;align-items:center;gap:8px}
+#v-tl .bar button,#v-tl .bar select,#v-tl .bar input,#v-tl .modes [role=tab]{height:36px;min-height:36px;box-sizing:border-box;margin:0}
+#v-tl .bar button.icon{width:36px;min-width:36px;padding:0}#v-tl .bar #fbtn{width:auto;padding:0 9px;gap:4px}#fn:empty{display:none}#fn{font-size:13px}
+#v-tl .modes [role=tab]{padding:0 14px}

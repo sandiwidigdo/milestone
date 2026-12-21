@@ -32,6 +32,9 @@ JSONCOLS = ("preds", "custom")
 ROLES = ("owner", "editor", "viewer")
 THEMES = ("", "blue", "teal", "green", "amber", "rose", "purple", "slate")  # Planner plan backgrounds (colour themes)
 PREFS = {"digest": True, "mention": True, "assign": True}  # Planner Settings > Notifications
+GOAL_STATUS = ("", "On track", "At risk", "Behind", "Done")  # Planner Goals status
+MAX_FILE = 10 * 1024 * 1024  # task attachments: 10 MB each
+FILES = os.path.join(config.DATA, "files")
 REACTIONS = ("👍", "❤️", "😆", "😮", "😢", "😡")
 limiter = auth.RateLimit()
 
@@ -170,6 +173,29 @@ def assign_mail(c, tid, task_id, before, u):
     if people:
         threading.Thread(target=go, daemon=True).start()
     return len(people)
+
+
+def clean_goal(b, ids):
+    name = str(b.get("name") or "").strip()[:200]
+    if not name:
+        raise ValueError("Nama goal wajib diisi")
+    if (b.get("status") or "") not in GOAL_STATUS:
+        raise ValueError("Status goal tidak dikenal")
+    target = dt.date.fromisoformat(b["target"]).isoformat() if b.get("target") else None
+    tasks = sorted({int(i) for i in b.get("tasks") or [] if int(i) in ids})
+    return name, str(b.get("notes") or "")[:4000], b.get("status") or "", target, tasks
+
+
+def goal_rows(c, tid):
+    """Goals of a timeline with progress = average % complete of the linked tasks that still exist."""
+    pct = {t["id"]: t.get("pct") or 0 for t in load_tasks(c, tid)}
+    out = []
+    for g in c.execute("select * from goals where timeline_id=%s order by id", (tid,)).fetchall():
+        g = row(g)
+        g["tasks"] = [i for i in g["tasks"] if i in pct]
+        g["progress"] = round(sum(pct[i] for i in g["tasks"]) / len(g["tasks"]), 1) if g["tasks"] else None
+        out.append(g)
+    return out
 
 
 def create_app(db_url=None):
@@ -518,6 +544,158 @@ def routes(app):
                                 "state": plan.task_state(t, today()), "myday": t["id"] in mine, "assigned": bool(names & keys), "private": private})
         out.sort(key=lambda x: (x["state"] == "done", x["finish"] or "9999", x["timeline"]))
         return {"tasks": out, "today": today()}
+
+    # Planner Goals: outcomes of a plan, each linked to the tasks that deliver it
+    @app.get("/api/timelines/{tid}/goals")
+    def goals(tid: int, u=Depends(current_user)):
+        with db.pool.connection() as c:
+            need(c, tid, u, "viewer")
+            return goal_rows(c, tid)
+
+    @app.post("/api/timelines/{tid}/goals", dependencies=[Depends(write_guard)])
+    async def add_goal(tid: int, request: Request, u=Depends(current_user)):
+        b = await request.json()
+        with db.pool.connection() as c:
+            need(c, tid, u, "editor")
+            try:
+                v = clean_goal(b, {t["id"] for t in load_tasks(c, tid)})
+            except (ValueError, TypeError) as e:
+                raise bad(e)
+            gid = c.execute("insert into goals(timeline_id, name, notes, status, target, tasks, created_by) values (%s,%s,%s,%s,%s,%s,%s) returning id",
+                            (tid, *v[:4], Jsonb(v[4]), u["id"])).fetchone()["id"]
+            c.execute("insert into audit(timeline_id, user_id, action, detail) values (%s,%s,'goal',%s)", (tid, u["id"], Jsonb({"add": v[0]})))
+            notify(c, tid, {"type": "goals"})
+        return {"ok": True, "id": gid}
+
+    @app.patch("/api/timelines/{tid}/goals/{gid}", dependencies=[Depends(write_guard)])
+    async def edit_goal(tid: int, gid: int, request: Request, u=Depends(current_user)):
+        b = await request.json()
+        with db.pool.connection() as c:
+            need(c, tid, u, "editor")
+            try:
+                v = clean_goal(b, {t["id"] for t in load_tasks(c, tid)})
+            except (ValueError, TypeError) as e:
+                raise bad(e)
+            if not c.execute("update goals set name=%s, notes=%s, status=%s, target=%s, tasks=%s where id=%s and timeline_id=%s",
+                             (*v[:4], Jsonb(v[4]), gid, tid)).rowcount:
+                raise HTTPException(404, "Goal tidak ditemukan")
+            notify(c, tid, {"type": "goals"})
+        return {"ok": True}
+
+    @app.delete("/api/timelines/{tid}/goals/{gid}", dependencies=[Depends(write_guard)])
+    def del_goal(tid: int, gid: int, u=Depends(current_user)):
+        with db.pool.connection() as c:
+            need(c, tid, u, "editor")
+            n = c.execute("delete from goals where id=%s and timeline_id=%s", (gid, tid)).rowcount
+            if n:
+                c.execute("insert into audit(timeline_id, user_id, action, detail) values (%s,%s,'goal',%s)", (tid, u["id"], Jsonb({"delete": gid})))
+                notify(c, tid, {"type": "goals"})
+        return {"ok": bool(n)}
+
+    # Portfolios (Planner: Create a portfolio): a personal group of timelines with a roll-up of their progress
+    @app.get("/api/portfolios")
+    def portfolios(u=Depends(current_user)):
+        with db.pool.connection() as c:
+            return [row(r) for r in c.execute("select id, name, timelines from portfolios where owner=%s order by name", (u["id"],))]
+
+    def _portfolio_body(b):
+        name = str(b.get("name") or "").strip()[:120]
+        if not name:
+            raise bad(ValueError("Nama portofolio wajib diisi"))
+        return name, Jsonb(sorted({int(i) for i in b.get("timelines") or []})[:200])
+
+    @app.post("/api/portfolios", dependencies=[Depends(write_guard)])
+    async def add_portfolio(request: Request, u=Depends(current_user)):
+        name, tls = _portfolio_body(await request.json())
+        with db.pool.connection() as c:
+            return {"ok": True, "id": c.execute("insert into portfolios(name, owner, timelines) values (%s,%s,%s) returning id", (name, u["id"], tls)).fetchone()["id"]}
+
+    @app.patch("/api/portfolios/{pid}", dependencies=[Depends(write_guard)])
+    async def edit_portfolio(pid: int, request: Request, u=Depends(current_user)):
+        name, tls = _portfolio_body(await request.json())
+        with db.pool.connection() as c:
+            if not c.execute("update portfolios set name=%s, timelines=%s where id=%s and owner=%s", (name, tls, pid, u["id"])).rowcount:
+                raise HTTPException(404, "Portofolio tidak ditemukan")
+        return {"ok": True}
+
+    @app.delete("/api/portfolios/{pid}", dependencies=[Depends(write_guard)])
+    def del_portfolio(pid: int, u=Depends(current_user)):
+        with db.pool.connection() as c:
+            return {"ok": bool(c.execute("delete from portfolios where id=%s and owner=%s", (pid, u["id"])).rowcount)}
+
+    @app.get("/api/portfolios/{pid}")
+    def portfolio(pid: int, u=Depends(current_user)):
+        """Roll-up of the timelines in a portfolio that the user can still open: summary, dates and goals."""
+        with db.pool.connection() as c:
+            p = c.execute("select id, name, timelines from portfolios where id=%s and owner=%s", (pid, u["id"])).fetchone()
+            if not p:
+                raise HTTPException(404, "Portofolio tidak ditemukan")
+            out = []
+            for tid in p["timelines"]:
+                if not role_of(c, tid, u):
+                    continue
+                tl = c.execute("select id, name, lead, archived from timelines where id=%s", (tid,)).fetchone()
+                if not tl or tl["archived"]:
+                    continue
+                ts = load_tasks(c, tid)
+                tops = [t for t in ts if t.get("start")]
+                out.append({**row(tl), "summary": plan.summary(ts, today(), tl), "start": min((t["start"] for t in tops), default=None),
+                            "finish": max((t["finish"] for t in tops if t.get("finish")), default=None),
+                            "goals": [{"name": g["name"], "status": g["status"], "progress": g["progress"]} for g in goal_rows(c, tid)]})
+            return {**row(p), "rows": out, "today": today()}
+
+    # Task attachments (Planner: Attach > File): stored under the data folder, served as downloads only
+    @app.get("/api/timelines/{tid}/tasks/{task_id}/files")
+    def files(tid: int, task_id: int, u=Depends(current_user)):
+        with db.pool.connection() as c:
+            need(c, tid, u, "viewer")
+            return [row(r) for r in c.execute("select f.id, f.name, f.size, f.at, f.user_id, coalesce(nullif(u.name,''), u.username) who from files f"
+                                              " left join users u on u.id=f.user_id where f.timeline_id=%s and f.task_id=%s order by f.at", (tid, task_id))]
+
+    @app.post("/api/timelines/{tid}/tasks/{task_id}/files", dependencies=[Depends(write_guard)])
+    async def upload(tid: int, task_id: int, request: Request, name: str, u=Depends(current_user)):
+        name = os.path.basename(name.replace("\\", "/")).strip()[:200]
+        if not name:
+            raise bad(ValueError("Nama file wajib diisi"))
+        data = await request.body()
+        if not data or len(data) > MAX_FILE:
+            raise bad(ValueError("File kosong atau lebih dari 10 MB"))
+        with db.pool.connection() as c:
+            need(c, tid, u, "editor")
+            if not c.execute("select 1 from tasks where id=%s and timeline_id=%s and not deleted", (task_id, tid)).fetchone():
+                raise HTTPException(404, "Tugas tidak ditemukan")
+            fid = c.execute("insert into files(task_id, timeline_id, name, size, user_id) values (%s,%s,%s,%s,%s) returning id",
+                            (task_id, tid, name, len(data), u["id"])).fetchone()["id"]
+            os.makedirs(FILES, exist_ok=True)
+            with open(os.path.join(FILES, str(fid)), "wb") as f:
+                f.write(data)
+            c.execute("insert into audit(timeline_id, task_id, user_id, action, detail) values (%s,%s,%s,'file',%s)", (tid, task_id, u["id"], Jsonb({"add": name})))
+            notify(c, tid, {"type": "files", "task": task_id})
+        return {"ok": True, "id": fid}
+
+    @app.get("/api/timelines/{tid}/tasks/{task_id}/files/{fid}")
+    def download(tid: int, task_id: int, fid: int, u=Depends(current_user)):
+        with db.pool.connection() as c:
+            need(c, tid, u, "viewer")
+            f = c.execute("select name from files where id=%s and task_id=%s and timeline_id=%s", (fid, task_id, tid)).fetchone()
+        path = os.path.join(FILES, str(fid))
+        if not f or not os.path.exists(path):
+            raise HTTPException(404, "File tidak ditemukan")
+        return FileResponse(path, media_type="application/octet-stream", filename=f["name"])
+
+    @app.delete("/api/timelines/{tid}/tasks/{task_id}/files/{fid}", dependencies=[Depends(write_guard)])
+    def del_file(tid: int, task_id: int, fid: int, u=Depends(current_user)):
+        with db.pool.connection() as c:
+            need(c, tid, u, "editor")
+            f = c.execute("delete from files where id=%s and task_id=%s and timeline_id=%s returning name", (fid, task_id, tid)).fetchone()
+            if f:
+                try:
+                    os.remove(os.path.join(FILES, str(fid)))
+                except FileNotFoundError:
+                    pass
+                c.execute("insert into audit(timeline_id, task_id, user_id, action, detail) values (%s,%s,%s,'file',%s)", (tid, task_id, u["id"], Jsonb({"delete": f["name"]})))
+                notify(c, tid, {"type": "files", "task": task_id})
+        return {"ok": bool(f)}
 
     @app.get("/api/me/prefs")
     def get_prefs(u=Depends(current_user)):

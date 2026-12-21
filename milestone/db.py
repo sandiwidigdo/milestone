@@ -59,6 +59,14 @@ create table if not exists reactions(comment_id bigint not null references comme
 alter table timelines add column if not exists template boolean not null default false;
 alter table timelines add column if not exists theme text not null default '';
 alter table users add column if not exists prefs jsonb not null default '{}';
+create table if not exists goals(id serial primary key, timeline_id int not null references timelines(id) on delete cascade,
+  name text not null, notes text not null default '', status text not null default '', target date, tasks jsonb not null default '[]',
+  created_by int references users(id), created_at timestamptz not null default now());
+create table if not exists portfolios(id serial primary key, name text not null, owner int not null references users(id) on delete cascade,
+  timelines jsonb not null default '[]', created_at timestamptz not null default now());
+create table if not exists files(id bigserial primary key, task_id int not null references tasks(id) on delete cascade,
+  timeline_id int not null references timelines(id) on delete cascade, name text not null, size int not null, user_id int references users(id),
+  at timestamptz not null default now());
 create table if not exists mail_log(user_id int not null references users(id), day date not null, primary key(user_id, day));
 """
 

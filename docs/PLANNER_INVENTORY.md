@@ -182,9 +182,12 @@ Closed after U415 (same shared code):
 | Plan backgrounds | `timelines.theme` (colour themes), `#g-theme`, `#v-tl[data-theme]` |
 | Settings > Notifications (assigned to me, @mention, daily digest) | `users.prefs`, `/api/me/prefs`, `main.assign_mail`, `mailer.collect` |
 | Help / About | dialog `#d-help` (account menu) |
+| Goals (status, target date, linked tasks, progress) | table `goals`, `/api/timelines/{tid}/goals`, view mode `goals` |
+| Portfolios (group of timelines with roll-up) | table `portfolios`, `/api/portfolios`, page `#/p/{id}`, sidebar "Portofolio" |
+| File upload on tasks (10 MB each, downloads only) | table `files`, files under `<data>/files/`, `/tasks/{id}/files` |
 
-Still open (not built):
-- Planner: Goals, Portfolios, file upload (links are used instead).
+Every Planner and MS Project gap in this inventory is now built. Left out on purpose: Outlook "Flagged emails" and the
+Premium-only Loop / Copilot features, which depend on Microsoft 365 services.
 
 ## Planner plans compared with their Milestone import (U411)
 

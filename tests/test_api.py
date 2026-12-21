@@ -319,3 +319,41 @@ def test_templates_theme_and_notification_prefs(app):
     assert ana.get("/api/me/prefs").json() == {"digest": True, "mention": True, "assign": True}
     assert ana.put("/api/me/prefs", json={"digest": False, "mention": True, "assign": False}, headers=H).json()["digest"] is False
     assert ana.get("/api/me/prefs").json()["assign"] is False
+
+
+def test_goals_portfolios_and_files(app, tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "FILES", str(tmp_path / "files"))
+    ana, budi = client(app, "ana"), client(app, "budi")
+    tid = ana.post("/api/timelines", json={"name": "Goal"}, headers=H).json()["id"]
+    a = ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "A", "start": "2026-03-02", "duration": 2, "pct": 100}}, headers=H).json()["id"]
+    b = ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "B", "start": "2026-03-02", "duration": 2, "pct": 50}}, headers=H).json()["id"]
+    assert ana.post(f"/api/timelines/{tid}/goals", json={"name": ""}, headers=H).status_code == 400
+    assert ana.post(f"/api/timelines/{tid}/goals", json={"name": "X", "status": "Meh"}, headers=H).status_code == 400
+    gid = ana.post(f"/api/timelines/{tid}/goals", json={"name": "Lab siap audit", "status": "On track", "target": "2026-04-01", "tasks": [a, b, 999999]}, headers=H).json()["id"]
+    g = ana.get(f"/api/timelines/{tid}/goals").json()[0]
+    assert g["tasks"] == sorted([a, b]) and g["progress"] == 75 and g["target"] == "2026-04-01"
+    assert budi.get(f"/api/timelines/{tid}/goals").status_code == 404
+    ana.patch(f"/api/timelines/{tid}/goals/{gid}", json={"name": "Lab siap audit", "status": "At risk", "tasks": [b]}, headers=H)
+    g = ana.get(f"/api/timelines/{tid}/goals").json()[0]
+    assert g["status"] == "At risk" and g["progress"] == 50
+    # portfolio: only timelines the owner can open are rolled up; others cannot see it
+    other = budi.post("/api/timelines", json={"name": "Milik Budi"}, headers=H).json()["id"]
+    pid = ana.post("/api/portfolios", json={"name": "Lab 2026", "timelines": [tid, other]}, headers=H).json()["id"]
+    p = ana.get(f"/api/portfolios/{pid}").json()
+    assert [r["name"] for r in p["rows"]] == ["Goal"] and p["rows"][0]["goals"][0]["status"] == "At risk" and p["rows"][0]["summary"]["tasks"] == 2
+    assert budi.get(f"/api/portfolios/{pid}").status_code == 404 and budi.get("/api/portfolios").json() == []
+    assert ana.patch(f"/api/portfolios/{pid}", json={"name": "Lab", "timelines": []}, headers=H).json()["ok"]
+    assert ana.get(f"/api/portfolios/{pid}").json()["rows"] == []
+    assert ana.delete(f"/api/portfolios/{pid}", headers=H).json()["ok"]
+    # files
+    url = f"/api/timelines/{tid}/tasks/{a}/files"
+    fid = ana.post(url + "?name=../laporan.pdf", content=b"%PDF-1.4 test", headers=H).json()["id"]
+    fs = ana.get(url).json()
+    assert fs[0]["name"] == "laporan.pdf" and fs[0]["size"] == 13
+    r = ana.get(f"{url}/{fid}")
+    assert r.content == b"%PDF-1.4 test" and r.headers["content-type"] == "application/octet-stream" and "attachment" in r.headers["content-disposition"]
+    assert budi.get(f"{url}/{fid}").status_code == 404
+    assert ana.post(url + "?name=x.bin", content=b"", headers=H).status_code == 400
+    assert ana.delete(f"{url}/{fid}", headers=H).json()["ok"] and ana.get(url).json() == []
+    assert not (tmp_path / "files" / str(fid)).exists()
+    assert ana.delete(f"/api/timelines/{tid}/goals/{gid}", headers=H).json()["ok"]

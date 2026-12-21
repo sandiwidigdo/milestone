@@ -38,6 +38,8 @@
   </nav>
   <h2 class="side-h lbl">Disematkan</h2>
   <div id="side-pins" class="side-pins"></div>
+  <h2 class="side-h lbl">Portofolio <button type="button" class="link" id="port-new" title="Buat portofolio" aria-label="Buat portofolio">＋</button></h2>
+  <div id="side-ports" class="side-pins"></div>
 </aside>
 <main>
   <section id="v-login" class="view login" hidden>
@@ -117,6 +119,7 @@
         <button type="button" role="tab" data-mode="gantt" aria-selected="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg> Grid / Gantt</button>
         <button type="button" role="tab" data-mode="board" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg> Board</button>
         <button type="button" role="tab" data-mode="calendar" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg> Kalender</button>
+        <button type="button" role="tab" data-mode="goals" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg> Goals</button>
         <button type="button" role="tab" data-mode="network" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="9" width="6" height="6" rx="1"/><rect x="16" y="3" width="6" height="6" rx="1"/><rect x="16" y="15" width="6" height="6" rx="1"/><path d="M8 12h4V6h4M12 12v6h4"/></svg> Diagram jaringan</button>
         <button type="button" role="tab" data-mode="charts" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg> Grafik</button>
         <select id="bgroup" aria-label="Kelompokkan board" hidden><option value="bucket">Board per: tugas induk (bucket)</option><option value="state">Board per: status</option><option value="priority">Board per: prioritas</option><option value="resource">Board per: PIC</option><option value="label">Board per: label</option><option value="due">Board per: tanggal jatuh tempo</option></select>
@@ -176,6 +179,11 @@
     <p id="u-msg" class="err" aria-live="polite"></p>
     <input id="u-q" type="search" placeholder="Cari akun" aria-label="Cari akun">
     <div class="scroll"><table id="u-table"></table></div>
+  </section>
+  <section id="v-port" class="view" hidden>
+    <div class="bar"><h1 id="port-title">Portofolio</h1><span class="sp"></span><button type="button" class="ghost" id="port-edit">Ubah</button><button type="button" class="ghost danger" id="port-del">Hapus</button></div>
+    <p class="muted small">Ringkasan timeline dalam portofolio ini. Hanya timeline yang bisa Anda buka yang ditampilkan.</p>
+    <div class="scroll"><table class="dtable" id="port-table"></table></div>
   </section>
   <section id="v-my" class="view" hidden>
     <div class="bar"><h1 id="my-title">Tugas saya</h1><span class="sp"></span><input id="my-q" type="search" placeholder="Filter kata kunci" aria-label="Filter kata kunci"></div>
@@ -276,7 +284,11 @@
       <div id="t-custom"></div>
     </section>
     <section class="ti-pane" data-tp="att" hidden>
-      <p class="muted small">Tambahkan tautan ke file atau situs (SharePoint, OneDrive, web). File tidak diunggah ke Milestone.</p>
+      <p class="muted small">Unggah file ke tugas ini, atau tambahkan tautan ke file atau situs (SharePoint, OneDrive, web).</p>
+      <h3 class="small">File</h3>
+      <ul id="t-files" class="t-links"></ul>
+      <label class="ghost filebtn" id="t-file-l">Unggah file (maks. 10 MB) <input type="file" id="t-file" multiple></label>
+      <h3 class="small">Tautan</h3>
       <ul id="t-links" class="t-links"></ul>
       <div class="row"><input id="t-link-url" type="url" placeholder="https://…" aria-label="Alamat tautan"><input id="t-link-name" placeholder="Nama (opsional)" aria-label="Nama tautan"><button type="button" class="ghost" id="t-link-add">Tambah lampiran</button></div>
     </section>
@@ -495,6 +507,27 @@
     <label id="n-startl" hidden>Tanggal mulai <input id="n-start" type="date"></label>
     <p class="small muted" id="n-note"></p>
     <div class="row end"><button type="button" class="ghost" id="n-x">Batal</button><button type="submit" id="n-ok">Buat</button></div>
+  </form>
+</dialog>
+<dialog id="d-goal" class="dlg" aria-labelledby="go-title">
+  <form method="dialog" id="go-form">
+    <h2 id="go-title">Goal</h2>
+    <label>Nama goal <input id="go-name" required maxlength="200"></label>
+    <div class="grid2"><label>Status <select id="go-status"><option value="">Belum diatur</option><option>On track</option><option>At risk</option><option>Behind</option><option>Done</option></select></label>
+    <label>Tanggal target <input id="go-target" type="date"></label></div>
+    <label>Deskripsi <textarea id="go-notes" rows="3" maxlength="4000"></textarea></label>
+    <label>Tugas yang ditautkan (Ctrl/Cmd+klik untuk memilih beberapa) <select id="go-tasks" multiple size="8"></select></label>
+    <p class="small muted" id="go-msg"></p>
+    <div class="row end"><button type="button" class="ghost danger" id="go-del">Hapus</button><span class="sp"></span><button type="button" class="ghost" id="go-x">Batal</button><button type="submit">Simpan</button></div>
+  </form>
+</dialog>
+<dialog id="d-port" class="dlg" aria-labelledby="po-title">
+  <form method="dialog" id="po-form">
+    <h2 id="po-title">Portofolio</h2>
+    <label>Nama portofolio <input id="po-name" required maxlength="120"></label>
+    <fieldset><legend>Timeline</legend><div id="po-tls" class="po-tls"></div></fieldset>
+    <p class="small muted" id="po-msg"></p>
+    <div class="row end"><button type="button" class="ghost" id="po-x">Batal</button><button type="submit">Simpan</button></div>
   </form>
 </dialog>
 <dialog id="d-notif" class="dlg" aria-labelledby="nf-title">

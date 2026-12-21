@@ -149,13 +149,21 @@
         <button type="button" class="ghost icon" id="redo-btn" title="Redo (Ctrl+Y)" aria-label="Redo (Ctrl+Y)" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
         <span class="sp"></span>
         <input id="q" type="search" placeholder="Cari tugas / PIC" aria-label="Cari tugas / PIC">
-        <select id="state" aria-label="Filter status"><option value="">Semua status</option><option value="planned">Belum mulai</option><option value="progress">Berjalan</option><option value="done">Selesai</option><option value="late">Terlambat</option><option value="crit">Tugas kritis</option><option value="warn">Ada peringatan</option></select>
-        <select id="prio" aria-label="Filter prioritas"><option value="">Semua prioritas</option><option>LOW</option><option>NORMAL</option><option>HIGH</option><option>CRITICAL</option></select>
-        <select id="res" aria-label="Filter resource"><option value="">Semua PIC / resource</option></select>
-        <select id="flabel" aria-label="Filter label"><option value="">Semua label</option></select>
-        <select id="fbucket" aria-label="Filter bucket"><option value="">Semua bucket</option></select>
-        <select id="fdue" aria-label="Filter tanggal jatuh tempo"><option value="">Semua tanggal</option><option value="late">Terlambat</option><option value="today">Hari ini</option><option value="tomorrow">Besok</option><option value="week">Minggu ini</option><option value="next">Minggu depan</option><option value="later">Akan datang</option><option value="none">Tanpa tanggal</option></select>
-        <button type="button" class="ghost" id="fclear">Hapus semua filter</button>
+        <div class="fwrap">
+          <button type="button" class="ghost" id="fbtn" aria-haspopup="true" aria-expanded="false" aria-controls="fpanel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M6 12h12M10 19h4"/></svg> <span>Filter</span> <b id="fn"></b></button>
+          <span class="small fcount" id="fcount" aria-live="polite"></span>
+          <div class="fpanel" id="fpanel" role="dialog" aria-label="Filter" hidden>
+            <div class="row"><b>Filter berdasarkan</b><span class="sp"></span><button type="button" class="link" id="fclear">Hapus semua</button></div>
+            <label>PIC / penugasan <select id="res" aria-label="Filter resource"><option value="">Semua PIC / resource</option></select></label>
+            <label>Label <select id="flabel" aria-label="Filter label"><option value="">Semua label</option></select></label>
+            <label>Prioritas <select id="prio" aria-label="Filter prioritas"><option value="">Semua prioritas</option><option>LOW</option><option>NORMAL</option><option>HIGH</option><option>CRITICAL</option></select></label>
+            <label>Bucket <select id="fbucket" aria-label="Filter bucket"><option value="">Semua bucket</option></select></label>
+            <label>Goals <select id="fgoal" aria-label="Filter goal"><option value="">Semua goal</option></select></label>
+            <label>Status <select id="state" aria-label="Filter status"><option value="">Semua status</option><option value="planned">Belum mulai</option><option value="progress">Berjalan</option><option value="done">Selesai</option><option value="late">Terlambat</option><option value="crit">Tugas kritis</option><option value="warn">Ada peringatan</option></select></label>
+            <label>Tanggal mulai <select id="fstart" aria-label="Filter tanggal mulai"><option value="">Semua tanggal</option><option value="late">Terlambat</option><option value="today">Hari ini</option><option value="tomorrow">Besok</option><option value="week">Minggu ini</option><option value="next">Minggu depan</option><option value="later">Akan datang</option><option value="none">Tanpa tanggal</option></select></label>
+            <label>Tanggal jatuh tempo <select id="fdue" aria-label="Filter tanggal jatuh tempo"><option value="">Semua tanggal</option><option value="late">Terlambat</option><option value="today">Hari ini</option><option value="tomorrow">Besok</option><option value="week">Minggu ini</option><option value="next">Minggu depan</option><option value="later">Akan datang</option><option value="none">Tanpa tanggal</option></select></label>
+          </div>
+        </div>
         <select class="gantt-only" id="group" aria-label="Group by"><option value="">Tanpa grup</option><option value="priority">Grup: prioritas</option><option value="resource">Grup: PIC / resource</option><option value="status">Grup: status</option><option value="crit">Grup: kritis</option></select>
         <select class="gantt-only" id="scale" aria-label="Skala waktu"><option value="hour">Per jam</option><option value="day">Harian</option><option value="week" selected>Mingguan</option><option value="month">Bulanan</option><option value="quarter">Kuartalan</option><option value="year">Tahunan</option></select>
         <select class="gantt-only" id="label" aria-label="Teks bar"><option value="inside">Label: di dalam bar</option><option value="outside">Label: di luar bar</option><option value="off">Label: tanpa teks</option></select>

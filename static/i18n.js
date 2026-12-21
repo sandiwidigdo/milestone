@@ -3,6 +3,14 @@
 // Terms follow Microsoft Project and Microsoft Planner (docs/TERMS.md).
 "use strict";
 const EN = {
+  "Filter berdasarkan": "Filter by",
+  "Hapus semua": "Clear all",
+  "PIC / penugasan": "Assignment",
+  "Semua goal": "All goals",
+  "Tanggal jatuh tempo": "Due date",
+  "hasil": "results",
+  "Bucket": "Bucket",
+  "Filter": "Filter",
   "Portofolio": "Portfolios",
   "Buat portofolio": "Create a portfolio",
   "Kelompokkan beberapa timeline dengan ＋.": "Group several timelines with ＋.",

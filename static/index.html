@@ -179,7 +179,13 @@
     <div class="bar"><h1 id="my-title">Tugas saya</h1><span class="sp"></span><input id="my-q" type="search" placeholder="Filter kata kunci" aria-label="Filter kata kunci"></div>
     <p class="my-greet" id="my-greet"></p>
     <p class="muted small" id="my-note"></p>
-    <div class="scroll"><table class="dtable mytable" id="my-table"></table></div>
+    <div class="bar my-bar">
+      <label>Kategori <select id="my-cat"><option value="assigned">Ditugaskan ke saya</option><option value="private">Tugas pribadi</option><option value="all">Semua</option></select></label>
+      <div class="seg" role="group" aria-label="Tampilan"><button type="button" class="ghost" id="my-vlist" aria-pressed="true">Daftar</button><button type="button" class="ghost" id="my-vboard" aria-pressed="false">Board</button></div>
+      <form id="my-addf" class="row"><input id="my-add" placeholder="Tambah tugas pribadi" aria-label="Tambah tugas pribadi" maxlength="500"><button type="submit">Tambah</button></form>
+    </div>
+    <div class="scroll" id="my-listwrap"><table class="dtable mytable" id="my-table"></table></div>
+    <div class="board my-board" id="my-board" hidden></div>
   </section>
 </main>
 </div>
@@ -192,6 +198,7 @@
       <button type="button" class="tab on" data-ti="gen" role="tab">Umum</button><button type="button" class="tab" data-ti="pred" role="tab">Predecessor</button><button type="button" class="tab" data-ti="res" role="tab">Resource</button><button type="button" class="tab" data-ti="adv" role="tab">Lanjutan</button><button type="button" class="tab" data-ti="notes" role="tab">Catatan</button><button type="button" class="tab" data-ti="cf" role="tab">Kolom Kustom</button><button type="button" class="tab" data-ti="att" role="tab">Lampiran</button><button type="button" class="tab" data-ti="chat" role="tab">Obrolan</button>
     </div>
     <p id="t-busy" class="warn" hidden></p>
+    <p class="small muted t-created" id="t-created"></p>
     <div class="ti-top">
       <label class="ti-name">Nama <input id="t-name" required></label>
       <label class="ti-dur">Durasi <input id="t-dur" type="number" min="1" step="1"> <span class="small muted">HK</span></label>
@@ -259,7 +266,9 @@
       <p class="small muted" id="t-advnote"></p>
     </section>
     <section class="ti-pane" data-tp="notes" hidden>
-      <label>Catatan <textarea id="t-notes" rows="12"></textarea></label>
+      <div class="nt-bar" id="t-notes-bar" role="toolbar" aria-label="Format catatan"><button type="button" class="ghost" data-fmt="**" aria-label="Tebal" title="Tebal"><b>B</b></button><button type="button" class="ghost" data-fmt="*" aria-label="Miring" title="Miring"><i>I</i></button><button type="button" class="ghost" data-fmt="__" aria-label="Garis bawah" title="Garis bawah"><u>U</u></button><button type="button" class="ghost" data-fmt="ul" aria-label="Daftar berbutir" title="Daftar berbutir">•</button><button type="button" class="ghost" data-fmt="ol" aria-label="Daftar bernomor" title="Daftar bernomor">1.</button></div>
+      <label>Catatan <textarea id="t-notes" rows="10"></textarea></label>
+      <div class="nt-prev" id="t-notes-prev" aria-live="polite"></div>
     </section>
     <section class="ti-pane" data-tp="cf" hidden>
       <div id="t-custom"></div>
@@ -377,7 +386,7 @@
         <label class="inline"><input type="checkbox" id="g-costs"> Aktifkan biaya</label>
         <label>Simbol mata uang <input id="g-cur" maxlength="8"></label>
         <label class="inline"><input type="checkbox" id="g-autocost"> Hitung biaya resource otomatis (tarif × jam)</label><span></span>
-        <label class="full">Resource (1 per baris: nama ; tarif per jam ; departemen ; hari kerja ; hari libur) <textarea id="g-res" rows="3" placeholder="Teknisi A ; 50000 ; Lab Tech ; Sen,Sel,Rab,Kam,Jum ; 2026-03-09 2026-03-10"></textarea></label>
+        <label class="full">Resource (1 per baris: nama ; tarif per jam ; departemen ; hari kerja ; hari libur ; unit maks. %) <textarea id="g-res" rows="3" placeholder="Teknisi A ; 50000 ; Lab Tech ; Sen,Sel,Rab,Kam,Jum ; 2026-03-09 2026-03-10 ; 100%"></textarea></label>
       </fieldset>
       <fieldset class="box full"><legend>% selesai tugas induk</legend>
         <label class="inline"><input type="radio" name="g-pct" value="simple"> Rata-rata sederhana</label>

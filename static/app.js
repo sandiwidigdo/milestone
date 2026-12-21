@@ -175,16 +175,30 @@ async function openMy(day) {
   S.myDay = day; show("my"); $("#crumb").textContent = ""; $("#online").textContent = "";
   $("#my-title").textContent = tr(day ? "Hari saya" : "Tugas saya");
   const d = await api("/api/mytasks"), open = d.tasks.filter((t) => t.state !== "done"), q = ($("#my-q").value || "").trim().toLowerCase();
-  const list = (day ? open.filter((t) => t.myday || (t.assigned && ((t.finish && t.finish <= d.today) || (t.start && t.start <= d.today)))) : d.tasks.filter((t) => t.assigned))
+  const cat = $("#my-cat").value, inCat = (t) => (cat === "all" ? true : cat === "private" ? t.private : t.assigned && !t.private);
+  const list = (day ? open.filter((t) => t.myday || (t.assigned && ((t.finish && t.finish <= d.today) || (t.start && t.start <= d.today)))) : d.tasks.filter(inCat))
     .filter((t) => !q || `${t.name} ${t.timeline}`.toLowerCase().includes(q));
+  $("#my-cat").closest("label").hidden = day; $("#my-addf").hidden = !day && cat === "assigned";
+  const board = V.myboard === "board"; $("#my-vlist").setAttribute("aria-pressed", String(!board)); $("#my-vboard").setAttribute("aria-pressed", String(board));
+  $("#my-listwrap").hidden = board; $("#my-board").hidden = !board;
   const h = new Date().getHours();  // Planner My day greeting
   $("#my-greet").textContent = day ? `${tr(h < 11 ? "Selamat pagi" : h < 15 ? "Selamat siang" : h < 19 ? "Selamat sore" : "Selamat malam")}, ${S.me.name || S.me.username}` : "";
-  $("#my-note").textContent = tr(day ? "Tugas yang ditugaskan ke Anda yang sedang berjalan, jatuh tempo hari ini atau terlambat." : "Ditugaskan ke saya: tugas dengan nama Anda (username, nama atau email) di kolom PIC, dari semua timeline yang bisa Anda buka. Tugas selesai dicoret di bawah.");
+  $("#my-note").textContent = tr(day ? "Tugas yang ditugaskan ke Anda yang sedang berjalan, jatuh tempo hari ini atau terlambat." : $("#my-cat").value === "private" ? "Tugas pribadi: tugas Anda di luar timeline bersama. Hanya terlihat oleh Anda." : $("#my-cat").value === "all" ? "Semua tugas Anda: yang ditugaskan dan tugas pribadi." : "Ditugaskan ke saya: tugas dengan nama Anda (username, nama atau email) di kolom PIC, dari semua timeline yang bisa Anda buka. Tugas selesai dicoret di bawah.");
   const row = (t) => `<tr class="${t.state === "done" ? "mydone" : ""}"><td><span class="ck" aria-hidden="true">${t.state === "done" ? "✔" : "○"}</span> <a href="#/t/${t.timeline_id}" data-task="${t.id}">${esc(t.name)}</a> <button type="button" class="link sun${t.myday ? " on" : ""}" data-myday="${t.id}" data-on="${t.myday ? 1 : ""}" aria-pressed="${!!t.myday}" title="${esc(tr(t.myday ? "Hapus dari Hari saya" : "Tambahkan ke Hari saya"))}" aria-label="${esc(tr(t.myday ? "Hapus dari Hari saya" : "Tambahkan ke Hari saya"))}">☀</button></td><td><span class="pav" aria-hidden="true">${esc(planInit(t.timeline))}</span> ${esc(t.timeline)}</td><td>${tglS(t.start)}</td><td>${tglS(t.finish)}</td><td>${pc(t.pct)}</td><td>${esc(t.priority)}</td><td class="st-${t.state}">${STATE[t.state]}</td></tr>`;
   const empty = `<tr><td colspan="7" class="muted">${tr("Tidak ada tugas yang ditugaskan ke Anda.")} ${esc(tr("Isi kolom PIC dengan username atau nama akun Anda:"))} <b>${esc(S.me.username)}</b>${S.me.name ? ` / <b>${esc(S.me.name)}</b>` : ""}.</td></tr>`;
   $("#my-table").innerHTML = `<thead><tr><th>${tr("Nama tugas")}</th><th>${tr("Sumber")}</th><th>Start</th><th>Finish</th><th>%</th><th>${tr("Prioritas")}</th><th>${tr("Status")}</th></tr></thead><tbody>`
     + (list.map(row).join("") || empty) + "</tbody>";
+  if (board) {  // Planner My day / My tasks > Board: columns by progress
+    const cols = [["planned", "Belum dimulai"], ["progress", "Sedang berjalan"], ["late", "Terlambat"], ["done", "Selesai"]];
+    $("#my-board").innerHTML = cols.map(([k, l]) => { const its = list.filter((t) => t.state === k);
+      return `<section class="bcol"><h3>${tr(l)} <span class="muted small">${its.length}</span></h3><div class="bcol-scroll">${its.map((t) => `<a class="bcard" href="#/t/${t.timeline_id}" data-task="${t.id}"><div class="bc-title">${esc(t.name)}</div><div class="small muted"><span class="pav" aria-hidden="true">${esc(planInit(t.timeline))}</span> ${esc(t.timeline)}${t.finish ? " · " + tglS(t.finish) : ""}</div></a>`).join("") || `<p class="muted small">${tr("Kosong")}</p>`}</div></section>`; }).join("");
+  }
 }
+$("#my-cat").addEventListener("change", () => openMy(S.myDay));
+for (const [id, v] of [["#my-vlist", "list"], ["#my-vboard", "board"]]) $(id).addEventListener("click", () => { V.myboard = v; localStorage.setItem("ms-view", JSON.stringify(V)); openMy(S.myDay); });
+$("#my-addf").addEventListener("submit", async (e) => { e.preventDefault(); const name = $("#my-add").value.trim(); if (!name) return;
+  try { const r = await api("/api/private", {name}); if (S.myDay) await api(`/api/myday/${r.id}`, undefined, "POST"); $("#my-add").value = ""; await openMy(S.myDay); toast(tr("Tugas pribadi ditambahkan")); } catch (err) { toast(err.message, true); } });
+$("#my-board").addEventListener("click", (e) => { const a = e.target.closest("a[data-task]"); if (a) S.openAfter = +a.dataset.task; });
 
 $("#my-q").addEventListener("input", () => openMy(S.myDay));
 $("#my-table").addEventListener("click", async (e) => { const b = e.target.closest("[data-myday]"); if (!b) return; e.preventDefault();
@@ -669,7 +683,7 @@ function card(t) {
     <div class="bc-top"><button type="button" class="bc-chk st-${st}" data-done="${t.id}" title="${esc(tr(st === "done" ? "Tandai belum selesai" : "Tandai selesai"))}" aria-label="${esc(tr(st === "done" ? "Tandai belum selesai" : "Tandai selesai"))}" aria-pressed="${st === "done"}" ${canEdit() && !t.parent ? "" : "disabled"}>${st === "done" ? "✓" : ""}</button>
       <button type="button" class="link open bc-name" data-id="${t.id}" data-rename="${t.id}">${t.milestone ? "◆ " : ""}${esc(t.name)}</button></div>
     ${b && (V.bgroup || "bucket") !== "bucket" ? `<div class="small muted bc-sub">${esc(b.name)}</div>` : ""}
-    ${t.notes && t.custom?._shownotes !== "0" ? `<div class="small muted bc-notes">${esc(t.notes.slice(0, 160))}${t.notes.length > 160 ? "…" : ""}</div>` : ""}
+    ${t.notes && t.custom?._shownotes !== "0" ? `<div class="small muted bc-notes">${richText(t.notes.slice(0, 160) + (t.notes.length > 160 ? "…" : ""))}</div>` : ""}
     ${labels(t).length ? `<div class="bc-labels">${labels(t).map((l) => `<span class="tlabel" data-hue="${labelHue(l)}">${esc(l)}</span>`).join("")}</div>` : ""}
     ${cl.length ? `<ul class="bc-cl">${cl.slice(0, 3).map((k) => `<li class="${(k.pct || 0) >= 100 ? "ok" : ""}"><button type="button" class="link bc-tick" data-done="${k.id}" aria-pressed="${(k.pct || 0) >= 100}" aria-label="${esc(tr("Centang"))} ${esc(k.name)}" ${canEdit() ? "" : "disabled"}>${(k.pct || 0) >= 100 ? "✓" : "○"}</button> ${esc(k.name)}</li>`).join("")}</ul>` : ""}
     <div class="bc-meta">${t.priority && t.priority !== "NORMAL" ? `<span class="bc-prio p-${t.priority.toLowerCase()}" title="${esc(tr("Prioritas"))} ${esc(t.priority)}">${t.priority === "CRITICAL" ? "‼" : t.priority === "HIGH" ? "!" : "↓"}</span>` : ""}
@@ -811,7 +825,9 @@ function openTask(id, milestone, after) {
   { const [u, n] = String(cx._repeat || "").split(":"); $("#t-repeat").value = u || ""; $("#t-repeatn").value = n || 1; }
   $("#t-wbs").value = t?.wbs || ""; $("#t-ms").checked = $("#t-type").value === "M"; $("#t-ms").disabled = $("#t-type").disabled;
   $(t?.cons === "MSO" ? "#t-sm-man" : "#t-sm-auto").checked = true; $("#t-sm-man").disabled = $("#t-sm-auto").disabled = parent || ro; smSync();
-  predList(); linkList(); picList(); $("#t-msg").textContent = "";
+  predList(); linkList(); picList(); $("#t-msg").textContent = ""; notesPrev();
+  { const by = t && (S.tl.members || []).find((m) => m.id === t.created_by), when = t?.created_at ? tglS(String(t.created_at).slice(0, 10)) : "";
+    $("#t-created").textContent = t && (by || when || cx._cby) ? `${tr("Dibuat oleh")} ${by ? by.name || by.username : cx._cby || "?"}${when || cx._cdate ? " · " + (when || tglS(cx._cdate)) : ""}` : ""; }
   const cols = S.tl.custom_cols || [];
   $("#t-custom").innerHTML = cols.length ? `<table class="ti-table"><thead><tr><th>${tr("Nama kolom kustom")}</th><th>${tr("Nilai")}</th></tr></thead><tbody>` + cols.map((c, i) => `<tr><td>${esc(c)}</td><td><input data-col="${esc(c)}" id="t-cx${i}" aria-label="${esc(c)}" value="${esc((t?.custom || {})[c] || "")}"${ro ? " disabled" : ""}></td></tr>`).join("") + "</tbody></table>" : `<p class="muted small">${tr("Belum ada kolom kustom. Tambahkan di Pengaturan > Kolom.")}</p>`;
   const su = t ? succOf(t.id) : []; $("#t-succ").textContent = su.length ? "Penerus (dependents): " + su.map((x) => `${x.wbs} ${x.name}`).join(", ") : "";
@@ -820,6 +836,27 @@ function openTask(id, milestone, after) {
   S.focus = t?.id ?? null; sendFocus(); S.dirtyDates = false;
   $("#d-task").showModal();
 }
+// Notes with simple formatting (Planner rich-text notes): **bold**, *italic*, __underline__, "- " bullets, "1. " numbers,
+// links. Stored as plain text so it stays readable in exports; rendered here after escaping.
+function richText(src) {
+  const inl = (x) => esc(x).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/__(.+?)__/g, "<u>$1</u>").replace(/(^|[^*])\*([^*]+)\*/g, "$1<i>$2</i>")
+    .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+  let out = "", list = "";
+  for (const line of String(src || "").split("\n")) {
+    const m = line.match(/^\s*(?:([-*•])|(\d+)[.)])\s+(.*)$/), kind = m ? (m[1] ? "ul" : "ol") : "";
+    if (list && kind !== list) { out += `</${list}>`; list = ""; }
+    if (kind && !list) { out += `<${kind}>`; list = kind; }
+    out += kind ? `<li>${inl(m[3])}</li>` : line.trim() ? `<div>${inl(line)}</div>` : "<br>";
+  }
+  return out + (list ? `</${list}>` : "");
+}
+function notesPrev() { $("#t-notes-prev").innerHTML = richText($("#t-notes").value) || `<span class="muted small">${tr("Pratinjau catatan")}</span>`; }
+$("#t-notes").addEventListener("input", notesPrev);
+$("#t-notes-bar").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-fmt]"); if (!b) return; const ta = $("#t-notes"), [a, z] = [ta.selectionStart, ta.selectionEnd], sel = ta.value.slice(a, z), f = b.dataset.fmt;
+  const ins = f === "ul" || f === "ol" ? sel.split("\n").map((l, i) => (f === "ul" ? "- " : `${i + 1}. `) + l).join("\n") : f + (sel || tr("teks")) + f;
+  ta.setRangeText(ins, a, z, "end"); ta.focus(); notesPrev();
+});
 const PRED_TYPE = {FS: "Finish-to-Start (FS)", SS: "Start-to-Start (SS)", FF: "Finish-to-Finish (FF)", SF: "Start-to-Finish (SF)"};
 function predList() {
   const w = new Map(S.tasks.map((t) => [t.id, t])), ro = !canEdit();
@@ -845,7 +882,7 @@ async function chatLoad() {
   const id = S.edit?.id; if (!id) { $("#t-chat").innerHTML = `<li class="muted small">${tr("Simpan tugas dulu untuk mengobrol.")}</li>`; return; }
   const cs = await api(`/api/timelines/${S.tl.id}/tasks/${id}/comments`);
   const mention = (b) => esc(b).replace(/(^|\s)@([\w.-]+)/g, '$1<b class="mention">@$2</b>');
-  $("#t-chat").innerHTML = cs.map((c) => `<li><div class="small muted">${esc(c.who || "?")} · ${esc(new Date(c.at).toLocaleString(document.documentElement.lang === "en" ? "en-GB" : "id-ID", {day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"}))}${c.user_id === S.me.id ? ` <button type="button" class="link" data-rmc="${c.id}" aria-label="${tr("Hapus")}">✕</button>` : ""}</div><div class="chat-b">${mention(c.body)}</div></li>`).join("") || `<li class="muted small">${tr("Mulai percakapan")}</li>`;
+  $("#t-chat").innerHTML = cs.map((c) => `<li><div class="small muted">${esc(c.who || "?")} · ${esc(new Date(c.at).toLocaleString(document.documentElement.lang === "en" ? "en-GB" : "id-ID", {day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"}))}${c.user_id === S.me.id ? ` <button type="button" class="link" data-rmc="${c.id}" aria-label="${tr("Hapus")}">✕</button>` : ""}</div><div class="chat-b">${mention(c.body)}</div><div class="rx">${Object.entries(c.reactions || {}).map(([e, us]) => `<button type="button" data-rx="${c.id}" data-e="${e}" class="${us.some((x) => x.id === S.me.id) ? "on" : ""}" title="${esc(us.map((x) => x.name).join(", "))}" aria-label="${e} ${us.length}">${e} ${us.length}</button>`).join("")}<button type="button" class="rx-add" data-rxadd="${c.id}" aria-label="${tr("Beri reaksi")}" title="${tr("Beri reaksi")}">☺+</button></div></li>`).join("") || `<li class="muted small">${tr("Mulai percakapan")}</li>`;
   const ul = $("#t-chat"); ul.scrollTop = ul.scrollHeight;
 }
 function tiTab(k) {
@@ -939,7 +976,7 @@ function openSettings(tab) {
   $("#g-days").innerHTML = [6, 0, 1, 2, 3, 4, 5].map((i) => `<label class="inline"><input type="checkbox" value="${i}"${cal.days.includes(i) ? " checked" : ""}> ${["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"][i]}</label>`).join("");
   $("#g-hol").value = cal.holidays.join("\n"); $("#g-msg").textContent = "";
   $("#g-lead").value = S.tl.lead || ""; $("#g-budget").value = S.tl.budget ?? ""; $("#g-sd").value = S.tl.status_date || ""; $("#g-lang").value = LANG(); $("#g-ws").value = S.tl.workhours?.start || "09:00"; $("#g-we").value = S.tl.workhours?.end || "18:00";
-  $("#g-res").value = (S.tl.resources || []).map((r) => [r.name, r.rate, r.dept, (r.days || []).map((d) => RDAYS[d]).join(","), (r.off || []).join(" ")].join(" ; ").replace(/( ; )+$/, "")).join("\n"); $("#g-cols").value = (S.tl.custom_cols || []).join("\n");
+  $("#g-res").value = (S.tl.resources || []).map((r) => [r.name, r.rate, r.dept, (r.days || []).map((d) => RDAYS[d]).join(","), (r.off || []).join(" "), r.max && r.max !== 100 ? r.max + "%" : ""].join(" ; ").replace(/( ; )+$/, "")).join("\n"); $("#g-cols").value = (S.tl.custom_cols || []).join("\n");
   $("#g-costs").checked = o.costs !== false; $("#g-autocost").checked = o.auto_cost !== false;
   document.querySelectorAll('[name="g-pct"]').forEach((r) => { r.checked = r.value === (o.pct_mode || "weighted"); });
   document.querySelectorAll('[name="g-pdur"]').forEach((r) => { r.checked = r.value === (o.parent_dur || "span"); });
@@ -952,7 +989,7 @@ async function saveSettings() {
     await api(`/api/timelines/${S.tl.id}`, {name: $("#g-name").value, currency: $("#g-cur").value,
       calendar: {days: [...document.querySelectorAll("#g-days input:checked")].map((x) => +x.value), holidays: $("#g-hol").value.split(/[\s,;]+/).filter(Boolean)},
       lead: $("#g-lead").value, budget: $("#g-budget").value === "" ? null : +$("#g-budget").value, workhours: {start: $("#g-ws").value, end: $("#g-we").value}, status_date: $("#g-sd").value || "",
-      resources: $("#g-res").value.split("\n").map((l) => l.split(";").map((x) => x.trim())).filter((a) => a[0]).map(([name, rate, dept, days, off]) => ({name, rate: +String(rate || 0).replace(/[^\d.]/g, "") || 0, dept: dept || "",
+      resources: $("#g-res").value.split("\n").map((l) => l.split(";").map((x) => x.trim())).filter((a) => a[0]).map(([name, rate, dept, days, off, max]) => ({name, max: +String(max || "").replace(/[^\d.]/g, "") || 100, rate: +String(rate || 0).replace(/[^\d.]/g, "") || 0, dept: dept || "",
         days: (days || "").split(/[,\s]+/).map((d) => RDAYS.findIndex((x) => x.toLowerCase() === d.slice(0, 3).toLowerCase())).filter((i) => i >= 0), off: (off || "").split(/[,\s]+/).filter(Boolean)})),
       custom_cols: $("#g-cols").value.split("\n").map((x) => x.trim()).filter(Boolean),
       opts: {costs: $("#g-costs").checked, auto_cost: $("#g-autocost").checked, pct_mode: document.querySelector('[name="g-pct"]:checked')?.value, parent_dur: document.querySelector('[name="g-pdur"]:checked')?.value}}, "PATCH");
@@ -1238,10 +1275,17 @@ $("#t-link-add").addEventListener("click", () => {
 $("#t-links").addEventListener("click", (e) => { const b = e.target.closest("[data-rml]"); if (b) { S.edit.links.splice(+b.dataset.rml, 1); linkList(); } });
 $("#t-chat-send").addEventListener("click", async () => {
   const body = $("#t-chat-in").value.trim(); if (!body || !S.edit?.id) return;
-  try { await api(`/api/timelines/${S.tl.id}/tasks/${S.edit.id}/comments`, {body}); $("#t-chat-in").value = ""; await chatLoad(); } catch (err) { $("#t-msg").textContent = err.message; }
+  try { const r = await api(`/api/timelines/${S.tl.id}/tasks/${S.edit.id}/comments`, {body}); $("#t-chat-in").value = ""; await chatLoad(); if (r.mailed) toast(`${tr("Email dikirim ke")} ${r.mailed} ${tr("orang yang disebut")}`); } catch (err) { $("#t-msg").textContent = err.message; }
 });
 $("#t-chat-in").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#t-chat-send").click(); } });
-$("#t-chat").addEventListener("click", async (e) => { const b = e.target.closest("[data-rmc]"); if (!b) return; await api(`/api/timelines/${S.tl.id}/tasks/${S.edit.id}/comments/${b.dataset.rmc}`, undefined, "DELETE"); chatLoad(); });
+const REACT = ["👍", "❤️", "😆", "😮", "😢", "😡"];  // Planner / Teams chat reactions
+$("#t-chat").addEventListener("click", async (e) => {
+  const add = e.target.closest("[data-rxadd]");
+  if (add) { const box = add.parentElement; if (box.querySelector(".rx-pick")) { box.querySelector(".rx-pick").remove(); return; }
+    box.insertAdjacentHTML("beforeend", `<span class="rx-pick">${REACT.map((x) => `<button type="button" data-rx="${add.dataset.rxadd}" data-e="${x}" aria-label="${x}">${x}</button>`).join("")}</span>`); return; }
+  const rx = e.target.closest("[data-rx]");
+  if (rx) { try { await api(`/api/timelines/${S.tl.id}/tasks/${S.edit.id}/comments/${rx.dataset.rx}/react`, {emoji: rx.dataset.e}); await chatLoad(); } catch (err) { $("#t-msg").textContent = err.message; } return; }
+  const b = e.target.closest("[data-rmc]"); if (!b) return; await api(`/api/timelines/${S.tl.id}/tasks/${S.edit.id}/comments/${b.dataset.rmc}`, undefined, "DELETE"); chatLoad(); });
 $("#d-task .ti-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-ti]"); if (b) tiTab(b.dataset.ti); });
 $("#t-ms").addEventListener("change", () => { $("#t-type").value = $("#t-ms").checked ? "M" : "T"; });
 $("#t-sm-man").addEventListener("change", smSync); $("#t-sm-auto").addEventListener("change", smSync);

@@ -114,7 +114,8 @@ def from_xlsx(data):
             add(name=r["Task Name"][:300] or "(tanpa nama)", level=lvl, start=start or due, finish=due or start, pct=pct,
                 astart=(start or due) if pct else None, afinish=_d(r["Completed Date"]) if done else None,
                 priority=PRIO.get(r["Priority"], "NORMAL"), resource=", ".join(who)[:300], notes=notes[:4000],
-                **({"custom": {"_labels": labels}} if labels else {}))
+                custom={k: v for k, v in (("_labels", labels), ("_cby", (r.get("Created By") or "").strip()[:120]),
+                                          ("_cdate", _d(r.get("Created Date")))) if v})  # Planner "Created by … on …"
             items_ = [x.strip() for x in r["Checklist Items"].split(";") if x.strip()]
             m = re.match(r"(\d+)/(\d+)", r["Completed Checklist Items"] or "")
             all_done = done or (m and m.group(1) == m.group(2) and m.group(2) != "0")

@@ -8,8 +8,10 @@ Roles per timeline: owner (members, settings), editor (tasks), viewer (read). Ad
 import asyncio
 import datetime as dt
 import decimal
+import html
 import json
 import os
+import re
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -28,6 +30,7 @@ COLS = ("pos", "level", "name", "start", "finish", "pct", "status", "priority", 
         "bfinish", "astart", "afinish", "preds", "cons", "cdate", "bcost", "fcost", "acost", "wbs", "parent", "duration", "work", "custom", "deadline", "ext_id")
 JSONCOLS = ("preds", "custom")
 ROLES = ("owner", "editor", "viewer")
+REACTIONS = ("👍", "❤️", "😆", "😮", "😢", "😡")
 limiter = auth.RateLimit()
 
 
@@ -106,6 +109,37 @@ async def lifespan(app):
     task.cancel()
     mail.cancel()
     db.close_pool()
+
+
+def mentioned(c, tid, body):
+    """Members of the timeline named in a chat message as @username or @first-name (case-insensitive)."""
+    tags = {m.lower() for m in re.findall(r"(?:^|\s)@([\w.-]+)", body)}
+    if not tags:
+        return []
+    rows = c.execute("select u.id, u.username, u.name, u.email from members m join users u on u.id=m.user_id where m.timeline_id=%s and u.active",
+                     (tid,)).fetchall()
+    return [r for r in rows if r["username"].lower() in tags or (r["name"] and r["name"].split()[0].lower() in tags)]
+
+
+def mention_mail(c, tid, task_id, u, body):
+    """Planner @mention: e-mail every mentioned member who has an address, when outgoing e-mail is set up. Best effort:
+    the chat message is saved even when sending fails; mail goes out on a background thread. Returns the number queued."""
+    people = [p for p in mentioned(c, tid, body) if p["email"] and p["id"] != u["id"]]
+    s = mailer.get(c) if people else {}
+    if not people or not s.get("host") or not s.get("sender"):
+        return 0
+    t = c.execute("select t.name, l.name tl from tasks t join timelines l on l.id=t.timeline_id where t.id=%s", (task_id,)).fetchone()
+    who, link = u.get("name") or u["username"], (s.get("base_url") or "").rstrip("/") + f"/#/t/{tid}"
+    text = f"{who} menyebut Anda di tugas \"{t['name']}\" ({t['tl']}):\n\n{body}\n\n{link}"
+    html_body = f"<p>{html.escape(who)} menyebut Anda di tugas <b>{html.escape(t['name'])}</b> ({html.escape(t['tl'])}):</p><blockquote>{html.escape(body)}</blockquote><p><a href=\"{html.escape(link)}\">{html.escape(link)}</a></p>"
+    def go():
+        for p in people:
+            try:
+                mailer.send(s, p["email"], f"{who} menyebut Anda: {t['name']}", text, html_body)
+            except Exception:  # noqa: BLE001 - mail is a courtesy; the comment is already saved
+                pass
+    threading.Thread(target=go, daemon=True).start()
+    return len(people)
 
 
 def create_app(db_url=None):
@@ -422,7 +456,7 @@ def routes(app):
         with db.pool.connection() as c:
             q = ("select t.*, 'owner' as role from timelines t where not archived order by name" if u["is_admin"] else
                  "select t.*, m.role from timelines t join members m on m.timeline_id=t.id and m.user_id=%s where not archived order by name")
-            tls = [row(r) for r in c.execute(q, () if u["is_admin"] else (u["id"],))]
+            tls = [row(r) for r in c.execute(q, () if u["is_admin"] else (u["id"],)) if not (r["opts"] or {}).get("private")]  # private tasks: My tasks only
             for t in tls:
                 t["summary"] = plan.summary(load_tasks(c, t["id"]), today(), t)
                 names = [r["n"] for r in c.execute("select coalesce(nullif(u.name, ''), u.username) n from members m join users u on u.id=m.user_id"
@@ -437,20 +471,50 @@ def routes(app):
         with db.pool.connection() as c:
             me = c.execute("select username, name, email from users where id=%s", (u["id"],)).fetchone()
             keys = {str(x).strip().lower() for x in (me["username"], me["name"], me.get("email"), (me.get("email") or "").split("@")[0]) if x and str(x).strip()}
-            q = ("select id, name from timelines where not archived" if u["is_admin"] else
-                 "select t.id, t.name from timelines t join members m on m.timeline_id=t.id and m.user_id=%s where not archived")
+            q = ("select id, name, opts, created_by from timelines where not archived" if u["is_admin"] else
+                 "select t.id, t.name, t.opts, t.created_by from timelines t join members m on m.timeline_id=t.id and m.user_id=%s where not archived")
             mine = {r["task_id"] for r in c.execute("select task_id from myday where user_id=%s and day=%s", (u["id"], today())).fetchall()}
             out = []
             for tl in c.execute(q, () if u["is_admin"] else (u["id"],)).fetchall():
+                private = bool((tl["opts"] or {}).get("private"))
+                if private and tl["created_by"] != u["id"]:
+                    continue
                 for t in load_tasks(c, tl["id"]):
                     names = {p.strip().lower() for p in (t.get("resource") or "").replace(";", ",").split(",") if p.strip()}
-                    if t.get("parent") or (t.get("custom") or {}).get("_inactive") or not (names & keys or t["id"] in mine):
+                    if t.get("parent") or (t.get("custom") or {}).get("_inactive") or not (names & keys or t["id"] in mine or private):
                         continue
                     out.append({"timeline_id": tl["id"], "timeline": tl["name"], "id": t["id"], "wbs": t["wbs"], "name": t["name"],
                                 "start": t["start"], "finish": t["finish"], "pct": t.get("pct"), "priority": t.get("priority") or "",
-                                "state": plan.task_state(t, today()), "myday": t["id"] in mine, "assigned": bool(names & keys)})
+                                "state": plan.task_state(t, today()), "myday": t["id"] in mine, "assigned": bool(names & keys), "private": private})
         out.sort(key=lambda x: (x["state"] == "done", x["finish"] or "9999", x["timeline"]))
         return {"tasks": out, "today": today()}
+
+    @app.post("/api/private", dependencies=[Depends(write_guard)])
+    async def add_private(request: Request, u=Depends(current_user)):
+        """Planner My tasks > Private tasks: a to-do outside every shared plan. It lives in the user's own hidden
+        timeline (opts.private), created on first use, which only shows in My tasks."""
+        name = str((await request.json()).get("name") or "").strip()[:500]
+        if not name:
+            raise bad(ValueError("Nama tugas wajib diisi"))
+        with db.pool.connection() as c:
+            r = c.execute("select id from timelines where created_by=%s and not archived and opts->>'private'='true' order by id limit 1", (u["id"],)).fetchone()
+            if r:
+                tid = r["id"]
+            else:
+                tid = c.execute("insert into timelines(name, created_by, opts) values ('Tugas pribadi', %s, %s) returning id",
+                                (u["id"], Jsonb({"private": True}))).fetchone()["id"]
+                c.execute("insert into members values (%s,%s,'owner')", (tid, u["id"]))
+
+            def fn(ts, tl):
+                t = plan.blank(None, False, today())
+                t["level"] = 0
+                t["id"] = c.execute("insert into tasks(timeline_id, pos, name, rev, created_by, created_at) values (%s, 1e9, '', 0, %s, now()) returning id",
+                                    (tid, u["id"])).fetchone()["id"]
+                t["version"] = 1
+                plan.apply_patch(t, {"name": name, "resource": u["username"]}, tl["calendar"])
+                ts.append(t)
+                return t["id"]
+            return {"ok": True, "timeline_id": tid, "id": mutate(c, tid, u, fn, "add", {"name": name})}
 
     @app.post("/api/myday/{task_id}", dependencies=[Depends(write_guard)])
     def myday_add(task_id: int, u=Depends(current_user)):
@@ -550,6 +614,8 @@ def routes(app):
                 extra = plan.clean_timeline(b)
             except (ValueError, TypeError, AttributeError) as e:
                 raise bad(e)
+            if "opts" in extra and (c.execute("select opts from timelines where id=%s", (tid,)).fetchone()["opts"] or {}).get("private"):
+                extra["opts"]["private"] = True  # a private-tasks timeline stays private
             for k, v in extra.items():
                 c.execute(f"update timelines set {k}=%s where id=%s", (Jsonb(v) if k in ("resources", "custom_cols", "workhours", "opts") else v, tid))
             mutate(c, tid, u, lambda ts, tl: None, "settings", {k: b[k] for k in ("name", "currency", "calendar", *extra) if k in b})
@@ -613,7 +679,7 @@ def routes(app):
                     t["level"] = 0 if not ts else ts[-1]["level"]
                 if isinstance(b.get("level"), int) and 0 <= b["level"] <= 9:  # Board: Add task (1) / Add a new bucket (0)
                     t["level"] = b["level"]
-                t["id"] = c.execute("insert into tasks(timeline_id, pos, name, rev) values (%s, 1e9, '', 0) returning id", (tid,)).fetchone()["id"]
+                t["id"] = c.execute("insert into tasks(timeline_id, pos, name, rev, created_by, created_at) values (%s, 1e9, '', 0, %s, now()) returning id", (tid, u["id"])).fetchone()["id"]
                 t["version"] = 1
                 try:
                     plan.apply_patch(t, dict(fields), tl["calendar"])
@@ -651,7 +717,7 @@ def routes(app):
                 nxt = None if was or t["parent"] or not plan.is_done(t) else plan.next_occurrence(t)
                 if nxt:  # Planner Repeat: completing a recurring task creates the next one; the series moves to it
                     n = {key: (list(v) if isinstance(v, list) else v) for key, v in t.items()}
-                    n["id"] = c.execute("insert into tasks(timeline_id, pos, name, rev) values (%s, 1e9, '', 0) returning id", (tid,)).fetchone()["id"]
+                    n["id"] = c.execute("insert into tasks(timeline_id, pos, name, rev, created_by, created_at) values (%s, 1e9, '', 0, %s, now()) returning id", (tid, u["id"])).fetchone()["id"]
                     n.update(start=nxt[0], finish=nxt[1], pct=0, status="", preds=[], astart=None, afinish=None,
                              cons="MSO" if t.get("cons") == "MSO" else t.get("cons"), cdate=nxt[0] if t.get("cons") == "MSO" else t.get("cdate"))
                     n["custom"] = dict(t.get("custom") or {})
@@ -789,7 +855,7 @@ def routes(app):
                 kids = []
                 for k, (s0, f0) in enumerate(dates):
                     n = {key: (list(v) if isinstance(v, list) else v) for key, v in t.items()}
-                    n["id"] = c.execute("insert into tasks(timeline_id, pos, name, rev) values (%s, 1e9, '', 0) returning id", (tid,)).fetchone()["id"]
+                    n["id"] = c.execute("insert into tasks(timeline_id, pos, name, rev, created_by, created_at) values (%s, 1e9, '', 0, %s, now()) returning id", (tid, u["id"])).fetchone()["id"]
                     n.update(name=f"{t['name']} {k + 1}"[:300], level=t["level"] + 1, start=s0, finish=f0, pct=0, status="", preds=[],
                              astart=None, afinish=None, cons="SNET", cdate=s0, parent=False, custom={})
                     kids.append(n)
@@ -809,7 +875,7 @@ def routes(app):
                 copies = []
                 for k, t in enumerate(ts[i:end]):
                     n = {key: (list(v) if isinstance(v, list) else v) for key, v in t.items()}
-                    n["id"] = c.execute("insert into tasks(timeline_id, pos, name, rev) values (%s, 1e9, '', 0) returning id", (tid,)).fetchone()["id"]
+                    n["id"] = c.execute("insert into tasks(timeline_id, pos, name, rev, created_by, created_at) values (%s, 1e9, '', 0, %s, now()) returning id", (tid, u["id"])).fetchone()["id"]
                     n["preds"] = []
                     n["name"] = t["name"] + (" (salinan)" if k == 0 else "")
                     copies.append(n)
@@ -836,8 +902,30 @@ def routes(app):
     def comments(tid: int, task_id: int, u=Depends(current_user)):
         with db.pool.connection() as c:
             need(c, tid, u, "viewer")
-            return [row(r) for r in c.execute("select m.id, m.body, m.at, m.user_id, coalesce(nullif(u.name,''), u.username) as who from comments m "
-                                              "left join users u on u.id=m.user_id where m.timeline_id=%s and m.task_id=%s order by m.at", (tid, task_id))]
+            out = [row(r) for r in c.execute("select m.id, m.body, m.at, m.user_id, coalesce(nullif(u.name,''), u.username) as who from comments m "
+                                             "left join users u on u.id=m.user_id where m.timeline_id=%s and m.task_id=%s order by m.at", (tid, task_id))]
+            reacts = {}
+            for r in c.execute("select r.comment_id, r.emoji, r.user_id, coalesce(nullif(u.name,''), u.username) n from reactions r join users u on u.id=r.user_id"
+                               " where r.comment_id = any(%s) order by r.emoji", ([m["id"] for m in out],)):
+                reacts.setdefault(r["comment_id"], {}).setdefault(r["emoji"], []).append({"id": r["user_id"], "name": r["n"]})
+            for m in out:
+                m["reactions"] = reacts.get(m["id"], {})
+            return out
+
+    @app.post("/api/timelines/{tid}/tasks/{task_id}/comments/{cid}/react", dependencies=[Depends(write_guard)])
+    async def react(tid: int, task_id: int, cid: int, request: Request, u=Depends(current_user)):
+        """Planner / Teams chat reactions: one click adds the emoji, a second click removes it."""
+        emoji = str((await request.json()).get("emoji") or "")
+        if emoji not in REACTIONS:
+            raise bad(ValueError("Reaksi tidak dikenal"))
+        with db.pool.connection() as c:
+            need(c, tid, u, "viewer")
+            if not c.execute("select 1 from comments where id=%s and task_id=%s and timeline_id=%s", (cid, task_id, tid)).fetchone():
+                raise HTTPException(404, "Komentar tidak ditemukan")
+            if not c.execute("delete from reactions where comment_id=%s and user_id=%s and emoji=%s", (cid, u["id"], emoji)).rowcount:
+                c.execute("insert into reactions values (%s,%s,%s)", (cid, u["id"], emoji))
+            notify(c, tid, {"type": "comment", "task": task_id})
+        return {"ok": True}
 
     @app.post("/api/timelines/{tid}/tasks/{task_id}/comments", dependencies=[Depends(write_guard)])
     async def add_comment(tid: int, task_id: int, request: Request, u=Depends(current_user)):
@@ -851,7 +939,8 @@ def routes(app):
             cid = c.execute("insert into comments(task_id, timeline_id, user_id, body) values (%s,%s,%s,%s) returning id",
                             (task_id, tid, u["id"], body)).fetchone()["id"]
             notify(c, tid, {"type": "comment", "task": task_id})
-            return {"ok": True, "id": cid}
+            sent = mention_mail(c, tid, task_id, u, body)
+            return {"ok": True, "id": cid, "mailed": sent}
 
     @app.delete("/api/timelines/{tid}/tasks/{task_id}/comments/{cid}", dependencies=[Depends(write_guard)])
     def del_comment(tid: int, task_id: int, cid: int, u=Depends(current_user)):
@@ -1006,7 +1095,7 @@ def routes(app):
                     nt = plan.blank(None, False, today())
                     f = plan.clean_patch({k: s.get(k) for k in ("name", "start", "finish", "pct", "priority", "resource", "notes", "ext_id", "astart", "afinish") if s.get(k) is not None})
                     plan.apply_patch(nt, f, tl["calendar"])
-                    nt.update(id=c.execute("insert into tasks(timeline_id, pos, name, rev) values (%s, 1e9, '', 0) returning id", (tid,)).fetchone()["id"],
+                    nt.update(id=c.execute("insert into tasks(timeline_id, pos, name, rev, created_by, created_at) values (%s, 1e9, '', 0, %s, now()) returning id", (tid, u["id"])).fetchone()["id"],
                               level=s["level"], version=1)
                     ts.insert(anchor + 1, nt)
                 plan.clamp_levels(ts)
@@ -1078,7 +1167,7 @@ def routes(app):
                 def fn(ts, tl, src=p.get("tasks") or []):
                     ids = {}
                     for s in src:
-                        ids[s.get("uid")] = c.execute("insert into tasks(timeline_id, pos, name, rev) values (%s, 1e9, '', 0) returning id", (tid,)).fetchone()["id"]
+                        ids[s.get("uid")] = c.execute("insert into tasks(timeline_id, pos, name, rev, created_by, created_at) values (%s, 1e9, '', 0, %s, now()) returning id", (tid, u["id"])).fetchone()["id"]
                     for s in src:
                         t = plan.blank(None, bool(s.get("milestone")), today())
                         f = {k: s.get(k) for k in plan.TEXT + plan.DATES + plan.MONEY + ("pct", "milestone", "work", "custom") if k in s or (k == "cons" and "constraint" in s)}

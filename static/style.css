@@ -260,3 +260,8 @@ button.bc-chk{cursor:pointer;padding:0;font:inherit;font-size:11px}button.bc-chk
 /* Planner My day (U411) */
 .my-greet{font-size:20px;font-weight:600;margin:4px 0 8px}.my-greet:empty{display:none}
 .sun{opacity:.35;padding:0 4px}.sun.on,.sun:hover,.sun:focus{opacity:1}
+.my-bar{gap:12px;flex-wrap:wrap}.seg{display:inline-flex;gap:0}.seg button[aria-pressed=true]{background:var(--c-accent);color:#fff}
+.my-board{display:flex;gap:12px;overflow-x:auto;margin-top:8px}.my-board .bcard{text-decoration:none;color:inherit}.bc-title{font-weight:600}
+.rx{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}.rx button{border:1px solid var(--line);border-radius:12px;padding:0 6px;background:transparent;font-size:12px}.rx button.on{border-color:var(--c-accent);background:color-mix(in srgb,var(--c-accent) 12%,transparent)}.rx .rx-add{opacity:.6}
+.nt-bar{display:flex;gap:4px}.nt-bar button{min-width:28px}.nt-prev{border:1px solid var(--line);border-radius:6px;padding:8px;min-height:40px;margin-top:6px}.nt-prev ul,.nt-prev ol{margin:0 0 0 18px;padding:0}
+.t-created{margin-top:8px}

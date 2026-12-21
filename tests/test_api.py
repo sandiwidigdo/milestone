@@ -252,3 +252,46 @@ def test_my_day_and_move_to_timeline(app):
     ts = ana.get(f"/api/timelines/{b}").json()["tasks"]
     assert [(t["name"], t["level"]) for t in ts] == [("Induk", 0), ("Anak", 1)]
     assert [c["body"] for c in ana.get(f"/api/timelines/{b}/tasks/{p}/comments").json()] == ["ikut pindah"]
+
+
+def test_units_night_shift_reactions_private_created_by(app):
+    from milestone import main as m, plan
+    ana, budi = client(app, "ana"), client(app, "budi")
+    tid = ana.post("/api/timelines", json={"name": "Unit"}, headers=H).json()["id"]
+    ana.put(f"/api/timelines/{tid}/members", json={"username": "budi", "role": "editor"}, headers=H)
+    a = ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "A", "start": "2026-03-02", "duration": 2, "resource": "Ana[50%]"}}, headers=H).json()
+    ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "B", "start": "2026-03-02", "duration": 2, "resource": "Ana[50%]"}}, headers=H)
+    assert plan.res_units({"resource": "Ana, Budi[50%]"}) == {"ana": 1.0, "budi": 0.5}
+    assert ana.get(f"/api/timelines/{tid}/overallocated").json() == {}  # 50% + 50% fits in 100%
+    ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "C", "start": "2026-03-02", "duration": 1, "resource": "Ana[50%]"}}, headers=H)
+    assert len(ana.get(f"/api/timelines/{tid}/overallocated").json()) == 3
+    ana.patch(f"/api/timelines/{tid}", json={"resources": [{"name": "Ana", "max": 200}]}, headers=H)  # Max. Units 200%
+    assert ana.get(f"/api/timelines/{tid}/overallocated").json() == {}
+    # created by / created at
+    assert a["task"]["created_by"] and a["task"]["created_at"]
+    # Night Shift: Tuesday..Saturday
+    n = ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "N", "start": "2026-03-06", "duration": 3, "custom": {"_cal": "night"}}}, headers=H).json()["task"]
+    assert (n["start"], n["finish"]) == ("2026-03-06", "2026-03-10")  # Fri, Sat, (Sun, Mon off), Tue
+    # chat reactions and @mention (no mail server set up -> nothing sent, message still saved)
+    cid = ana.post(f"/api/timelines/{tid}/tasks/{a['id']}/comments", json={"body": "Cek @budi"}, headers=H).json()
+    assert cid["mailed"] == 0
+    with m.db.pool.connection() as c:
+        assert {p["username"] for p in m.mentioned(c, tid, "Cek @budi dan @Ana")} == {"ana", "budi"}
+    url = f"/api/timelines/{tid}/tasks/{a['id']}/comments/{cid['id']}/react"
+    assert budi.post(url, json={"emoji": "👍"}, headers=H).json()["ok"]
+    assert ana.post(url, json={"emoji": "👍"}, headers=H).json()["ok"]
+    assert ana.post(url, json={"emoji": "x"}, headers=H).status_code == 400
+    cs = ana.get(f"/api/timelines/{tid}/tasks/{a['id']}/comments").json()
+    assert len(cs[0]["reactions"]["👍"]) == 2
+    ana.post(url, json={"emoji": "👍"}, headers=H)  # second click removes
+    assert len(ana.get(f"/api/timelines/{tid}/tasks/{a['id']}/comments").json()[0]["reactions"]["👍"]) == 1
+    # private tasks: only in the owner's My tasks, never in timeline lists
+    p = ana.post("/api/private", json={"name": "Beli kopi"}, headers=H).json()
+    ana.post("/api/private", json={"name": "Telepon vendor"}, headers=H)
+    mine = [t for t in ana.get("/api/mytasks").json()["tasks"] if t["private"]]
+    assert {t["name"] for t in mine} == {"Beli kopi", "Telepon vendor"} and len({t["timeline_id"] for t in mine}) == 1
+    assert p["timeline_id"] not in [t["id"] for t in ana.get("/api/timelines").json()["timelines"]]
+    assert p["timeline_id"] not in [t["id"] for t in client(app, "admin").get("/api/timelines").json()["timelines"]]
+    assert not [t for t in budi.get("/api/mytasks").json()["tasks"] if t["private"]]
+    ana.patch(f"/api/timelines/{p['timeline_id']}", json={"opts": {"costs": False}}, headers=H)
+    assert p["timeline_id"] not in [t["id"] for t in ana.get("/api/timelines").json()["timelines"]]

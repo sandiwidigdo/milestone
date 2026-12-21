@@ -221,10 +221,16 @@ def _check_cycles(tasks, idx, kids, anc):
             visit(i)
 
 
-def merge_cal(cal, others=(), all_days=False):
-    """Working time of a task: the project calendar, or every day (MS Project '24 Hours'), narrowed by each assigned
-    resource's calendar (working weekdays and days off). Falls back to the project calendar when nothing is left."""
-    base = {"days": list(range(7)), "holidays": []} if all_days else (cal or DEFAULT_CAL)
+NIGHT_DAYS = [1, 2, 3, 4, 5]  # MS Project Night Shift: 23:00-08:00 from Monday night to Saturday morning; at day
+# granularity the shift's 8-hour blocks fall on Tuesday..Saturday (Monday holds only its first hour)
+
+
+def merge_cal(cal, others=(), all_days=False, night=False):
+    """Working time of a task: the project calendar, every day (MS Project '24 Hours') or the Night Shift days, narrowed
+    by each assigned resource's calendar (working weekdays and days off). Falls back to the project calendar when
+    nothing is left."""
+    base = ({"days": list(range(7)), "holidays": []} if all_days else
+            {"days": NIGHT_DAYS, "holidays": (cal or DEFAULT_CAL).get("holidays") or []} if night else (cal or DEFAULT_CAL))
     days, hol = set(base.get("days") or DEFAULT_CAL["days"]), set(base.get("holidays") or [])
     for r in others:
         if r.get("days"):

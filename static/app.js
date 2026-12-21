@@ -104,7 +104,7 @@ async function api(path, body, method) {
 }
 let toastT;
 function toast(msg, bad) { const t = $("#toast"); t.textContent = msg; t.className = "toast" + (bad ? " bad" : ""); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3500); }
-function show(v) { document.querySelectorAll(".view").forEach((x) => { x.hidden = x.id !== "v-" + v; }); sideShow(v); for (const id of ["logout", "pw-btn", "acct-menu-btn"]) $("#" + id).hidden = v === "login"; $("#users-btn").hidden = $("#mail-btn").hidden = !S.me?.is_admin || v === "login"; $("#me-mail").hidden = v === "login"; }
+function show(v) { document.querySelectorAll(".view").forEach((x) => { x.hidden = x.id !== "v-" + v; }); sideShow(v); for (const id of ["logout", "pw-btn", "acct-menu-btn"]) $("#" + id).hidden = v === "login"; $("#users-btn").hidden = $("#mail-btn").hidden = !S.me?.is_admin || v === "login"; $("#me-mail").hidden = $("#notif-btn").hidden = $("#help-btn").hidden = v === "login"; }
 const canEdit = () => S.tl && ["owner", "editor"].includes(S.tl.role);
 
 // ---- routing: #/ list, #/t/<id> timeline, #/users ------------------------------------------------------------------
@@ -236,7 +236,7 @@ function dashboard(tls) {
 // ---- timeline -----------------------------------------------------------------------------------------------------
 async function openTimeline(id) {
   const d = await api(`/api/timelines/${id}`);
-  S.tl = d; S.tasks = d.tasks; S.rev = d.rev; S.peers.clear(); S.fold.clear();
+  S.tl = d; S.tasks = d.tasks; S.rev = d.rev; S.peers.clear(); S.fold.clear(); $("#v-tl").dataset.theme = d.theme || "";
   show("tl"); render(); toToday(); openWs(id);
   if (S.openAfter) { const t = S.openAfter; S.openAfter = null; if (S.tasks.some((x) => x.id === t)) { selectTask(t); openTask(t); } }
   recent()[id] = Date.now(); localStorage.setItem("ms-recent", JSON.stringify(S.recent)); pinBtn(); sidePins();
@@ -975,7 +975,7 @@ function openSettings(tab) {
   const cal = S.tl.calendar, o = S.tl.opts || {}, own = S.tl.role === "owner"; $("#g-name").value = S.tl.name; $("#g-cur").value = S.tl.currency;
   $("#g-days").innerHTML = [6, 0, 1, 2, 3, 4, 5].map((i) => `<label class="inline"><input type="checkbox" value="${i}"${cal.days.includes(i) ? " checked" : ""}> ${["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"][i]}</label>`).join("");
   $("#g-hol").value = cal.holidays.join("\n"); $("#g-msg").textContent = "";
-  $("#g-lead").value = S.tl.lead || ""; $("#g-budget").value = S.tl.budget ?? ""; $("#g-sd").value = S.tl.status_date || ""; $("#g-lang").value = LANG(); $("#g-ws").value = S.tl.workhours?.start || "09:00"; $("#g-we").value = S.tl.workhours?.end || "18:00";
+  $("#g-lead").value = S.tl.lead || ""; $("#g-budget").value = S.tl.budget ?? ""; $("#g-sd").value = S.tl.status_date || ""; $("#g-theme").value = S.tl.theme || ""; $("#g-tpl").checked = !!S.tl.template; $("#g-lang").value = LANG(); $("#g-ws").value = S.tl.workhours?.start || "09:00"; $("#g-we").value = S.tl.workhours?.end || "18:00";
   $("#g-res").value = (S.tl.resources || []).map((r) => [r.name, r.rate, r.dept, (r.days || []).map((d) => RDAYS[d]).join(","), (r.off || []).join(" "), r.max && r.max !== 100 ? r.max + "%" : ""].join(" ; ").replace(/( ; )+$/, "")).join("\n"); $("#g-cols").value = (S.tl.custom_cols || []).join("\n");
   $("#g-costs").checked = o.costs !== false; $("#g-autocost").checked = o.auto_cost !== false;
   document.querySelectorAll('[name="g-pct"]').forEach((r) => { r.checked = r.value === (o.pct_mode || "weighted"); });
@@ -988,11 +988,12 @@ async function saveSettings() {
   try {
     await api(`/api/timelines/${S.tl.id}`, {name: $("#g-name").value, currency: $("#g-cur").value,
       calendar: {days: [...document.querySelectorAll("#g-days input:checked")].map((x) => +x.value), holidays: $("#g-hol").value.split(/[\s,;]+/).filter(Boolean)},
-      lead: $("#g-lead").value, budget: $("#g-budget").value === "" ? null : +$("#g-budget").value, workhours: {start: $("#g-ws").value, end: $("#g-we").value}, status_date: $("#g-sd").value || "",
+      lead: $("#g-lead").value, budget: $("#g-budget").value === "" ? null : +$("#g-budget").value, workhours: {start: $("#g-ws").value, end: $("#g-we").value}, status_date: $("#g-sd").value || "", theme: $("#g-theme").value, template: $("#g-tpl").checked,
       resources: $("#g-res").value.split("\n").map((l) => l.split(";").map((x) => x.trim())).filter((a) => a[0]).map(([name, rate, dept, days, off, max]) => ({name, max: +String(max || "").replace(/[^\d.]/g, "") || 100, rate: +String(rate || 0).replace(/[^\d.]/g, "") || 0, dept: dept || "",
         days: (days || "").split(/[,\s]+/).map((d) => RDAYS.findIndex((x) => x.toLowerCase() === d.slice(0, 3).toLowerCase())).filter((i) => i >= 0), off: (off || "").split(/[,\s]+/).filter(Boolean)})),
       custom_cols: $("#g-cols").value.split("\n").map((x) => x.trim()).filter(Boolean),
       opts: {costs: $("#g-costs").checked, auto_cost: $("#g-autocost").checked, pct_mode: document.querySelector('[name="g-pct"]:checked')?.value, parent_dur: document.querySelector('[name="g-pdur"]:checked')?.value}}, "PATCH");
+    S.tl.theme = $("#g-theme").value; S.tl.template = $("#g-tpl").checked; $("#v-tl").dataset.theme = S.tl.theme;
     await refresh(); $("#g-msg").textContent = ""; toast("Pengaturan disimpan");
   } catch (err) { $("#g-msg").textContent = err.message; }
 }
@@ -1067,7 +1068,28 @@ function picList() {
 }
 $("#plan-table").addEventListener("click", (e) => { const b = e.target.closest("[data-pin]"); if (b) pinToggle(+b.dataset.pin); });
 $("#pin-btn").addEventListener("click", () => S.tl && pinToggle(S.tl.id));
-$("#new-tl").addEventListener("click", async () => { const n = prompt("Nama timeline"); if (!n) return; try { const r = await api("/api/timelines", {name: n}); location.hash = `#/t/${r.id}`; } catch (err) { toast(err.message, true); } });
+// New timeline: blank or from a template (Planner: Create a plan > templates)
+$("#new-tl").addEventListener("click", async () => {
+  $("#n-name").value = ""; $("#n-start").value = new Date().toISOString().slice(0, 10); $("#n-note").textContent = "";
+  let tpls = []; try { tpls = await api("/api/templates"); } catch { /* blank only */ }
+  $("#n-tpl").innerHTML = `<option value="">${tr("Timeline kosong")}</option>` + tpls.map((t) => `<option value="${t.id}">${esc(t.name)} (${t.tasks} ${tr("tugas")})</option>`).join("");
+  $("#n-startl").hidden = true; $("#d-new").showModal(); $("#n-name").focus();
+});
+$("#n-tpl").addEventListener("change", () => { $("#n-startl").hidden = !$("#n-tpl").value; if ($("#n-tpl").value && !$("#n-name").value) $("#n-name").value = $("#n-tpl").selectedOptions[0].textContent.replace(/ \(\d+ .*\)$/, ""); });
+$("#n-x").addEventListener("click", () => $("#d-new").close());
+$("#n-form").addEventListener("submit", async (e) => {
+  e.preventDefault(); const name = $("#n-name").value.trim(); if (!name) return;
+  try {
+    const tpl = $("#n-tpl").value, r = tpl ? await api(`/api/templates/${tpl}/use`, {name, start: $("#n-start").value}) : await api("/api/timelines", {name});
+    $("#d-new").close(); location.hash = `#/t/${r.id ?? r.timelines[0]}`;
+  } catch (err) { $("#n-note").textContent = err.message; }
+});
+// Planner Settings > Notifications
+$("#notif-btn").addEventListener("click", async () => { const p = await api("/api/me/prefs"); for (const k of ["assign", "mention", "digest"]) $("#nf-" + k).checked = p[k]; $("#d-notif").showModal(); });
+$("#nf-x").addEventListener("click", () => $("#d-notif").close());
+$("#nf-save").addEventListener("click", async () => { try { await api("/api/me/prefs", {assign: $("#nf-assign").checked, mention: $("#nf-mention").checked, digest: $("#nf-digest").checked}, "PUT"); $("#d-notif").close(); toast(tr("Pengaturan notifikasi disimpan")); } catch (err) { toast(err.message, true); } });
+$("#help-btn").addEventListener("click", () => { $("#h-ver").textContent = `${tr("Masuk sebagai")} ${S.me?.name || S.me?.username || ""}`; $("#d-help").showModal(); });
+$("#h-x").addEventListener("click", () => $("#d-help").close());
 $("#import").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   try {

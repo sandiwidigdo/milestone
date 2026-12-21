@@ -30,6 +30,8 @@ COLS = ("pos", "level", "name", "start", "finish", "pct", "status", "priority", 
         "bfinish", "astart", "afinish", "preds", "cons", "cdate", "bcost", "fcost", "acost", "wbs", "parent", "duration", "work", "custom", "deadline", "ext_id")
 JSONCOLS = ("preds", "custom")
 ROLES = ("owner", "editor", "viewer")
+THEMES = ("", "blue", "teal", "green", "amber", "rose", "purple", "slate")  # Planner plan backgrounds (colour themes)
+PREFS = {"digest": True, "mention": True, "assign": True}  # Planner Settings > Notifications
 REACTIONS = ("👍", "❤️", "😆", "😮", "😢", "😡")
 limiter = auth.RateLimit()
 
@@ -116,7 +118,7 @@ def mentioned(c, tid, body):
     tags = {m.lower() for m in re.findall(r"(?:^|\s)@([\w.-]+)", body)}
     if not tags:
         return []
-    rows = c.execute("select u.id, u.username, u.name, u.email from members m join users u on u.id=m.user_id where m.timeline_id=%s and u.active",
+    rows = c.execute("select u.id, u.username, u.name, u.email, u.prefs from members m join users u on u.id=m.user_id where m.timeline_id=%s and u.active",
                      (tid,)).fetchall()
     return [r for r in rows if r["username"].lower() in tags or (r["name"] and r["name"].split()[0].lower() in tags)]
 
@@ -124,7 +126,7 @@ def mentioned(c, tid, body):
 def mention_mail(c, tid, task_id, u, body):
     """Planner @mention: e-mail every mentioned member who has an address, when outgoing e-mail is set up. Best effort:
     the chat message is saved even when sending fails; mail goes out on a background thread. Returns the number queued."""
-    people = [p for p in mentioned(c, tid, body) if p["email"] and p["id"] != u["id"]]
+    people = [p for p in mentioned(c, tid, body) if p["email"] and p["id"] != u["id"] and (p["prefs"] or {}).get("mention", True)]
     s = mailer.get(c) if people else {}
     if not people or not s.get("host") or not s.get("sender"):
         return 0
@@ -139,6 +141,34 @@ def mention_mail(c, tid, task_id, u, body):
             except Exception:  # noqa: BLE001 - mail is a courtesy; the comment is already saved
                 pass
     threading.Thread(target=go, daemon=True).start()
+    return len(people)
+
+
+def assign_mail(c, tid, task_id, before, u):
+    """Planner "someone assigns a task to me": e-mail members newly named in the task's PIC field (pref "assign")."""
+    t = c.execute("select t.name, t.resource, l.name tl from tasks t join timelines l on l.id=t.timeline_id where t.id=%s", (task_id,)).fetchone()
+    now = {x.strip().lower() for x in re.sub(r"\[.*?\]", "", t["resource"] or "").replace(";", ",").split(",") if x.strip()}
+    new = now - {x.strip().lower() for x in re.sub(r"\[.*?\]", "", before or "").replace(";", ",").split(",") if x.strip()}
+    if not new:
+        return 0
+    s = mailer.get(c)
+    if not s.get("host") or not s.get("sender"):
+        return 0
+    rows = c.execute("select u.id, u.username, u.name, u.email, u.prefs from members m join users u on u.id=m.user_id where m.timeline_id=%s and u.active", (tid,)).fetchall()
+    people = [r for r in rows if r["email"] and r["id"] != u["id"] and (r["prefs"] or {}).get("assign", True)
+              and {r["username"].lower(), (r["name"] or "").lower(), r["email"].lower(), r["email"].split("@")[0].lower()} & new]
+    who, link = u.get("name") or u["username"], (s.get("base_url") or "").rstrip("/") + f"/#/t/{tid}"
+    text = f"{who} menugaskan tugas \"{t['name']}\" ({t['tl']}) kepada Anda.\n\n{link}"
+    body = f"<p>{html.escape(who)} menugaskan tugas <b>{html.escape(t['name'])}</b> ({html.escape(t['tl'])}) kepada Anda.</p><p><a href=\"{html.escape(link)}\">{html.escape(link)}</a></p>"
+
+    def go():
+        for p in people:
+            try:
+                mailer.send(s, p["email"], f"Tugas baru untuk Anda: {t['name']}", text, body)
+            except Exception:  # noqa: BLE001 - courtesy mail
+                pass
+    if people:
+        threading.Thread(target=go, daemon=True).start()
     return len(people)
 
 
@@ -489,6 +519,56 @@ def routes(app):
         out.sort(key=lambda x: (x["state"] == "done", x["finish"] or "9999", x["timeline"]))
         return {"tasks": out, "today": today()}
 
+    @app.get("/api/me/prefs")
+    def get_prefs(u=Depends(current_user)):
+        with db.pool.connection() as c:
+            return {**PREFS, **(c.execute("select prefs from users where id=%s", (u["id"],)).fetchone()["prefs"] or {})}
+
+    @app.put("/api/me/prefs", dependencies=[Depends(write_guard)])
+    async def put_prefs(request: Request, u=Depends(current_user)):
+        """Planner Settings > Notifications: which e-mails this person gets (daily digest, @mention, assigned to me)."""
+        b = await request.json()
+        p = {k: bool(b.get(k, d)) for k, d in PREFS.items()}
+        with db.pool.connection() as c:
+            c.execute("update users set prefs=%s where id=%s", (Jsonb(p), u["id"]))
+        return p
+
+    @app.get("/api/templates")
+    def templates(u=Depends(current_user)):
+        """Planner plan templates: timelines their owner published as a template, open to every user to start from."""
+        with db.pool.connection() as c:
+            return [{**row(r), "tasks": c.execute("select count(*) n from tasks where timeline_id=%s and not deleted", (r["id"],)).fetchone()["n"]}
+                    for r in c.execute("select t.id, t.name, coalesce(nullif(u.name,''), u.username) owner_name from timelines t left join users u on u.id=t.created_by"
+                                       " where t.template and not t.archived order by t.name").fetchall()]
+
+    @app.post("/api/templates/{tid}/use", dependencies=[Depends(write_guard)])
+    async def use_template(tid: int, request: Request, u=Depends(current_user)):
+        """Create a timeline from a template: same buckets, tasks, durations, links and settings; dates move so the
+        template starts on the chosen date (default today); PIC, progress and actuals are cleared."""
+        b = await request.json()
+        with db.pool.connection() as c:
+            tl = c.execute("select * from timelines where id=%s and template and not archived", (tid,)).fetchone()
+            if not tl:
+                raise HTTPException(404, "Template tidak ditemukan")
+            doc = backup_doc(c, [row(tl)])
+        p = doc["projects"][0]
+        p["name"] = str(b.get("name") or p["name"]).strip()[:120] or p["name"]
+        try:
+            day0 = dt.date.fromisoformat(b.get("start") or today())
+        except ValueError as e:
+            raise bad(e)
+        firsts = [t["start"] for t in p["tasks"] if t.get("start")]
+        shift = (day0 - dt.date.fromisoformat(min(firsts))).days if firsts else 0
+        for t in p["tasks"]:
+            for k in plan.DATES:
+                if k in ("bstart", "bfinish", "astart", "afinish"):
+                    t[k] = None
+                elif t.get(k):
+                    t[k] = (dt.date.fromisoformat(t[k]) + dt.timedelta(days=shift)).isoformat()
+            t.update(resource="", pct=0, status="", acost=None, bcost=None)
+        p.pop("planner_plan", None)
+        return await import_doc(doc, u)
+
     @app.post("/api/private", dependencies=[Depends(write_guard)])
     async def add_private(request: Request, u=Depends(current_user)):
         """Planner My tasks > Private tasks: a to-do outside every shared plan. It lives in the user's own hidden
@@ -614,11 +694,17 @@ def routes(app):
                 extra = plan.clean_timeline(b)
             except (ValueError, TypeError, AttributeError) as e:
                 raise bad(e)
+            if "theme" in b:
+                if b["theme"] not in THEMES:
+                    raise bad(ValueError("Latar tidak dikenal"))
+                c.execute("update timelines set theme=%s where id=%s", (b["theme"], tid))
+            if "template" in b:
+                c.execute("update timelines set template=%s where id=%s", (bool(b["template"]), tid))
             if "opts" in extra and (c.execute("select opts from timelines where id=%s", (tid,)).fetchone()["opts"] or {}).get("private"):
                 extra["opts"]["private"] = True  # a private-tasks timeline stays private
             for k, v in extra.items():
                 c.execute(f"update timelines set {k}=%s where id=%s", (Jsonb(v) if k in ("resources", "custom_cols", "workhours", "opts") else v, tid))
-            mutate(c, tid, u, lambda ts, tl: None, "settings", {k: b[k] for k in ("name", "currency", "calendar", *extra) if k in b})
+            mutate(c, tid, u, lambda ts, tl: None, "settings", {k: b[k] for k in ("name", "currency", "calendar", "theme", "template", *extra) if k in b})
         return {"ok": True}
 
     @app.post("/api/timelines/{tid}/archive", dependencies=[Depends(write_guard)])
@@ -690,6 +776,8 @@ def routes(app):
                 plan.clamp_levels(ts)
                 return t["id"]
             new_id = mutate(c, tid, u, fn, "add", {"name": fields.get("name")})
+            if fields.get("resource"):
+                assign_mail(c, tid, new_id, "", u)
             return {"ok": True, "id": new_id, "task": row(c.execute("select * from tasks where id=%s", (new_id,)).fetchone())}
 
     @app.patch("/api/timelines/{tid}/tasks/{task_id}", dependencies=[Depends(write_guard)])
@@ -723,11 +811,14 @@ def routes(app):
                     n["custom"] = dict(t.get("custom") or {})
                     t["custom"] = {k: v for k, v in (t.get("custom") or {}).items() if k != "_repeat"}
                     ts.insert(find(ts, task_id) + 1, n)
+            before = (c.execute("select resource from tasks where id=%s", (task_id,)).fetchone() or {}).get("resource")
             try:
                 mutate(c, tid, u, fn, "edit", {"task": task_id, "fields": sorted(fields)})
             except Conflict as e:
                 c.rollback()
                 raise e
+            if "resource" in fields:
+                assign_mail(c, tid, task_id, before, u)
             return {"ok": True, "task": row(c.execute("select * from tasks where id=%s", (task_id,)).fetchone())}
 
     @app.post("/api/timelines/{tid}/tasks/{task_id}/move", dependencies=[Depends(write_guard)])

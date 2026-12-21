@@ -98,7 +98,7 @@ def collect(c, today, days_ahead, want_late=True, want_soon=True):
     tls = c.execute("select id, name from timelines where not archived").fetchall()
     for tl in tls:
         mem = c.execute("select u.id, u.username, u.name, u.email, m.role from members m join users u on u.id=m.user_id"
-                        " where m.timeline_id=%s and u.active", (tl["id"],)).fetchall()
+                        " where m.timeline_id=%s and u.active and coalesce((u.prefs->>'digest')::boolean, true)", (tl["id"],)).fetchall()
         keys = {}
         for u in mem:
             for k in (u["username"], u["name"], u["email"]):

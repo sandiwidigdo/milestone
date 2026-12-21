@@ -56,6 +56,9 @@ alter table tasks add column if not exists created_by int references users(id);
 alter table tasks add column if not exists created_at timestamptz;
 create table if not exists reactions(comment_id bigint not null references comments(id) on delete cascade,
   user_id int not null references users(id) on delete cascade, emoji text not null, primary key(comment_id, user_id, emoji));
+alter table timelines add column if not exists template boolean not null default false;
+alter table timelines add column if not exists theme text not null default '';
+alter table users add column if not exists prefs jsonb not null default '{}';
 create table if not exists mail_log(user_id int not null references users(id), day date not null, primary key(user_id, day));
 """
 

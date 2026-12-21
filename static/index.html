@@ -20,6 +20,8 @@
       <button type="button" class="ghost" id="mail-btn" role="menuitem" hidden>Pengaturan email</button>
       <button type="button" class="ghost" id="me-mail" role="menuitem" hidden>Email saya</button>
       <button type="button" class="ghost" id="pw-btn" role="menuitem" hidden>Ganti password</button>
+      <button type="button" class="ghost" id="notif-btn" role="menuitem" hidden>Notifikasi</button>
+      <button type="button" class="ghost" id="help-btn" role="menuitem" hidden>Bantuan &amp; tentang</button>
     </div>
   </div>
   <button type="button" class="ghost icon" id="logout" title="Keluar" aria-label="Keluar" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button>
@@ -376,6 +378,8 @@
         <label>Jam kerja mulai <input id="g-ws" type="time"></label>
         <label>Jam kerja selesai <input id="g-we" type="time"></label>
         <label>Bahasa / Language <select id="g-lang" data-noi18n><option value="id">Bahasa Indonesia</option><option value="en">English</option></select> <span class="small muted">(tersimpan di browser ini)</span></label>
+        <label>Latar timeline <select id="g-theme"><option value="">Bawaan</option><option value="blue">Biru</option><option value="teal">Toska</option><option value="green">Hijau</option><option value="amber">Kuning</option><option value="rose">Merah muda</option><option value="purple">Ungu</option><option value="slate">Abu-abu</option></select></label>
+        <label class="inline"><input type="checkbox" id="g-tpl"> Publikasikan sebagai template (semua pengguna bisa membuat timeline dari sini)</label>
         <label>Status date <input id="g-sd" type="date"> <span class="small muted">kosong = hari ini; dipakai progress line dan Mark on Track</span></label>
         <label class="full">Tanggal libur (1 per baris, YYYY-MM-DD) <textarea id="g-hol" rows="3"></textarea></label>
         <span class="full small">Durasi (HK) tugas induk:
@@ -483,6 +487,40 @@
 </dialog>
 
 
+<dialog id="d-new" class="dlg" aria-labelledby="n-title">
+  <form method="dialog" id="n-form">
+    <h2 id="n-title">Buat timeline</h2>
+    <label>Nama timeline <input id="n-name" required maxlength="120"></label>
+    <label>Mulai dari <select id="n-tpl"><option value="">Timeline kosong</option></select></label>
+    <label id="n-startl" hidden>Tanggal mulai <input id="n-start" type="date"></label>
+    <p class="small muted" id="n-note"></p>
+    <div class="row end"><button type="button" class="ghost" id="n-x">Batal</button><button type="submit" id="n-ok">Buat</button></div>
+  </form>
+</dialog>
+<dialog id="d-notif" class="dlg" aria-labelledby="nf-title">
+  <h2 id="nf-title">Notifikasi</h2>
+  <p class="small muted">Email dikirim ke alamat di Email saya, bila admin sudah mengatur server email.</p>
+  <label class="inline"><input type="checkbox" id="nf-assign"> Seseorang menugaskan tugas kepada saya</label>
+  <label class="inline"><input type="checkbox" id="nf-mention"> Seseorang menyebut saya (@) di obrolan tugas</label>
+  <label class="inline"><input type="checkbox" id="nf-digest"> Ringkasan harian tugas saya yang terlambat atau segera jatuh tempo</label>
+  <div class="row end"><button type="button" class="ghost" id="nf-x">Batal</button><button type="button" id="nf-save">Simpan</button></div>
+</dialog>
+<dialog id="d-help" class="dlg" aria-labelledby="h-title">
+  <h2 id="h-title">Bantuan &amp; tentang Milestone</h2>
+  <p>Milestone adalah aplikasi timeline proyek bersama yang memadukan Gantt (gaya Microsoft Project) dengan Board, Kalender dan Tugas saya (gaya Microsoft Planner).</p>
+  <h3>Pintasan keyboard</h3>
+  <table class="dtable"><tbody>
+    <tr><td>Ctrl+Z / Ctrl+Y</td><td>Undo / Redo</td></tr>
+    <tr><td>Enter / Spasi</td><td>Buka tugas yang dipilih (Board)</td></tr>
+    <tr><td>Panah atas / bawah</td><td>Pindah antar tugas (Board)</td></tr>
+    <tr><td>Ctrl+Panah atas / bawah</td><td>Pindahkan tugas (Board)</td></tr>
+    <tr><td>Enter (obrolan)</td><td>Kirim pesan; Shift+Enter untuk baris baru</td></tr>
+  </tbody></table>
+  <h3>Dokumentasi</h3>
+  <p><a href="https://github.com/sandiwidigdo/milestone#readme" target="_blank" rel="noopener noreferrer">README di GitHub</a> · Lisensi Apache-2.0</p>
+  <p class="small muted" id="h-ver"></p>
+  <div class="row end"><button type="button" id="h-x">Tutup</button></div>
+</dialog>
 <dialog id="d-audit" class="dlg" aria-labelledby="a-title">
   <form method="dialog"><h3 id="a-title">Riwayat perubahan</h3><div class="scroll tall"><table id="a-table"></table></div>
     <div class="bar"><span class="sp"></span><button type="button" class="ghost" id="a-close">Tutup</button></div></form>

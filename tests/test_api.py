@@ -295,3 +295,27 @@ def test_units_night_shift_reactions_private_created_by(app):
     assert not [t for t in budi.get("/api/mytasks").json()["tasks"] if t["private"]]
     ana.patch(f"/api/timelines/{p['timeline_id']}", json={"opts": {"costs": False}}, headers=H)
     assert p["timeline_id"] not in [t["id"] for t in ana.get("/api/timelines").json()["timelines"]]
+
+
+def test_templates_theme_and_notification_prefs(app):
+    ana, citra = client(app, "ana"), client(app, "citra")
+    tid = ana.post("/api/timelines", json={"name": "Template audit"}, headers=H).json()["id"]
+    b = ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "Persiapan", "start": "2026-03-02", "duration": 2, "resource": "Ana", "pct": 50}}, headers=H).json()["id"]
+    k = ana.post(f"/api/timelines/{tid}/tasks", json={"fields": {"name": "Audit", "start": "2026-03-04", "duration": 3}}, headers=H).json()["id"]
+    ana.patch(f"/api/timelines/{tid}/tasks/{k}", json={"fields": {"preds": [{"id": b, "type": "FS", "lag": 0}]}}, headers=H)
+    assert ana.patch(f"/api/timelines/{tid}", json={"theme": "neon"}, headers=H).status_code == 400
+    assert ana.patch(f"/api/timelines/{tid}", json={"theme": "teal", "template": True}, headers=H).status_code == 200
+    tl = ana.get(f"/api/timelines/{tid}").json()
+    assert tl["theme"] == "teal" and tl["template"] is True
+    tpls = citra.get("/api/templates").json()  # every user sees published templates
+    assert [t["name"] for t in tpls if t["id"] == tid] == ["Template audit"] and tpls[0]["tasks"] >= 2
+    r = citra.post(f"/api/templates/{tid}/use", json={"name": "Audit Q2", "start": "2026-04-06"}, headers=H).json()
+    new = citra.get(f"/api/timelines/{r['timelines'][0]}").json()
+    ts = {t["name"]: t for t in new["tasks"]}
+    assert new["name"] == "Audit Q2" and ts["Persiapan"]["start"] == "2026-04-06" and ts["Persiapan"]["resource"] == "" and not ts["Persiapan"]["pct"]
+    assert ts["Audit"]["preds"] and ts["Audit"]["start"] > ts["Persiapan"]["finish"]
+    assert citra.post("/api/templates/999999/use", json={}, headers=H).status_code == 404
+    # notification settings
+    assert ana.get("/api/me/prefs").json() == {"digest": True, "mention": True, "assign": True}
+    assert ana.put("/api/me/prefs", json={"digest": False, "mention": True, "assign": False}, headers=H).json()["digest"] is False
+    assert ana.get("/api/me/prefs").json()["assign"] is False

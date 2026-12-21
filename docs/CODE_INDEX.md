@@ -511,7 +511,7 @@ milestone/schedule.py:257  def     slack — Total slack (working days) and crit
 
 ## 2. Web front-end
 
-### `static/app.js` — 1664 lines
+### `static/app.js` — 1673 lines
 
 Milestone browser app: timelines shared by many accounts, edited together.
 
@@ -575,125 +575,126 @@ static/app.js:373   fn      selectTask
 static/app.js:378   fn      dueOf
 static/app.js:386   fn      visible
 static/app.js:388   fn      hasRes
-static/app.js:390   fn      hit
-static/app.js:400   fn      kpis
-static/app.js:406   fn      sum
-static/app.js:409   fn      k
-static/app.js:422   fn      wkStart
-static/app.js:423   fn      wkNo
-static/app.js:424   fn      Qr
-static/app.js:425   fn      header
-static/app.js:446   fn      body
-static/app.js:504   fn      costOn
-static/app.js:521   fn      colDef
-static/app.js:525   fn      xcols
-static/app.js:526   fn      succOf
-static/app.js:529   fn      split
-static/app.js:531   fn      leftW
-static/app.js:532   fn      sortMark
-static/app.js:533   fn      left
-static/app.js:543   fn      cell
-static/app.js:556   fn      rowMenu
-static/app.js:567   fn      rowMenuClick
-static/app.js:572   fn      T
-static/app.js:587   fn      gantt
-static/app.js:593   fn      x
-static/app.js:604   fn      cellKind
-static/app.js:610   fn      cellRaw
-static/app.js:616   fn      cellFields
-static/app.js:632   fn      cellEdit
-static/app.js:642   fn      finish
-static/app.js:667   fn      render
-static/app.js:691   fn      tr
-static/app.js:696   fn      isBucket
-static/app.js:697   fn      leaves
-static/app.js:698   fn      checklist
-static/app.js:699   fn      bucketOf
-static/app.js:700   fn      initials
-static/app.js:701   fn      people
-static/app.js:711   fn      labels
-static/app.js:712   fn      labelHue
-static/app.js:713   fn      card
-static/app.js:728   fn      board
-static/app.js:747   fn      occurrences
-static/app.js:749   fn      p
-static/app.js:750   fn      step
-static/app.js:758   fn      calendar
-static/app.js:792   fn      lo0
-static/app.js:793   fn      stacked
-static/app.js:801   fn      charts
-static/app.js:803   fn      by
-static/app.js:814   fn      network
-static/app.js:838   fn      goals
-static/app.js:846   fn      loadGoals
-static/app.js:847   fn      goalDlg
-static/app.js:860   fn      toToday
-static/app.js:864   fn      openTask
-static/app.js:897   fn      richText
-static/app.js:898   fn      inl
-static/app.js:909   fn      notesPrev
-static/app.js:917   fn      predList
-static/app.js:924   fn      smSync
-static/app.js:930   fn      linksOf
-static/app.js:931   fn      linkList
-static/app.js:937   fn      kb
-static/app.js:938   fn      fileList
-static/app.js:954   fn      chatLoad
-static/app.js:957   fn      mention
-static/app.js:961   fn      tiTab
-static/app.js:966   fn      formFields
-static/app.js:985   fn      saveTask
-static/app.js:998   fn      closeTask
-static/app.js:999   fn      taskAction
-static/app.js:1008  fn      gridClick
-static/app.js:1026  fn      gridChange
-static/app.js:1035  fn      shareTable
-static/app.js:1038  fn      share
-static/app.js:1042  fn      setTab
-static/app.js:1047  fn      openSettings
-static/app.js:1060  fn      saveSettings
-static/app.js:1073  fn      colsTable
-static/app.js:1081  fn      colsSave
-static/app.js:1085  fn      projTable
-static/app.js:1090  fn      openAudit
-static/app.js:1096  fn      openUsers
-static/app.js:1137  fn      picList
-static/app.js:1212  fn      boardRename
-static/app.js:1223  fn      bucketMenu
-static/app.js:1230  fn      close
-static/app.js:1231  fn      out
-static/app.js:1311  fn      isoOf
-static/app.js:1312  fn      zoneOf
-static/app.js:1334  fn      nameEdit
-static/app.js:1443  fn      download
-static/app.js:1446  fn      fileName
-static/app.js:1447  fn      backup
-static/app.js:1450  fn      exportCsv
-static/app.js:1460  fn      importFile
-static/app.js:1472  fn      plState
-static/app.js:1478  fn      plRun
-static/app.js:1489  fn      poll
-static/app.js:1512  fn      viewForm
-static/app.js:1520  fn      viewSave
-static/app.js:1537  fn      menuSet
-static/app.js:1564  fn      mailForm
-static/app.js:1569  fn      mailAuthUI
-static/app.js:1589  fn      poll
-static/app.js:1619  fn      presetOf
-static/app.js:1637  fn      mailMsg
+static/app.js:391   fn      hit
+static/app.js:404   fn      kpis
+static/app.js:410   fn      sum
+static/app.js:413   fn      k
+static/app.js:426   fn      wkStart
+static/app.js:427   fn      wkNo
+static/app.js:428   fn      Qr
+static/app.js:429   fn      header
+static/app.js:450   fn      body
+static/app.js:508   fn      costOn
+static/app.js:525   fn      colDef
+static/app.js:529   fn      xcols
+static/app.js:530   fn      succOf
+static/app.js:533   fn      split
+static/app.js:535   fn      leftW
+static/app.js:536   fn      sortMark
+static/app.js:537   fn      left
+static/app.js:547   fn      cell
+static/app.js:560   fn      rowMenu
+static/app.js:571   fn      rowMenuClick
+static/app.js:576   fn      T
+static/app.js:591   fn      gantt
+static/app.js:597   fn      x
+static/app.js:608   fn      cellKind
+static/app.js:614   fn      cellRaw
+static/app.js:620   fn      cellFields
+static/app.js:636   fn      cellEdit
+static/app.js:646   fn      finish
+static/app.js:671   fn      render
+static/app.js:696   fn      tr
+static/app.js:701   fn      isBucket
+static/app.js:702   fn      leaves
+static/app.js:703   fn      checklist
+static/app.js:704   fn      bucketOf
+static/app.js:705   fn      initials
+static/app.js:706   fn      people
+static/app.js:716   fn      labels
+static/app.js:717   fn      labelHue
+static/app.js:718   fn      card
+static/app.js:733   fn      board
+static/app.js:752   fn      occurrences
+static/app.js:754   fn      p
+static/app.js:755   fn      step
+static/app.js:763   fn      calendar
+static/app.js:797   fn      lo0
+static/app.js:798   fn      stacked
+static/app.js:806   fn      charts
+static/app.js:808   fn      by
+static/app.js:819   fn      network
+static/app.js:843   fn      goals
+static/app.js:851   fn      loadGoals
+static/app.js:852   fn      goalDlg
+static/app.js:865   fn      toToday
+static/app.js:869   fn      openTask
+static/app.js:902   fn      richText
+static/app.js:903   fn      inl
+static/app.js:914   fn      notesPrev
+static/app.js:922   fn      predList
+static/app.js:929   fn      smSync
+static/app.js:935   fn      linksOf
+static/app.js:936   fn      linkList
+static/app.js:942   fn      kb
+static/app.js:943   fn      fileList
+static/app.js:959   fn      chatLoad
+static/app.js:962   fn      mention
+static/app.js:966   fn      tiTab
+static/app.js:971   fn      formFields
+static/app.js:990   fn      saveTask
+static/app.js:1003  fn      closeTask
+static/app.js:1004  fn      taskAction
+static/app.js:1013  fn      gridClick
+static/app.js:1031  fn      gridChange
+static/app.js:1040  fn      shareTable
+static/app.js:1043  fn      share
+static/app.js:1047  fn      setTab
+static/app.js:1052  fn      openSettings
+static/app.js:1065  fn      saveSettings
+static/app.js:1078  fn      colsTable
+static/app.js:1086  fn      colsSave
+static/app.js:1090  fn      projTable
+static/app.js:1095  fn      openAudit
+static/app.js:1101  fn      openUsers
+static/app.js:1142  fn      picList
+static/app.js:1217  fn      boardRename
+static/app.js:1228  fn      bucketMenu
+static/app.js:1235  fn      close
+static/app.js:1236  fn      out
+static/app.js:1316  fn      isoOf
+static/app.js:1317  fn      zoneOf
+static/app.js:1339  fn      nameEdit
+static/app.js:1445  fn      fOpen
+static/app.js:1452  fn      download
+static/app.js:1455  fn      fileName
+static/app.js:1456  fn      backup
+static/app.js:1459  fn      exportCsv
+static/app.js:1469  fn      importFile
+static/app.js:1481  fn      plState
+static/app.js:1487  fn      plRun
+static/app.js:1498  fn      poll
+static/app.js:1521  fn      viewForm
+static/app.js:1529  fn      viewSave
+static/app.js:1546  fn      menuSet
+static/app.js:1573  fn      mailForm
+static/app.js:1578  fn      mailAuthUI
+static/app.js:1598  fn      poll
+static/app.js:1628  fn      presetOf
+static/app.js:1646  fn      mailMsg
 ```
 
-### `static/i18n.js` — 182 lines
+### `static/i18n.js` — 190 lines
 
 English for Milestone's own UI text (Indonesian is the source). Data never gets translated: task, bucket, people,
 
 ```text
-static/i18n.js:161  fn      LANG
-static/i18n.js:162  fn      trUI
-static/i18n.js:165  fn      translateDom
+static/i18n.js:169  fn      LANG
+static/i18n.js:170  fn      trUI
+static/i18n.js:173  fn      translateDom
 ```
 
-### `static/index.html` — 568 lines
+### `static/index.html` — 576 lines
 
 Milestone
 
@@ -710,43 +711,43 @@ static/index.html:108  heading Estimasi vs Aktual Biaya per Proyek
 static/index.html:110  heading Ringkasan Lintas Proyek
 static/index.html:114  id      section#v-tl
 static/index.html:117  heading
-static/index.html:169  id      section#v-users
-static/index.html:170  heading Akun
-static/index.html:171  id      form#u-form
-static/index.html:183  id      section#v-port
-static/index.html:184  heading Portofolio
-static/index.html:188  id      section#v-my
-static/index.html:189  heading Tugas saya
-static/index.html:195  id      form#my-addf
-static/index.html:203  id      dialog#d-task
-static/index.html:205  heading Informasi Tugas
-static/index.html:288  heading File
-static/index.html:291  heading Tautan
-static/index.html:315  id      dialog#d-share
-static/index.html:317  heading Bagikan timeline
-static/index.html:330  id      dialog#d-set
-static/index.html:332  heading Pengaturan
-static/index.html:432  id      dialog#d-mail
-static/index.html:434  heading Pengaturan email pengingat
-static/index.html:464  id      dialog#d-io
-static/index.html:466  heading Ekspor &amp; Impor Data
-static/index.html:502  id      dialog#d-new
-static/index.html:503  id      form#n-form
-static/index.html:504  heading Buat timeline
-static/index.html:512  id      dialog#d-goal
-static/index.html:513  id      form#go-form
-static/index.html:514  heading Goal
-static/index.html:524  id      dialog#d-port
-static/index.html:525  id      form#po-form
-static/index.html:526  heading Portofolio
-static/index.html:533  id      dialog#d-notif
-static/index.html:534  heading Notifikasi
-static/index.html:541  id      dialog#d-help
-static/index.html:542  heading Bantuan &amp; tentang Milestone
-static/index.html:544  heading Pintasan keyboard
-static/index.html:552  heading Dokumentasi
-static/index.html:557  id      dialog#d-audit
-static/index.html:558  heading Riwayat perubahan
+static/index.html:177  id      section#v-users
+static/index.html:178  heading Akun
+static/index.html:179  id      form#u-form
+static/index.html:191  id      section#v-port
+static/index.html:192  heading Portofolio
+static/index.html:196  id      section#v-my
+static/index.html:197  heading Tugas saya
+static/index.html:203  id      form#my-addf
+static/index.html:211  id      dialog#d-task
+static/index.html:213  heading Informasi Tugas
+static/index.html:296  heading File
+static/index.html:299  heading Tautan
+static/index.html:323  id      dialog#d-share
+static/index.html:325  heading Bagikan timeline
+static/index.html:338  id      dialog#d-set
+static/index.html:340  heading Pengaturan
+static/index.html:440  id      dialog#d-mail
+static/index.html:442  heading Pengaturan email pengingat
+static/index.html:472  id      dialog#d-io
+static/index.html:474  heading Ekspor &amp; Impor Data
+static/index.html:510  id      dialog#d-new
+static/index.html:511  id      form#n-form
+static/index.html:512  heading Buat timeline
+static/index.html:520  id      dialog#d-goal
+static/index.html:521  id      form#go-form
+static/index.html:522  heading Goal
+static/index.html:532  id      dialog#d-port
+static/index.html:533  id      form#po-form
+static/index.html:534  heading Portofolio
+static/index.html:541  id      dialog#d-notif
+static/index.html:542  heading Notifikasi
+static/index.html:549  id      dialog#d-help
+static/index.html:550  heading Bantuan &amp; tentang Milestone
+static/index.html:552  heading Pintasan keyboard
+static/index.html:560  heading Dokumentasi
+static/index.html:565  id      dialog#d-audit
+static/index.html:566  heading Riwayat perubahan
 ```
 
 ## 3. Tools

@@ -375,9 +375,9 @@ function selectTask(id) {
   document.querySelectorAll(`#gantt tr.row-${id}`).forEach((r) => r.classList.add("sel"));
 }
 // Planner "Due date" filter buckets (Late, Today, Tomorrow, This week, Next week, Upcoming, No date)
-function dueOf(t) {
-  if (!t.finish) return "none";
-  const today = S.tl.today, d = (ms(t.finish) - ms(today)) / DAY, wd = (new Date(today + "T00:00:00").getDay() + 6) % 7;
+function dueOf(t, k = "finish") {
+  if (!t[k]) return "none";
+  const today = S.tl.today, d = (ms(t[k]) - ms(today)) / DAY, wd = (new Date(today + "T00:00:00").getDay() + 6) % 7;
   if (stateOf(t) !== "done" && d < 0) return "late";
   if (d === 0) return "today"; if (d === 1) return "tomorrow";
   if (d > 0 && d <= 6 - wd) return "week"; if (d > 6 - wd && d <= 13 - wd) return "next";
@@ -386,14 +386,18 @@ function dueOf(t) {
 function visible() {
   const f = $("#state").value, q = $("#q").value.trim().toLowerCase(), pr = $("#prio").value, rs = $("#res").value.toLowerCase(), ts = S.tasks;
   const hasRes = (t) => (t.resource || "").split(/[,;]/).some((x) => x.trim().toLowerCase() === rs);
-  const lb = $("#flabel").value, bk = +$("#fbucket").value || 0, du = $("#fdue").value;
-  const hit = (t) => !t.parent && (!lb || labels(t).includes(lb)) && (!bk || bucketOf(t)?.id === bk) && (!du || dueOf(t) === du) && (!f || (f === "crit" ? critOf(t) : f === "warn" ? warnOf(t).length : stateOf(t) === f)) && (!pr || t.priority === pr) && (!rs || hasRes(t))
+  const lb = $("#flabel").value, bk = +$("#fbucket").value || 0, du = $("#fdue").value, sd = $("#fstart").value, gl = +$("#fgoal").value || 0;
+  const gt = gl ? new Set((S.goals || []).find((g) => g.id === gl)?.tasks || []) : null;
+  const hit = (t) => !t.parent && (!gt || gt.has(t.id)) && (!sd || dueOf(t, "start") === sd) && (!lb || labels(t).includes(lb)) && (!bk || bucketOf(t)?.id === bk) && (!du || dueOf(t) === du) && (!f || (f === "crit" ? critOf(t) : f === "warn" ? warnOf(t).length : stateOf(t) === f)) && (!pr || t.priority === pr) && (!rs || hasRes(t))
     && (!q || `${t.wbs} ${t.name} ${t.resource} ${t.notes} ${Object.values(t.custom || {}).join(" ")}`.toLowerCase().includes(q));
-  const any = f || q || pr || rs || lb || bk || du;
+  const any = f || q || pr || rs || lb || bk || du || sd || gl;
   const keep = ts.map(() => false);
   ts.forEach((t, i) => { if (!any || hit(t)) { keep[i] = true; for (let j = i - 1, lv = t.level; j >= 0 && lv > 0; j--) if (ts[j].level < lv) { keep[j] = true; lv = ts[j].level; } } });
   const out = []; let hide = -1;
   ts.forEach((t, i) => { if (hide >= 0 && t.level > hide) return; hide = -1; if (!keep[i]) return; out.push(t); if (t.parent && S.fold.has(t.id)) hide = t.level; });
+  const n = [f, pr, rs, lb, bk, du, sd, gl].filter(Boolean).length;  // Planner: Filter (n) and "x results"
+  $("#fn").textContent = n ? `(${n})` : ""; $("#fbtn").classList.toggle("on", !!n);
+  $("#fcount").textContent = any ? `${ts.filter(hit).length} ${tr("hasil")}` : "";
   return out;
 }
 
@@ -674,7 +678,8 @@ function render() {
   const names = new Set((S.tl.resources || []).map((r) => r.name)); S.tasks.forEach((t) => (t.resource || "").split(/[,;]/).forEach((x) => { if (x.trim()) names.add(x.trim()); }));
   const rsel = $("#res"), rv = rsel.value; rsel.innerHTML = `<option value="">Semua PIC / resource</option>` + [...names].sort().map((n) => `<option>${esc(n)}</option>`).join(""); rsel.value = names.has(rv) ? rv : "";
   const ls = new Set(S.tasks.flatMap(labels)), lsel = $("#flabel"), lv = lsel.value;
-  lsel.innerHTML = `<option value="">${tr("Semua label")}</option>` + [...ls].sort().map((n) => `<option>${esc(n)}</option>`).join(""); lsel.value = ls.has(lv) ? lv : ""; lsel.hidden = !ls.size;
+  lsel.innerHTML = `<option value="">${tr("Semua label")}</option>` + [...ls].sort().map((n) => `<option>${esc(n)}</option>`).join(""); lsel.value = ls.has(lv) ? lv : "";
+  const gsel = $("#fgoal"), gv = gsel.value; gsel.innerHTML = `<option value="">${tr("Semua goal")}</option>` + (S.goals || []).map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join(""); gsel.value = (S.goals || []).some((g) => String(g.id) === gv) ? gv : "";
   const bs = S.tasks.filter(isBucket), bsel = $("#fbucket"), bv = bsel.value;
   bsel.innerHTML = `<option value="">${tr("Semua bucket")}</option>` + bs.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join(""); bsel.value = bs.some((b) => String(b.id) === bv) ? bv : "";
   if (S.critRev !== S.tl.rev) { S.critRev = S.tl.rev; loadCrit(); }
@@ -843,7 +848,7 @@ function goals() {
       + `<div class="gbar"><i data-wpct="${g.progress || 0}"></i></div><ul class="small">${g.tasks.map((i) => byId.get(i)).filter(Boolean).map((t) => `<li><a href="#" data-open="${t.id}">${esc(t.wbs)} ${esc(t.name)}</a> · ${pc(t.pct)}</li>`).join("")}</ul></article>`).join("")
       || `<p class="muted">${tr("Belum ada goal. Goal menjelaskan hasil yang ingin dicapai timeline ini dan tugas yang mendukungnya.")}</p>`) + "</div>";
 }
-async function loadGoals() { if (!S.tl) return; try { S.goals = await api(`/api/timelines/${S.tl.id}/goals`); if (V.mode === "goals") render(); } catch { /* shown without goals */ } }
+async function loadGoals() { if (!S.tl) return; try { S.goals = await api(`/api/timelines/${S.tl.id}/goals`); render(); } catch { /* shown without goals */ } }
 function goalDlg(id) {
   const g = (S.goals || []).find((x) => x.id === id); S.goalEdit = g?.id ?? null;
   $("#go-name").value = g?.name || ""; $("#go-status").value = g?.status || ""; $("#go-target").value = g?.target || ""; $("#go-notes").value = g?.notes || ""; $("#go-msg").textContent = "";
@@ -1408,7 +1413,7 @@ $("#t-split").addEventListener("click", async () => {
   try { await api(`/api/timelines/${S.tl.id}/tasks/${t.id}/split`, {after: +after || 0, days: +days || 0}); closeTask(); await refresh(); } catch (err) { toast(err.message, true); }
 });
 // Planner Filter > Clear all
-$("#fclear").addEventListener("click", () => { for (const id of ["#q", "#state", "#prio", "#res", "#flabel", "#fbucket", "#fdue"]) { const e = $(id); if (e) e.value = ""; } render(); });
+$("#fclear").addEventListener("click", () => { for (const id of ["#q", "#state", "#prio", "#res", "#flabel", "#fbucket", "#fdue", "#fstart", "#fgoal"]) { const e = $(id); if (e) e.value = ""; } render(); });
 // Planner task menu > Move task: to another timeline (with its subtasks)
 $("#t-moveto").addEventListener("click", async () => {
   const tls = (await api("/api/timelines")).filter((x) => x.id !== S.tl.id && ["owner", "editor"].includes(x.role));
@@ -1436,7 +1441,11 @@ $("#a-close").addEventListener("click", () => $("#d-audit").close());
 // ---- dashboard tabs, export / import, print, display options --------------------------------------------------------
 $("#tab-list").addEventListener("click", () => { location.hash = "#/"; });
 $("#tab-dash").addEventListener("click", () => { location.hash = "#/dashboard"; });
-for (const id of ["prio", "res", "flabel", "fbucket", "fdue"]) $("#" + id).addEventListener("change", render);
+for (const id of ["prio", "res", "flabel", "fbucket", "fdue", "fstart", "fgoal"]) $("#" + id).addEventListener("change", render);
+const fOpen = (on) => { $("#fpanel").hidden = !on; $("#fbtn").setAttribute("aria-expanded", String(on)); if (on) $("#fpanel select").focus(); };
+$("#fbtn").addEventListener("click", () => fOpen($("#fpanel").hidden));
+document.addEventListener("click", (e) => { if (!$("#fpanel").hidden && !e.target.closest(".fwrap")) fOpen(false); });
+$("#fpanel").addEventListener("keydown", (e) => { if (e.key === "Escape") { fOpen(false); $("#fbtn").focus(); } });
 $("#t-link").addEventListener("click", async () => { const u = `${location.origin}${location.pathname}#/t/${S.tl.id}/task/${S.edit.id}`; try { await navigator.clipboard.writeText(u); toast("Tautan disalin"); } catch { prompt(tr("Salin tautan"), u); } });
 $("#group").value = V.group || "";
 $("#group").addEventListener("change", () => { V.group = $("#group").value; localStorage.setItem("ms-view", JSON.stringify(V)); render(); });

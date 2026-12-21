@@ -271,3 +271,6 @@ button.bc-chk{cursor:pointer;padding:0;font:inherit;font-size:11px}button.bc-chk
 .gbar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:6px;min-width:80px;display:inline-block;width:100%}.gbar i{display:block;height:100%;background:var(--c-accent)}
 #port-table .gbar{width:90px;vertical-align:middle}.chip{display:inline-block;border-radius:10px;padding:0 8px;font-size:12px;border:1px solid var(--line)}
 .side-h .link{float:right}.po-tls{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto}.filebtn{display:inline-block;cursor:pointer;border:1px dashed var(--line);border-radius:6px;padding:6px 10px;margin:4px 0}.filebtn input{display:none}
+.fwrap{position:relative;display:inline-flex;align-items:center;gap:8px}#fbtn.on{color:var(--c-accent);font-weight:600}.fcount{color:var(--c-accent);font-weight:600}
+.fpanel{position:absolute;top:calc(100% + 6px);right:0;z-index:30;width:300px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgb(0 0 0 / .14);padding:12px;display:flex;flex-direction:column;gap:8px}
+.fpanel label{display:flex;flex-direction:column;gap:2px;font-size:13px}.fpanel select{width:100%}

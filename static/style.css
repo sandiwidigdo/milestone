@@ -267,3 +267,7 @@ button.bc-chk{cursor:pointer;padding:0;font:inherit;font-size:11px}button.bc-chk
 .t-created{margin-top:8px}
 #v-tl[data-theme]:not([data-theme=""]){--th:#0ea5e9;background:linear-gradient(180deg,color-mix(in srgb,var(--th) 14%,transparent) 0,transparent 160px);border-top:4px solid var(--th)}
 #v-tl[data-theme=blue]{--th:#2563eb}#v-tl[data-theme=teal]{--th:#0d9488}#v-tl[data-theme=green]{--th:#16a34a}#v-tl[data-theme=amber]{--th:#d97706}#v-tl[data-theme=rose]{--th:#e11d48}#v-tl[data-theme=purple]{--th:#7c3aed}#v-tl[data-theme=slate]{--th:#475569}
+.goals{display:flex;flex-direction:column;gap:12px;padding:12px;max-width:900px}.goal{border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--card)}.goal h3{margin:0;font-size:15px}.goal ul{margin:6px 0 0 18px;padding:0}
+.gbar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:6px;min-width:80px;display:inline-block;width:100%}.gbar i{display:block;height:100%;background:var(--c-accent)}
+#port-table .gbar{width:90px;vertical-align:middle}.chip{display:inline-block;border-radius:10px;padding:0 8px;font-size:12px;border:1px solid var(--line)}
+.side-h .link{float:right}.po-tls{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto}.filebtn{display:inline-block;cursor:pointer;border:1px dashed var(--line);border-radius:6px;padding:6px 10px;margin:4px 0}.filebtn input{display:none}

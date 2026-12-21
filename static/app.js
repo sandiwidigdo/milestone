@@ -116,6 +116,7 @@ async function route() {
   if (h === "#/users" && S.me.is_admin) return openUsers();
   if (h === "#/dashboard") return openList(true);
   if (h === "#/myday" || h === "#/mytasks") return openMy(h === "#/myday");
+  if (h.startsWith("#/p/")) return openPort(+h.slice(4));
   return openList();
 }
 
@@ -159,11 +160,40 @@ async function planTable() {
 }
 const planInit = (n) => String(n).split(/[\s_\-&]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
 function sideShow(v) {
-  const side = $("#side"); side.hidden = v === "login";
+  const side = $("#side"); side.hidden = v === "login"; if (v !== "login" && !S.ports) { S.ports = []; sidePorts(); }
   side.classList.toggle("mini", localStorage.getItem("ms-side") === "mini"); $("#side-tog").setAttribute("aria-expanded", !side.classList.contains("mini"));
   const nav = v === "my" ? (S.myDay ? "myday" : "mytasks") : v === "list" ? "plans" : "";
   document.querySelectorAll("#side [data-nav]").forEach((a) => a.classList.toggle("on", a.dataset.nav === nav));
 }
+async function sidePorts() {
+  try { S.ports = await api("/api/portfolios"); } catch { return; }
+  $("#side-ports").innerHTML = S.ports.map((p) => `<a href="#/p/${p.id}" class="${location.hash === "#/p/" + p.id ? "on" : ""}" title="${esc(p.name)}"><span class="pav" aria-hidden="true">${esc(planInit(p.name))}</span><span class="lbl">${esc(p.name)}</span></a>`).join("")
+    || `<p class="muted small lbl">${tr("Kelompokkan beberapa timeline dengan ＋.")}</p>`;
+}
+// Portfolio page (Planner portfolios): one row per timeline with progress, dates, late tasks and goals
+async function openPort(id) {
+  let d; try { d = await api(`/api/portfolios/${id}`); } catch (err) { toast(err.message, true); location.hash = "#/"; return; }
+  S.port = d; show("port"); $("#crumb").textContent = "› " + d.name; $("#online").textContent = ""; $("#port-title").textContent = d.name; sidePorts();
+  $("#port-table").innerHTML = `<thead><tr><th>${tr("Timeline")}</th><th>Lead</th><th>${tr("Progres")}</th><th>Start</th><th>Finish</th><th>${tr("Tugas")}</th><th>${tr("Terlambat")}</th><th>Goals</th></tr></thead><tbody>`
+    + (d.rows.map((r) => `<tr><td><a href="#/t/${r.id}">${esc(r.name)}</a></td><td>${esc(r.lead || "")}</td><td><div class="gbar"><i data-wpct="${r.summary.pct || 0}"></i></div> ${pc(r.summary.pct)}</td><td>${tglS(r.start)}</td><td>${tglS(r.finish)}</td><td class="n">${r.summary.tasks}</td><td class="n${r.summary.late ? " st-late" : ""}">${r.summary.late || 0}</td>`
+      + `<td>${r.goals.map((g) => `<span class="chip st-${GOAL_CLS[g.status] || "planned"}" title="${esc(g.status || "")}">${esc(g.name)}</span>`).join(" ")}</td></tr>`).join("")
+      || `<tr><td colspan="8" class="muted">${tr("Belum ada timeline di portofolio ini. Klik Ubah untuk menambahkan.")}</td></tr>`) + "</tbody>";
+  paint($("#port-table"));
+}
+async function portDlg(p) {
+  S.portEdit = p?.id ?? null; const tls = (await api("/api/timelines")).timelines;
+  $("#po-name").value = p?.name || ""; $("#po-msg").textContent = "";
+  $("#po-tls").innerHTML = tls.map((t) => `<label class="inline"><input type="checkbox" value="${t.id}"${p?.timelines.includes(t.id) ? " checked" : ""}> ${esc(t.name)}</label>`).join("") || `<p class="muted small">${tr("Belum ada timeline.")}</p>`;
+  $("#d-port").showModal(); $("#po-name").focus();
+}
+$("#port-new").addEventListener("click", () => portDlg(null));
+$("#port-edit").addEventListener("click", () => portDlg(S.ports.find((p) => p.id === S.port.id) || {...S.port, timelines: S.port.rows.map((r) => r.id)}));
+$("#port-del").addEventListener("click", async () => { if (!confirm(tr("Hapus portofolio ini? Timeline di dalamnya tidak ikut terhapus."))) return; await api(`/api/portfolios/${S.port.id}`, undefined, "DELETE"); location.hash = "#/"; sidePorts(); });
+$("#po-x").addEventListener("click", () => $("#d-port").close());
+$("#po-form").addEventListener("submit", async (e) => {
+  e.preventDefault(); const b = {name: $("#po-name").value, timelines: [...document.querySelectorAll("#po-tls input:checked")].map((x) => +x.value)};
+  try { const r = await api(`/api/portfolios${S.portEdit ? "/" + S.portEdit : ""}`, b, S.portEdit ? "PATCH" : "POST"); $("#d-port").close(); await sidePorts(); location.hash = `#/p/${S.portEdit || r.id}`; if (S.portEdit) openPort(S.portEdit); } catch (err) { $("#po-msg").textContent = err.message; }
+});
 async function sidePins() {
   if (!S.tls) { try { S.tls = (await api("/api/timelines")).timelines; } catch { return; } }
   const by = new Map(S.tls.map((t) => [t.id, t]));
@@ -212,6 +242,7 @@ function paint(root) {
   root.querySelectorAll("[data-h]").forEach((e) => { e.style.height = e.dataset.h + "%"; });
   root.querySelectorAll("[data-bg]").forEach((e) => { e.style.background = e.dataset.bg; });
   root.querySelectorAll("[data-wpx]").forEach((e) => { e.style.width = e.dataset.wpx + "px"; });
+  root.querySelectorAll("[data-wpct]").forEach((e) => { e.style.width = Math.min(100, +e.dataset.wpct) + "%"; });
   root.querySelectorAll("[data-hue]").forEach((e) => { e.style.setProperty("--h", e.dataset.hue); });
   root.querySelectorAll(".cbar").forEach((e) => { const c = +e.dataset.col, n = +e.dataset.span; e.style.left = `calc(${c} * 100% / 7 + 3px)`; e.style.width = `calc(${n} * 100% / 7 - 6px)`; e.style.top = `${26 + 23 * +e.dataset.lane}px`; });
   root.querySelectorAll(".cw").forEach((e) => { e.querySelector(".cw-days").style.minHeight = `${Math.max(110, 52 + 23 * +e.dataset.lanes)}px`; });
@@ -237,7 +268,7 @@ function dashboard(tls) {
 async function openTimeline(id) {
   const d = await api(`/api/timelines/${id}`);
   S.tl = d; S.tasks = d.tasks; S.rev = d.rev; S.peers.clear(); S.fold.clear(); $("#v-tl").dataset.theme = d.theme || "";
-  show("tl"); render(); toToday(); openWs(id);
+  S.goals = []; show("tl"); render(); toToday(); openWs(id); loadGoals();
   if (S.openAfter) { const t = S.openAfter; S.openAfter = null; if (S.tasks.some((x) => x.id === t)) { selectTask(t); openTask(t); } }
   recent()[id] = Date.now(); localStorage.setItem("ms-recent", JSON.stringify(S.recent)); pinBtn(); sidePins();
 }
@@ -270,6 +301,8 @@ function openWs(id) {
     }
     else if (m.type === "presence") { if (m.gone) S.peers.delete(m.cid); else S.peers.set(m.cid, m); peers(); }
     else if (m.type === "members") api(`/api/timelines/${id}`).then((d) => { S.tl.members = d.members; S.tl.role = d.role; render(); }).catch(() => {});
+    else if (m.type === "goals") loadGoals();
+    else if (m.type === "files") { if ($("#d-task").open && S.edit?.id === m.task) fileList().catch(() => {}); }
     else if (m.type === "comment") { if ($("#d-task").open && S.edit?.id === m.task && !document.querySelector('#d-task [data-tp="chat"]').hidden) chatLoad().catch(() => {}); }
     else if (m.type === "archived") { toast("Timeline ini diarsipkan"); location.hash = "#/"; }
   };
@@ -800,7 +833,30 @@ function network() {
       <text x="${x0 + 8}" y="${y0 + 76}" class="small muted">${esc((t.resource || "").slice(0, 32))}</text><text x="${x0 + BW - 8}" y="${y0 + 76}" class="small" text-anchor="end">${Math.round(t.pct || 0)}%</text><title>${esc(t.name)}</title></g>`; }
   return `<div class="nd"><svg width="${W}" height="${H}" role="img" aria-label="${esc(tr("Diagram jaringan"))} ${esc(S.tl.name)}">${g}</svg></div>`;
 }
-const MODES = {gantt: null, board, calendar, charts, network};
+// Planner Goals: plan outcomes with status, target date and linked tasks (progress = average % of those tasks)
+const GOAL_CLS = {"On track": "done", "At risk": "progress", Behind: "late", Done: "done"};
+function goals() {
+  const gs = S.goals || [], byId = new Map(S.tasks.map((t) => [t.id, t])), ed = canEdit();
+  return `<div class="goals">${ed ? `<button type="button" data-goal="new">＋ ${tr("Tambah goal")}</button>` : ""}`
+    + (gs.map((g) => `<article class="goal"><div class="row"><h3>${esc(g.name)}</h3><span class="sp"></span><span class="chip st-${GOAL_CLS[g.status] || "planned"}">${esc(g.status || tr("Belum diatur"))}</span>${ed ? `<button type="button" class="link" data-goal="${g.id}">${tr("Ubah")}</button>` : ""}</div>`
+      + `${g.notes ? `<div class="small">${richText(g.notes)}</div>` : ""}<div class="small muted">${g.target ? `${tr("Target")} ${tglS(g.target)} · ` : ""}${g.tasks.length} ${tr("tugas")}${g.progress != null ? ` · ${pc(g.progress)}` : ""}</div>`
+      + `<div class="gbar"><i data-wpct="${g.progress || 0}"></i></div><ul class="small">${g.tasks.map((i) => byId.get(i)).filter(Boolean).map((t) => `<li><a href="#" data-open="${t.id}">${esc(t.wbs)} ${esc(t.name)}</a> · ${pc(t.pct)}</li>`).join("")}</ul></article>`).join("")
+      || `<p class="muted">${tr("Belum ada goal. Goal menjelaskan hasil yang ingin dicapai timeline ini dan tugas yang mendukungnya.")}</p>`) + "</div>";
+}
+async function loadGoals() { if (!S.tl) return; try { S.goals = await api(`/api/timelines/${S.tl.id}/goals`); if (V.mode === "goals") render(); } catch { /* shown without goals */ } }
+function goalDlg(id) {
+  const g = (S.goals || []).find((x) => x.id === id); S.goalEdit = g?.id ?? null;
+  $("#go-name").value = g?.name || ""; $("#go-status").value = g?.status || ""; $("#go-target").value = g?.target || ""; $("#go-notes").value = g?.notes || ""; $("#go-msg").textContent = "";
+  $("#go-tasks").innerHTML = leaves().map((t) => `<option value="${t.id}"${g?.tasks.includes(t.id) ? " selected" : ""}>${esc(t.wbs)} ${esc(t.name)}</option>`).join("");
+  $("#go-del").hidden = !g; $("#d-goal").showModal(); $("#go-name").focus();
+}
+$("#go-x").addEventListener("click", () => $("#d-goal").close());
+$("#go-form").addEventListener("submit", async (e) => {
+  e.preventDefault(); const b = {name: $("#go-name").value, status: $("#go-status").value, target: $("#go-target").value || null, notes: $("#go-notes").value, tasks: [...$("#go-tasks").selectedOptions].map((o) => +o.value)};
+  try { await api(`/api/timelines/${S.tl.id}/goals${S.goalEdit ? "/" + S.goalEdit : ""}`, b, S.goalEdit ? "PATCH" : "POST"); $("#d-goal").close(); await loadGoals(); } catch (err) { $("#go-msg").textContent = err.message; }
+});
+$("#go-del").addEventListener("click", async () => { if (!S.goalEdit || !confirm(tr("Hapus goal ini?"))) return; await api(`/api/timelines/${S.tl.id}/goals/${S.goalEdit}`, undefined, "DELETE"); $("#d-goal").close(); await loadGoals(); });
+const MODES = {gantt: null, board, calendar, charts, goals, network};
 function toToday() { const g = $("#gantt"); g.scrollLeft = Math.max(0, (S.todayX || 0) - (g.clientWidth - (S.leftW || 660)) / 3); }
 
 // ---- task form ------------------------------------------------------------------------------------------------------
@@ -825,7 +881,7 @@ function openTask(id, milestone, after) {
   { const [u, n] = String(cx._repeat || "").split(":"); $("#t-repeat").value = u || ""; $("#t-repeatn").value = n || 1; }
   $("#t-wbs").value = t?.wbs || ""; $("#t-ms").checked = $("#t-type").value === "M"; $("#t-ms").disabled = $("#t-type").disabled;
   $(t?.cons === "MSO" ? "#t-sm-man" : "#t-sm-auto").checked = true; $("#t-sm-man").disabled = $("#t-sm-auto").disabled = parent || ro; smSync();
-  predList(); linkList(); picList(); $("#t-msg").textContent = ""; notesPrev();
+  predList(); linkList(); picList(); $("#t-msg").textContent = ""; notesPrev(); fileList().catch(() => {});
   { const by = t && (S.tl.members || []).find((m) => m.id === t.created_by), when = t?.created_at ? tglS(String(t.created_at).slice(0, 10)) : "";
     $("#t-created").textContent = t && (by || when || cx._cby) ? `${tr("Dibuat oleh")} ${by ? by.name || by.username : cx._cby || "?"}${when || cx._cdate ? " · " + (when || tglS(cx._cdate)) : ""}` : ""; }
   const cols = S.tl.custom_cols || [];
@@ -877,6 +933,23 @@ function linkList() {
   $("#t-links").innerHTML = S.edit.links.map((l, i) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.name || l.url)}</a>${ro ? "" : ` <button type="button" class="link" data-rml="${i}" aria-label="${tr("Hapus")}">✕</button>`}</li>`).join("") || `<li class="muted small">${tr("Belum ada lampiran")}</li>`;
   $("#t-link-add").disabled = $("#t-link-url").disabled = $("#t-link-name").disabled = ro;
 }
+// Task files (Planner: Attach > File), kept on the server's data folder and downloaded with the original name
+const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
+async function fileList() {
+  const id = S.edit?.id, ro = !canEdit(); $("#t-file-l").hidden = ro || !id;
+  if (!id) { $("#t-files").innerHTML = `<li class="muted small">${tr("Simpan tugas dulu untuk mengunggah file.")}</li>`; return; }
+  const fs = await api(`/api/timelines/${S.tl.id}/tasks/${id}/files`);
+  $("#t-files").innerHTML = fs.map((f) => `<li><a href="/api/timelines/${S.tl.id}/tasks/${id}/files/${f.id}" download="${esc(f.name)}">${esc(f.name)}</a> <span class="small muted">${kb(f.size)} · ${esc(f.who || "")}</span>${ro ? "" : ` <button type="button" class="link" data-rmf="${f.id}" aria-label="${tr("Hapus")}">✕</button>`}</li>`).join("") || `<li class="muted small">${tr("Belum ada file")}</li>`;
+}
+$("#t-file").addEventListener("change", async (e) => {
+  for (const f of e.target.files) {
+    if (f.size > 10 * 1048576) { toast(`${f.name}: ${tr("lebih dari 10 MB")}`, true); continue; }
+    const r = await fetch(`/api/timelines/${S.tl.id}/tasks/${S.edit.id}/files?name=${encodeURIComponent(f.name)}`, {method: "POST", headers: {"x-milestone": "1", "content-type": "application/octet-stream"}, body: f});
+    if (!r.ok) toast(`${f.name}: ${(await r.json().catch(() => ({}))).error || r.status}`, true);
+  }
+  e.target.value = ""; fileList();
+});
+$("#t-files").addEventListener("click", async (e) => { const b = e.target.closest("[data-rmf]"); if (!b || !confirm(tr("Hapus file ini?"))) return; await api(`/api/timelines/${S.tl.id}/tasks/${S.edit.id}/files/${b.dataset.rmf}`, undefined, "DELETE"); fileList(); });
 // Task chat (Planner): comments with @mentions
 async function chatLoad() {
   const id = S.edit?.id; if (!id) { $("#t-chat").innerHTML = `<li class="muted small">${tr("Simpan tugas dulu untuk mengobrol.")}</li>`; return; }
@@ -1108,6 +1181,8 @@ $("#today").addEventListener("click", toToday);
 $("#expand").addEventListener("click", () => { S.fold.clear(); render(); });
 $("#collapse").addEventListener("click", () => { S.tasks.filter((t) => t.parent).forEach((t) => S.fold.add(t.id)); render(); });
 $("#gantt").addEventListener("click", gridClick);
+$("#gantt").addEventListener("click", (e) => { const g = e.target.closest("[data-goal]"); if (g) { goalDlg(g.dataset.goal === "new" ? null : +g.dataset.goal); return; }
+  const o = e.target.closest(".goal [data-open]"); if (o) { e.preventDefault(); selectTask(+o.dataset.open); openTask(+o.dataset.open); } });
 $("#modes").addEventListener("click", (e) => { const b = e.target.closest("[data-mode]"); if (!b) return; V.mode = b.dataset.mode; localStorage.setItem("ms-view", JSON.stringify(V)); render(); });
 $("#bgroup").value = V.bgroup || "bucket";
 $("#bgroup").addEventListener("change", () => { V.bgroup = $("#bgroup").value; localStorage.setItem("ms-view", JSON.stringify(V)); render(); });

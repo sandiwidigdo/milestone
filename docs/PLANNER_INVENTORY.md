@@ -166,12 +166,22 @@ MS Project gaps closed together with these (same code paths, no second engine):
 | Split Task | `plan.split_parts`, `plan.split_gaps`, `POST /tasks/{id}/split` |
 | Network Diagram | `network()` view mode |
 
+Closed after U415 (same shared code):
+
+| Gap | Where it lives |
+|---|---|
+| Private tasks (My tasks > Private tasks) | `POST /api/private`, a hidden per-user timeline (`opts.private`), `/api/mytasks` flag `private` |
+| Board view in My day / My tasks, category Assigned / Private / All | `openMy()`, `#my-cat`, `#my-board` |
+| Reactions on chat messages | table `reactions`, `POST /comments/{cid}/react` |
+| @mention by mail | `main.mentioned`, `main.mention_mail` (uses the e-mail settings; best effort, background) |
+| Rich-text notes (bold, italic, underline, bullets, numbers, links) | `richText()`, toolbar `#t-notes-bar`; stored as plain text |
+| "Created by … on …" | columns `tasks.created_by`, `created_at`; Planner import keeps `_cby` / `_cdate` |
+| MS Project Night Shift calendar | `schedule.NIGHT_DAYS` (Tue–Sat at day granularity), `merge_cal(night=True)` |
+| Leveling with assignment units and Max. Units | `plan.res_units`, resource field `max`, `plan.overallocated` |
+
 Still open (not built):
-- Planner: private tasks, Board view inside My day / My tasks, Goals, Portfolios, plan templates, plan backgrounds,
-  notification settings, reactions on chat messages, @mention notifications by mail, rich-text notes, file upload
-  (links are used instead), "created by" line, Help / About pane.
-- MS Project: the "Night Shift" task calendar is stored but schedules like the project calendar; leveling works per
-  whole day and treats every assignment as 100 % (units are not used yet).
+- Planner: Goals, Portfolios, plan templates, plan backgrounds, notification settings, file upload (links are used
+  instead), Help / About pane.
 
 ## Planner plans compared with their Milestone import (U411)
 

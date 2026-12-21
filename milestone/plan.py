@@ -232,13 +232,23 @@ def res_names(t):
     return [re.sub(r"\[.*?\]", "", x).strip().lower() for x in (t.get("resource") or "").split(",") if x.strip()]
 
 
+def res_units(t):
+    """Assignment units of a task's resources ('Ana, Budi[50%]' -> {'ana': 1.0, 'budi': 0.5}); MS Project Units."""
+    out = {}
+    for x in (t.get("resource") or "").split(","):
+        m = re.match(r"\s*([^\[]+?)\s*(?:\[\s*(\d+(?:[.,]\d+)?)\s*%?\s*\])?\s*$", x)
+        if m and m.group(1).strip():
+            out[m.group(1).strip().lower()] = float((m.group(2) or "100").replace(",", ".")) / 100
+    return out
+
+
 def task_sched_extra(t, cal, resources):
     """Calendar and leveling delay of one task for the scheduler (MS Project task/resource calendars, Level Resource)."""
     cx, out = t.get("custom") or {}, {}
     rmap = {r["name"].lower(): r for r in resources or []}
     rs = [rmap[n] for n in res_names(t) if n in rmap and (rmap[n].get("days") or rmap[n].get("off"))]
-    if rs or cx.get("_cal") == "24":
-        out["cal"] = schedule.merge_cal(cal, rs, cx.get("_cal") == "24")
+    if rs or cx.get("_cal") in ("24", "night"):
+        out["cal"] = schedule.merge_cal(cal, rs, cx.get("_cal") == "24", cx.get("_cal") == "night")
     if cx.get("_lvl"):
         base, _, d = cx["_lvl"].partition("|")
         out["lvl"], out["lvlbase"] = int(d or 0), base or None
@@ -246,7 +256,9 @@ def task_sched_extra(t, cal, resources):
 
 
 def overallocated(ts, cal, resources=None):
-    """{task id: [resource, ...]} for leaf tasks sharing a resource on the same working day with another task."""
+    """{task id: [resource, ...]} for leaf tasks sharing a resource on the same working day with another task, when
+    their assignment units add up to more than the resource's maximum units (default 100%)."""
+    cap = {r["name"].lower(): float(r.get("max") or 100) / 100 for r in resources or [] if r.get("name")}
     use = {}
     for t in ts:
         if t.get("parent") or t.get("milestone") or not t.get("start") or not t.get("finish") or is_done(t) or (t.get("custom") or {}).get("_inactive"):
@@ -255,12 +267,13 @@ def overallocated(ts, cal, resources=None):
         d, f = dt.date.fromisoformat(t["start"]), dt.date.fromisoformat(t["finish"])
         while d <= f:
             if tc.work(d):
-                for r in res_names(t):
-                    use.setdefault((r, d), []).append(t["id"])
+                for r, un in res_units(t).items():
+                    use.setdefault((r, d), []).append((t["id"], un))
             d += dt.timedelta(days=1)
     out = {}
-    for (r, _), ids in use.items():
-        if len(ids) > 1:
+    for (r, _), got in use.items():
+        ids = [i for i, _ in got]
+        if len(ids) > 1 and sum(u for _, u in got) > cap.get(r, 1.0) + 1e-9:
             for i in ids:
                 out.setdefault(i, set()).add(r)
     return {k: sorted(v) for k, v in out.items()}
@@ -423,8 +436,11 @@ def clean_timeline(b):
                     off.append(dt.date.fromisoformat(str(o).strip()[:10]).isoformat())
                 except ValueError:
                     raise ValueError(f"Tanggal libur {name} tidak valid: {o}")
+            mx = float(r.get("max") or 100)  # MS Project Max. Units (%)
+            if not 1 <= mx <= 10000:
+                raise ValueError(f"Unit maksimum {name} harus 1-10000%")
             res.append({"name": name, "rate": rate, "dept": str(r.get("dept") or "").strip()[:120],
-                        **({"days": days} if days else {}), **({"off": sorted(set(off))[:400]} if off else {})})
+                        **({"days": days} if days else {}), **({"max": mx} if mx != 100 else {}), **({"off": sorted(set(off))[:400]} if off else {})})
         out["resources"] = res[:200]
     if "custom_cols" in b:
         cols = []

@@ -279,3 +279,14 @@ button.bc-chk{cursor:pointer;padding:0;font:inherit;font-size:11px}button.bc-chk
 #v-tl .bar button,#v-tl .bar select,#v-tl .bar input,#v-tl .modes [role=tab]{height:36px;min-height:36px;box-sizing:border-box;margin:0}
 #v-tl .bar button.icon{width:36px;min-width:36px;padding:0}#v-tl .bar #fbtn{width:auto;padding:0 9px;gap:4px}#fn:empty{display:none}#fn{font-size:13px}
 #v-tl .modes [role=tab]{padding:0 14px}
+/* one size system for the whole app: every text control and button is 36 px high, icon buttons 36x36,
+   side navigation rows 36 px; the selected view tab keeps a 1 px border (ring via shadow) so its size does not change */
+input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]),select,button:not(.link):not(.rx *):not(.rowmenu *):not(.bcard *):not(.bmenu-pop *):not(.nt-bar *):not(.rx-pick *){min-height:36px;box-sizing:border-box}
+button.icon,.top button.icon{width:36px;min-width:36px;height:36px;padding:0}
+#side a,#side button.side-new,#side .side-tog,.side-pins a{min-height:36px;height:36px;box-sizing:border-box}
+.side-h .link{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center}
+dialog .x,#g-x{width:36px;height:36px}
+.modes [role=tab][aria-selected=true]{border-width:1px;box-shadow:0 0 0 1px var(--c-accent)}
+textarea{min-height:72px}
+.bar{align-items:center}.bar>button,.bar>select,.bar>input,.bar>label.btn{height:36px}
+.bar .tabs{display:inline-flex;align-items:center;gap:4px}.bar .tabs .tab{height:36px;min-height:36px;padding:0 12px;display:inline-flex;align-items:center}
